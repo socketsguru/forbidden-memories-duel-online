@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>v2 Propuesta 3 — Mesa de Duelo 2.5D Perspectiva PS1 (Sin Scroll)</title>
+  <style>
+    :root {
+      --sky-1: #1a1122; --sky-2: #07050a;
+      --accent: #f0b94b; --glow: rgba(240,185,75,.28);
+      --mat-1: #2b211a; --mat-2: #0d0a0c;
+      --grid: rgba(240,185,75,.38);
+      --text: #f7f1e7; --muted: #b6a693;
+      --buff: #34d399; --debuff: #fb7185; --def-c: #60a5fa;
+    }
+    body[data-terrain="yami"] { --sky-1: #240f3c; --sky-2: #06030d; --accent: #c084fc; --glow: rgba(168,85,247,.38); --mat-1: #30134f; --mat-2: #0c0416; --grid: rgba(192,132,252,.5); }
+    body[data-terrain="sogen"] { --sky-1: #2b2e0e; --sky-2: #0b0d05; --accent: #bef264; --glow: rgba(190,242,100,.28); --mat-1: #545218; --mat-2: #1c1d07; --grid: rgba(217,249,157,.48); }
+    body[data-terrain="wasteland"] { --sky-1: #47280c; --sky-2: #120903; --accent: #fbbf24; --glow: rgba(245,158,11,.36); --mat-1: #824d19; --mat-2: #2b1706; --grid: rgba(251,191,36,.52); }
+    body[data-terrain="mountain"] { --sky-1: #352721; --sky-2: #0d0a0b; --accent: #fdba74; --glow: rgba(249,115,22,.28); --mat-1: #5b4337; --mat-2: #1a1514; --grid: rgba(253,186,116,.48); }
+    body[data-terrain="forest"] { --sky-1: #0b2e18; --sky-2: #030e07; --accent: #4ade80; --glow: rgba(74,222,128,.34); --mat-1: #16592d; --mat-2: #061c0d; --grid: rgba(74,222,128,.48); }
+    body[data-terrain="umi"] { --sky-1: #062a4b; --sky-2: #020a14; --accent: #38bdf8; --glow: rgba(56,189,248,.36); --mat-1: #0c5888; --mat-2: #03192b; --grid: rgba(56,189,248,.52); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100dvh; width: 100vw; overflow: hidden; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% 42%, var(--glow) 0%, transparent 56%),
+        linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 100%);
+      display: grid;
+      grid-template-rows: 46px minmax(0, 1fr);
+      transition: background .35s ease;
+    }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px;
+      background: rgba(5,4,8,.76); border-bottom: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    .back { color: var(--accent); text-decoration: none; font-size: 11px; font-weight: 700; padding: 4px 8px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; }
+    .brand { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .04em; }
+    .terrains { display: flex; gap: 4px; background: rgba(255,255,255,.05); padding: 3px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); }
+    .tbtn {
+      font: inherit; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .tbtn.active { background: var(--accent); color: #120d05; }
+    .btn { font: inherit; font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.07); color: #fff; }
+    .btn-acc { background: var(--accent); color: #151004; border: none; }
+
+    /* Full viewport arena */
+    .stage-layout {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 248px;
+      gap: 10px; padding: 6px 12px 10px;
+      min-height: 0; height: 100%;
+    }
+    .left-stage {
+      position: relative;
+      display: grid;
+      grid-template-rows: 36px minmax(0, 1fr) minmax(112px, 19vh);
+      gap: 6px; min-height: 0;
+    }
+    .top-huds {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      z-index: 4;
+    }
+    .lp-pill {
+      display: flex; align-items: center; gap: 10px;
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(8,6,12,.82); border: 1px solid rgba(255,255,255,.18);
+      font-size: 12px; font-weight: 700;
+    }
+    .lp-pill .val { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .terrain-chip {
+      font-size: 11px; padding: 4px 12px; border-radius: 999px;
+      background: rgba(0,0,0,.62); border: 1px solid var(--accent); color: var(--accent); font-weight: 700;
+    }
+
+    /* 2.5D angled PS1 table! */
+    .persp-wrap {
+      perspective: 1150px;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 0; overflow: visible; padding: 4px 18px 10px;
+    }
+    .table-3d {
+      width: min(98%, 940px);
+      height: 100%;
+      max-height: 490px;
+      transform: rotateX(18deg);
+      transform-style: preserve-3d;
+      background: radial-gradient(ellipse at 50% 50%, var(--mat-1) 0%, var(--mat-2) 82%);
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      box-shadow: 0 26px 46px rgba(0,0,0,.78), 0 0 38px var(--glow), inset 0 0 40px rgba(0,0,0,.55);
+      padding: 10px 14px;
+      display: grid;
+      grid-template-rows: minmax(0, .86fr) minmax(0, 1.14fr) 16px minmax(0, 1.14fr) minmax(0, .86fr);
+      gap: 6px;
+      transition: background .35s ease, box-shadow .35s ease;
+    }
+    .lane3d { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; min-height: 0; height: 100%; }
+    .pad {
+      position: relative; height: 100%; min-height: 0;
+      border: 1.5px solid var(--grid);
+      background: rgba(0,0,0,.32);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 0 12px rgba(0,0,0,.45);
+    }
+    .pad.mt { border-style: dashed; opacity: .92; }
+    .center-line {
+      display: flex; align-items: center; justify-content: center;
+      border-top: 1px solid var(--grid); border-bottom: 1px solid var(--grid);
+      font-size: 9px; font-weight: 800; letter-spacing: .16em; color: var(--accent);
+      background: rgba(0,0,0,.4);
+    }
+    .unit3d {
+      position: relative; height: 92%; aspect-ratio: 813 / 1185; max-width: 92%;
+      cursor: pointer; transition: transform .22s ease, box-shadow .16s ease;
+      box-shadow: 0 8px 16px rgba(0,0,0,.8);
+      border-radius: 3px;
+    }
+    .unit3d:hover { transform: translateY(-4px) scale(1.06); z-index: 6; }
+    .unit3d.def { transform: rotate(90deg) scale(.84); }
+    .unit3d.def:hover { transform: rotate(90deg) scale(.92); }
+    .unit3d img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; border: 1.5px solid rgba(255,255,255,.35); display: block; }
+    .unit3d.def img { border-color: var(--def-c); }
+    .cback {
+      width: 100%; height: 100%; border-radius: 3px; border: 1.5px solid #d1a647;
+      background: radial-gradient(ellipse at 50% 50%, #2a180c, #693616 55%, #271308);
+      display: grid; place-items: center; font-size: 8px; font-weight: 900; color: #f6d88d;
+    }
+    .badge-m {
+      position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+      font-size: 7.5px; font-weight: 900; padding: 0 4px; border-radius: 3px;
+      background: #7f1d1d; color: #fecaca; border: 1px solid #f87171; pointer-events: none;
+    }
+    .badge-m.def { background: #1e3a8a; color: #bfdbfe; border-color: #60a5fa; }
+    .badge-s {
+      position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+      font-size: 8.5px; font-weight: 900; padding: 0 5px; border-radius: 3px; white-space: nowrap;
+      background: rgba(5,4,8,.92); color: #fff; border: 1px solid rgba(255,255,255,.25); pointer-events: none;
+    }
+    .badge-s.buff { color: var(--buff); border-color: var(--buff); }
+    .badge-s.debuff { color: var(--debuff); border-color: var(--debuff); }
+
+    /* Bottom hand */
+    .hand-dock {
+      display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px;
+      padding: 6px 12px; border-radius: 12px;
+      background: rgba(10,8,14,.86); border: 1px solid rgba(255,255,255,.16);
+      backdrop-filter: blur(8px); min-height: 0;
+    }
+    .hand-row { display: flex; justify-content: center; align-items: center; gap: 12px; height: 100%; min-height: 0; }
+    .hc { height: 100%; aspect-ratio: 813 / 1185; cursor: pointer; position: relative; transition: transform .15s; }
+    .hc img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; border: 1.5px solid rgba(255,255,255,.28); display: block; box-shadow: 0 6px 14px rgba(0,0,0,.6); }
+    .hc:hover { transform: translateY(-8px) scale(1.05); z-index: 4; }
+    .hc.sel { transform: translateY(-10px) scale(1.06); z-index: 6; }
+    .hc.sel img { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 8px 22px var(--glow); }
+    .ord {
+      position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%;
+      background: var(--accent); color: #120c03; font-weight: 900; font-size: 11px; display: grid; place-items: center; border: 2px solid #fff;
+    }
+
+    /* Floating inspector */
+    aside {
+      background: rgba(10,8,14,.88); border: 1px solid rgba(255,255,255,.16); border-radius: 12px;
+      padding: 8px; display: grid; grid-template-rows: minmax(0, 1.4fr) auto auto auto; gap: 7px;
+      min-height: 0; backdrop-filter: blur(8px);
+    }
+    .ins-img { display: grid; place-items: center; background: rgba(0,0,0,.42); border-radius: 8px; padding: 6px; min-height: 0; }
+    .ins-img img { max-height: 100%; max-width: 100%; object-fit: contain; border-radius: 5px; }
+    .ins-card { font-size: 11px; background: rgba(255,255,255,.04); border-radius: 8px; padding: 7px; line-height: 1.35; }
+    .ins-card strong { color: var(--accent); display: block; font-size: 12px; }
+    .fbox { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; background: rgba(0,0,0,.35); border: 1px solid var(--accent); font-size: 10px; }
+    .fbox img { width: 32px; height: 46px; border-radius: 3px; object-fit: cover; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(4,3,8,.84); display: none; place-items: center; z-index: 30; }
+    .modal-bg.open { display: grid; }
+    .modal { width: 320px; background: #14101c; border: 1.5px solid var(--accent); border-radius: 14px; padding: 20px; text-align: center; }
+  </style>
+</head>
+<body data-terrain="wasteland">
+  <header>
+    <div style="display:flex;align-items:center;gap:8px">
+      <a class="back" href="index.html">← Propuestas</a>
+      <span class="brand">v2.3 · MESA DE DUELO 2.5D</span>
+    </div>
+    <div class="terrains" id="tBar">
+      <button class="tbtn" data-t="normal">Normal</button>
+      <button class="tbtn" data-t="yami">Yami</button>
+      <button class="tbtn" data-t="sogen">Sogen</button>
+      <button class="tbtn active" data-t="wasteland">Sand / Wasteland</button>
+      <button class="tbtn" data-t="mountain">Mountain</button>
+      <button class="tbtn" data-t="forest">Forest</button>
+      <button class="tbtn" data-t="umi">Umi</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" onclick="document.getElementById('qr').classList.add('open')">Sala QR</button>
+      <button class="btn btn-acc" onclick="alert('Fin de turno')">Fin de Turno</button>
+    </div>
+  </header>
+
+  <main class="stage-layout">
+    <section class="left-stage">
+      <div class="top-huds">
+        <div class="lp-pill"><span style="color:#fda4af">IA · Rex / Insectos</span><span class="val" style="color:#fda4af">5400</span></div>
+        <div class="terrain-chip" id="tChip">Campo: Sand / Wasteland · Clic en tus monstruos → ATK/DEF</div>
+        <div class="lp-pill"><span style="color:var(--accent)">Salomon · Dragones</span><span class="val" style="color:var(--accent)">8000</span></div>
+      </div>
+
+      <div class="persp-wrap">
+        <div class="table-3d">
+          <div class="lane3d" id="oMT"></div>
+          <div class="lane3d" id="oMon"></div>
+          <div class="center-line" id="midLbl">MOD 15 · ARENA WASTELAND</div>
+          <div class="lane3d" id="pMon"></div>
+          <div class="lane3d" id="pMT"></div>
+        </div>
+      </div>
+
+      <div class="hand-dock">
+        <div class="hand-row" id="handRow"></div>
+        <div style="display:flex;flex-direction:column;justify-content:center;gap:5px">
+          <button class="btn btn-acc" onclick="playSel()">Invocar / Fusionar</button>
+          <button class="btn" onclick="clearSel()">Limpiar</button>
+          <div id="hint" style="font-size:9.5px;color:var(--muted);text-align:center">BEWD + Egotist → BEUD</div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="ins-img"><img id="iImg" src="cards/blue-eyes-white-dragon.jpg" alt="Detalle" /></div>
+      <div class="ins-card">
+        <strong id="iName">Blue-eyes White Dragon</strong>
+        <span id="iMeta" style="color:var(--muted)">Dragon · Niv 8 · ★ Sun / Mars</span>
+        <div style="display:flex;justify-content:space-between;font-weight:800;margin-top:4px"><span id="iAtk">ATK 3000</span><span id="iDef">DEF 2500</span></div>
+      </div>
+      <div class="fbox" id="fBox"></div>
+      <div style="font-size:10px;color:var(--muted);text-align:center">Pasa el mouse por cualquier carta para verla nítida y completa</div>
+    </aside>
+  </main>
+
+  <div class="modal-bg" id="qr" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal">
+      <h3 style="color:var(--accent)">Invitar a Sala DUEL-4821</h3>
+      <div style="background:#fff;padding:10px;border-radius:10px;width:154px;margin:12px auto">
+        <svg viewBox="0 0 21 21" width="134" height="134" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path fill="#111" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2zM9 1h2v2H9zM11 4h2v2h-2zM8 8h3v2H8zM13 8h3v1h-3zM17 9h3v2h-3zM9 12h4v2H9zM14 14h2v3h-2zM18 14h2v2h-2zM9 17h3v3H9zM15 18h5v2h-5z"/></svg>
+      </div>
+      <button class="btn btn-acc" style="width:100%" onclick="document.getElementById('qr').classList.remove('open')">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    const TER = {
+      normal: { label: "Normal", desc: "Sin modificadores", img: null, plus: [], minus: [] },
+      yami: { label: "Yami", desc: "+500 Spellcaster/Fiend · -500 Fairy", img: "cards/yami.jpg", plus: ["Spellcaster","Fiend"], minus: ["Fairy"] },
+      sogen: { label: "Sogen", desc: "+500 Warrior/Beast-Warrior", img: "cards/sogen.jpg", plus: ["Warrior","Beast-Warrior"], minus: [] },
+      wasteland: { label: "Sand / Wasteland", desc: "+500 Zombie/Dinosaur/Rock", img: "cards/wasteland.jpg", plus: ["Zombie","Dinosaur","Rock"], minus: [] },
+      mountain: { label: "Mountain", desc: "+500 Dragon/Winged Beast/Thunder", img: "cards/mountain.jpg", plus: ["Dragon","Winged Beast","Thunder"], minus: [] },
+      forest: { label: "Forest", desc: "+500 Beast/Insect/Plant", img: "cards/forest.jpg", plus: ["Beast","Beast-Warrior","Insect","Plant"], minus: [] },
+      umi: { label: "Umi", desc: "+500 Fish/Thunder/Aqua · -500 Machine/Pyro", img: "cards/umi.jpg", plus: ["Fish","Sea Serpent","Thunder","Aqua"], minus: ["Machine","Pyro"] }
+    };
+    const C = {
+      bewd: { id: 1, name: "Blue-eyes White Dragon", type: "Dragon", lv: 8, atk: 3000, def: 2500, stars: "Sun / Mars", img: "cards/blue-eyes-white-dragon.jpg" },
+      beud: { id: 380, name: "Blue-eyes Ultimate Dragon", type: "Dragon", lv: 12, atk: 4500, def: 3800, stars: "Sun / Mars", img: "cards/blue-eyes-ultimate-dragon.jpg" },
+      thtd: { id: 613, name: "Twin-headed Thunder Dragon", type: "Thunder", lv: 7, atk: 2800, def: 2100, stars: "Mars / Neptune", img: "cards/twin-headed-thunder-dragon.jpg" },
+      curse: { id: 39, name: "Curse of Dragon", type: "Dragon", lv: 5, atk: 2000, def: 1500, stars: "Mercury / Mars", img: "cards/curse-of-dragon.jpg" },
+      skull: { id: 22, name: "Summoned Skull", type: "Fiend", lv: 6, atk: 2500, def: 1200, stars: "Moon / Saturn", img: "cards/summoned-skull.jpg" },
+      dm: { id: 35, name: "Dark Magician", type: "Spellcaster", lv: 7, atk: 2500, def: 2100, stars: "Mercury / Mars", img: "cards/dark-magician.jpg" },
+      moth: { id: 57, name: "Great Moth", type: "Insect", lv: 8, atk: 2600, def: 2500, stars: "Jupiter / Uranus", img: "cards/great-moth.jpg" },
+      cocoon: { id: 72, name: "Cocoon of Evolution", type: "Insect", lv: 3, atk: 0, def: 2000, stars: "Jupiter / Venus", img: "cards/cocoon-of-evolution.jpg" },
+      baby: { id: 4, name: "Baby Dragon", type: "Dragon", lv: 3, atk: 1200, def: 700, stars: "Uranus / Sun", img: "cards/baby-dragon.jpg" },
+      tw: { id: 16, name: "Time Wizard", type: "Spellcaster", lv: 2, atk: 500, def: 400, stars: "Venus / Sun", img: "cards/time-wizard.jpg" },
+      ego: { id: 318, name: "Elegant Egotist", type: "Equip", lv: 0, atk: null, def: null, stars: "—", img: "cards/elegant-egotist.jpg" },
+      raigeki: { id: 337, name: "Raigeki", type: "Magic", lv: 0, atk: null, def: null, stars: "—", img: "cards/raigeki.jpg" },
+      ruin: { id: 686, name: "Widespread Ruin", type: "Trap", lv: 0, atk: null, def: null, stars: "—", img: "cards/widespread-ruin.jpg" }
+    };
+    const oMT = [null, { set: true }, null, null, null];
+    const oMon = [null, { k: "moth", m: "atk" }, { k: "cocoon", m: "def" }, { k: "dm", m: "atk" }, null];
+    const pMon = [null, { k: "thtd", m: "atk" }, { k: "curse", m: "def" }, { k: "skull", m: "atk" }, null];
+    const pMT = [null, null, { k: "ruin" }, { set: true }, null];
+    const hand = ["bewd", "ego", "baby", "tw", "raigeki"];
+    let tKey = "wasteland", sel = [];
+    const bonus = type => TER[tKey].plus.includes(type) ? 500 : TER[tKey].minus.includes(type) ? -500 : 0;
+
+    function inspect(k) {
+      const c = C[k]; if (!c) return;
+      document.getElementById("iImg").src = c.img;
+      document.getElementById("iName").textContent = c.name;
+      document.getElementById("iMeta").textContent = c.lv ? `${c.type} · Niv ${c.lv} · ★ ${c.stars}` : `${c.type} · Efecto`;
+      const b = c.atk !== null ? bonus(c.type) : 0;
+      document.getElementById("iAtk").textContent = c.atk !== null ? `ATK ${c.atk + b}${b?(b>0?" ▲":" ▼"):""}` : "EFECTO";
+      document.getElementById("iDef").textContent = c.def !== null ? `DEF ${c.def + b}` : `#${c.id}`;
+    }
+    function lane(id, arr, canToggle) {
+      const el = document.getElementById(id); el.innerHTML = "";
+      arr.forEach(it => {
+        const pad = document.createElement("div"); pad.className = "pad" + (id.includes("MT") ? " mt" : "");
+        if (it?.set) pad.innerHTML = `<div class="unit3d"><div class="cback">SET</div></div>`;
+        else if (it) {
+          const c = C[it.k], b = c.atk !== null ? bonus(c.type) : 0, def = it.m === "def";
+          const u = document.createElement("div"); u.className = "unit3d" + (def ? " def" : "");
+          u.innerHTML = `<img src="${c.img}" alt="${c.name}" />
+            ${it.m ? `<span class="badge-m ${def?"def":""}">${def?"DEF":"ATK"}</span>` : ""}
+            <span class="badge-s ${b>0?"buff":b<0?"debuff":""}">${c.atk!==null ? (def?`D ${c.def+b}`:`A ${c.atk+b}`)+(b?(b>0?" ▲":" ▼"):"") : c.type}</span>`;
+          u.onmouseenter = () => inspect(it.k);
+          if (canToggle) u.onclick = () => { it.m = def ? "atk" : "def"; render(); inspect(it.k); };
+          pad.appendChild(u);
+        }
+        el.appendChild(pad);
+      });
+    }
+    function renderHand() {
+      const r = document.getElementById("handRow"); r.innerHTML = "";
+      hand.forEach((k, i) => {
+        const o = sel.indexOf(i), d = document.createElement("div"); d.className = "hc" + (o>=0?" sel":"");
+        d.innerHTML = `${o>=0?`<span class="ord">${o+1}</span>`:""}<img src="${C[k].img}" alt="${C[k].name}" />`;
+        d.onmouseenter = () => inspect(k);
+        d.onclick = () => { if (o>=0) sel.splice(o,1); else sel.push(i); renderHand(); upd(); inspect(k); };
+        r.appendChild(d);
+      });
+    }
+    function upd() {
+      const ks = sel.map(i => hand[i]), h = document.getElementById("hint");
+      if (ks.length === 2 && ks.includes("bewd") && ks.includes("ego")) { h.innerHTML = `<strong style="color:#4ade80">→ BEUD 4500/3800</strong>`; inspect("beud"); }
+      else h.textContent = ks.length ? `${ks.length} elegida(s)` : "BEWD + Egotist → BEUD";
+    }
+    function render() {
+      lane("oMT", oMT, false); lane("oMon", oMon, false); lane("pMon", pMon, true); lane("pMT", pMT, false);
+      const t = TER[tKey];
+      document.getElementById("midLbl").textContent = `MOD 15 · ARENA ${t.label.toUpperCase()}`;
+      document.getElementById("tChip").textContent = `Campo: ${t.label} · Clic en tus monstruos → ATK/DEF`;
+      document.getElementById("fBox").innerHTML = `${t.img?`<img src="${t.img}" alt="${t.label}" />`:`<div style="width:32px;height:46px;border:1px dashed var(--muted);display:grid;place-items:center;font-size:7px">NORM</div>`}<div><strong style="color:var(--accent)">${t.label}</strong><br/><span style="color:var(--muted)">${t.desc}</span></div>`;
+    }
+    function clearSel() { sel = []; renderHand(); upd(); }
+    function playSel() {
+      const ks = sel.map(i => hand[i]);
+      if (ks.length === 2 && ks.includes("bewd") && ks.includes("ego")) alert("¡Fusión Mod 15! → Blue-eyes Ultimate Dragon (4500/3800)");
+      else if (ks.length) alert("Jugada: " + ks.map(k => C[k].name).join(" → "));
+    }
+    document.querySelectorAll("#tBar .tbtn").forEach(b => b.onclick = () => {
+      tKey = b.dataset.t; document.body.dataset.terrain = tKey;
+      document.querySelectorAll("#tBar .tbtn").forEach(x=>x.classList.remove("active")); b.classList.add("active");
+      render();
+    });
+    render(); renderHand(); inspect("bewd");
+  </script>
+</body>
+</html>

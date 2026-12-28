@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparador de Arte de Cartas — Forbidden Memories</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1b2232;
+      --border: #2a3448;
+      --text: #e8ecf4;
+      --muted: #98a4bc;
+      --gold: #e5b84b;
+      --green: #38c98a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 30px 20px 60px;
+    }
+    .wrap { max-width: 1440px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+    .eyebrow { color: var(--gold); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 6px; }
+    h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 800; }
+    .sub { color: var(--muted); font-size: 14px; margin-top: 6px; max-width: 780px; line-height: 1.5; }
+    .links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 14px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600;
+    }
+    .btn:hover { border-color: var(--gold); }
+    .callout {
+      background: linear-gradient(90deg, rgba(56,201,138,.12), rgba(229,184,75,.08));
+      border: 1px solid rgba(56,201,138,.4); border-radius: 12px; padding: 14px 18px;
+      margin-bottom: 24px; font-size: 14px; line-height: 1.5;
+    }
+    .callout strong { color: #6ee7b7; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; min-width: 1120px; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: center; vertical-align: middle; }
+    th {
+      background: var(--surface-2); font-size: 12px; color: var(--muted); font-weight: 700;
+      position: sticky; top: 0;
+    }
+    th .cov { display: block; font-size: 11px; color: var(--gold); margin-top: 3px; font-weight: 600; }
+    th.best { background: rgba(56,201,138,.12); color: #86efac; }
+    td.card-meta { text-align: left; min-width: 170px; padding-left: 16px; }
+    td.card-meta strong { display: block; font-size: 14px; }
+    td.card-meta span { font-size: 12px; color: var(--muted); }
+    td a { display: inline-block; }
+    td img {
+      max-height: 140px; max-width: 130px; width: auto; height: auto;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,.15);
+      background: #080a0f; transition: transform .15s;
+    }
+    td img:hover { transform: scale(1.08); border-color: var(--gold); }
+    td.best { background: rgba(56,201,138,.04); }
+    .res { display: block; font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+    .summary-grid {
+      margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;
+    }
+    .s-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      font-size: 13px; line-height: 1.5; color: var(--muted);
+    }
+    .s-card h3 { color: var(--text); font-size: 15px; margin-bottom: 6px; }
+    .s-card strong { color: var(--gold); }
+    code { background: rgba(255,255,255,.07); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">Propuestas de Arte · 722 Cartas de Forbidden Memories</div>
+        <h1>Comparador Visual de Catálogos de Cartas</h1>
+        <p class="sub">
+          Mismas 5 cartas icónicas comparadas en los 6 formatos descargados/generados localmente por Codex.
+          Haz clic en cualquier imagen para abrirla a tamaño completo.
+        </p>
+      </div>
+      <div class="links">
+        <a class="btn" href="README.md">Leer reporte técnico (README.md)</a>
+        <a class="btn" href="catalogo.csv">Descargar catalogo.csv (722 filas)</a>
+        <a class="btn" href="../ui-proposals/index.html">Ver propuestas de UI →</a>
+      </div>
+    </header>
+
+    <div class="callout">
+      <strong>Hallazgo ganador:</strong> <strong>FM Recompiled HD</strong> (<code>06-recompiled-hd/</code>) trae las <strong>722 cartas completas</strong> en <strong>dos versiones separadas</strong>: ilustración detallada (<code>408×384</code>) y miniatura encuadrada para la mano (<code>160×128</code>), justo el par que buscabas manualmente en DeviantArt. Para la beta seguimos usando placeholders SVG (<code>05-svg-placeholder/</code>) para lanzar sin fricción.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:left;padding-left:16px">Carta (ID FM)</th>
+            <th class="best">Recompiled HD · Detalle<span class="cov">722 / 722</span></th>
+            <th class="best">Recompiled HD · Mano<span class="cov">722 / 722</span></th>
+            <th>YGOProDeck · Full<span class="cov">706 / 722</span></th>
+            <th>YGOProDeck · Crop<span class="cov">706 / 722</span></th>
+            <th>YGOProDeck · Small<span class="cov">706 / 722</span></th>
+            <th>Yugipedia · PS1<span class="cov">722 / 722</span></th>
+            <th>Fandom · Frente<span class="cov">618 / 722</span></th>
+            <th>SVG Placeholder<span class="cov">722 / 722 (beta)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="card-meta"><strong>Blue-eyes White Dragon</strong><span>#001 · Dragon · 3000/2500</span></td>
+            <td class="best"><a href="06-recompiled-hd/card-001.png" target="_blank"><img src="06-recompiled-hd/card-001.png" alt="HD card 001"></a><span class="res">408×384 PNG</span></td>
+            <td class="best"><a href="06-recompiled-hd/thumb-001.png" target="_blank"><img src="06-recompiled-hd/thumb-001.png" alt="HD thumb 001"></a><span class="res">160×128 PNG</span></td>
+            <td><a href="01-ygoprodeck-full/001-blue-eyes-white-dragon.jpg" target="_blank"><img src="01-ygoprodeck-full/001-blue-eyes-white-dragon.jpg" alt="YGO full 001"></a><span class="res">813×1185 JPG</span></td>
+            <td><a href="02-ygoprodeck-cropped/001-blue-eyes-white-dragon.jpg" target="_blank"><img src="02-ygoprodeck-cropped/001-blue-eyes-white-dragon.jpg" alt="YGO crop 001"></a><span class="res">624×624 JPG</span></td>
+            <td><a href="03-ygoprodeck-small/001-blue-eyes-white-dragon.jpg" target="_blank"><img src="03-ygoprodeck-small/001-blue-eyes-white-dragon.jpg" alt="YGO small 001"></a><span class="res">268×391 JPG</span></td>
+            <td><a href="04-ps1-fm-original/001-blue-eyes-white-dragon.png" target="_blank"><img src="04-ps1-fm-original/001-blue-eyes-white-dragon.png" alt="PS1 001"></a><span class="res">320×240 PNG</span></td>
+            <td><a href="04-ps1-fm-original/fandom/001-blue-eyes-white-dragon.webp" target="_blank"><img src="04-ps1-fm-original/fandom/001-blue-eyes-white-dragon.webp" alt="Fandom 001"></a><span class="res">304×434 WEBP</span></td>
+            <td><a href="05-svg-placeholder/001-blue-eyes-white-dragon.svg" target="_blank"><img src="05-svg-placeholder/001-blue-eyes-white-dragon.svg" alt="SVG 001"></a><span class="res">Vector SVG</span></td>
+          </tr>
+          <tr>
+            <td class="card-meta"><strong>Baby Dragon</strong><span>#004 · Dragon · 1200/700</span></td>
+            <td class="best"><a href="06-recompiled-hd/card-004.png" target="_blank"><img src="06-recompiled-hd/card-004.png" alt="HD card 004"></a><span class="res">408×384 PNG</span></td>
+            <td class="best"><a href="06-recompiled-hd/thumb-004.png" target="_blank"><img src="06-recompiled-hd/thumb-004.png" alt="HD thumb 004"></a><span class="res">160×128 PNG</span></td>
+            <td><a href="01-ygoprodeck-full/004-baby-dragon.jpg" target="_blank"><img src="01-ygoprodeck-full/004-baby-dragon.jpg" alt="YGO full 004"></a><span class="res">813×1185 JPG</span></td>
+            <td><a href="02-ygoprodeck-cropped/004-baby-dragon.jpg" target="_blank"><img src="02-ygoprodeck-cropped/004-baby-dragon.jpg" alt="YGO crop 004"></a><span class="res">624×624 JPG</span></td>
+            <td><a href="03-ygoprodeck-small/004-baby-dragon.jpg" target="_blank"><img src="03-ygoprodeck-small/004-baby-dragon.jpg" alt="YGO small 004"></a><span class="res">268×391 JPG</span></td>
+            <td><a href="04-ps1-fm-original/004-baby-dragon.png" target="_blank"><img src="04-ps1-fm-original/004-baby-dragon.png" alt="PS1 004"></a><span class="res">320×240 PNG</span></td>
+            <td><a href="04-ps1-fm-original/fandom/004-baby-dragon.webp" target="_blank"><img src="04-ps1-fm-original/fandom/004-baby-dragon.webp" alt="Fandom 004"></a><span class="res">302×424 WEBP</span></td>
+            <td><a href="05-svg-placeholder/004-baby-dragon.svg" target="_blank"><img src="05-svg-placeholder/004-baby-dragon.svg" alt="SVG 004"></a><span class="res">Vector SVG</span></td>
+          </tr>
+          <tr>
+            <td class="card-meta"><strong>Time Wizard</strong><span>#016 · Spellcaster · 500/400</span></td>
+            <td class="best"><a href="06-recompiled-hd/card-016.png" target="_blank"><img src="06-recompiled-hd/card-016.png" alt="HD card 016"></a><span class="res">408×384 PNG</span></td>
+            <td class="best"><a href="06-recompiled-hd/thumb-016.png" target="_blank"><img src="06-recompiled-hd/thumb-016.png" alt="HD thumb 016"></a><span class="res">160×128 PNG</span></td>
+            <td><a href="01-ygoprodeck-full/016-time-wizard.jpg" target="_blank"><img src="01-ygoprodeck-full/016-time-wizard.jpg" alt="YGO full 016"></a><span class="res">813×1185 JPG</span></td>
+            <td><a href="02-ygoprodeck-cropped/016-time-wizard.jpg" target="_blank"><img src="02-ygoprodeck-cropped/016-time-wizard.jpg" alt="YGO crop 016"></a><span class="res">624×624 JPG</span></td>
+            <td><a href="03-ygoprodeck-small/016-time-wizard.jpg" target="_blank"><img src="03-ygoprodeck-small/016-time-wizard.jpg" alt="YGO small 016"></a><span class="res">268×391 JPG</span></td>
+            <td><a href="04-ps1-fm-original/016-time-wizard.png" target="_blank"><img src="04-ps1-fm-original/016-time-wizard.png" alt="PS1 016"></a><span class="res">320×240 PNG</span></td>
+            <td><a href="04-ps1-fm-original/fandom/016-time-wizard.webp" target="_blank"><img src="04-ps1-fm-original/fandom/016-time-wizard.webp" alt="Fandom 016"></a><span class="res">304×422 WEBP</span></td>
+            <td><a href="05-svg-placeholder/016-time-wizard.svg" target="_blank"><img src="05-svg-placeholder/016-time-wizard.svg" alt="SVG 016"></a><span class="res">Vector SVG</span></td>
+          </tr>
+          <tr>
+            <td class="card-meta"><strong>Dark Magician</strong><span>#035 · Spellcaster · 2500/2100</span></td>
+            <td class="best"><a href="06-recompiled-hd/card-035.png" target="_blank"><img src="06-recompiled-hd/card-035.png" alt="HD card 035"></a><span class="res">408×384 PNG</span></td>
+            <td class="best"><a href="06-recompiled-hd/thumb-035.png" target="_blank"><img src="06-recompiled-hd/thumb-035.png" alt="HD thumb 035"></a><span class="res">160×128 PNG</span></td>
+            <td><a href="01-ygoprodeck-full/035-dark-magician.jpg" target="_blank"><img src="01-ygoprodeck-full/035-dark-magician.jpg" alt="YGO full 035"></a><span class="res">813×1185 JPG</span></td>
+            <td><a href="02-ygoprodeck-cropped/035-dark-magician.jpg" target="_blank"><img src="02-ygoprodeck-cropped/035-dark-magician.jpg" alt="YGO crop 035"></a><span class="res">624×624 JPG</span></td>
+            <td><a href="03-ygoprodeck-small/035-dark-magician.jpg" target="_blank"><img src="03-ygoprodeck-small/035-dark-magician.jpg" alt="YGO small 035"></a><span class="res">268×391 JPG</span></td>
+            <td><a href="04-ps1-fm-original/035-dark-magician.png" target="_blank"><img src="04-ps1-fm-original/035-dark-magician.png" alt="PS1 035"></a><span class="res">320×240 PNG</span></td>
+            <td><a href="04-ps1-fm-original/fandom/035-dark-magician.webp" target="_blank"><img src="04-ps1-fm-original/fandom/035-dark-magician.webp" alt="Fandom 035"></a><span class="res">300×430 WEBP</span></td>
+            <td><a href="05-svg-placeholder/035-dark-magician.svg" target="_blank"><img src="05-svg-placeholder/035-dark-magician.svg" alt="SVG 035"></a><span class="res">Vector SVG</span></td>
+          </tr>
+          <tr>
+            <td class="card-meta"><strong>Raigeki</strong><span>#337 · Magic</span></td>
+            <td class="best"><a href="06-recompiled-hd/card-337.png" target="_blank"><img src="06-recompiled-hd/card-337.png" alt="HD card 337"></a><span class="res">408×384 PNG</span></td>
+            <td class="best"><a href="06-recompiled-hd/thumb-337.png" target="_blank"><img src="06-recompiled-hd/thumb-337.png" alt="HD thumb 337"></a><span class="res">160×128 PNG</span></td>
+            <td><a href="01-ygoprodeck-full/337-raigeki.jpg" target="_blank"><img src="01-ygoprodeck-full/337-raigeki.jpg" alt="YGO full 337"></a><span class="res">813×1185 JPG</span></td>
+            <td><a href="02-ygoprodeck-cropped/337-raigeki.jpg" target="_blank"><img src="02-ygoprodeck-cropped/337-raigeki.jpg" alt="YGO crop 337"></a><span class="res">624×624 JPG</span></td>
+            <td><a href="03-ygoprodeck-small/337-raigeki.jpg" target="_blank"><img src="03-ygoprodeck-small/337-raigeki.jpg" alt="YGO small 337"></a><span class="res">268×391 JPG</span></td>
+            <td><a href="04-ps1-fm-original/337-raigeki.png" target="_blank"><img src="04-ps1-fm-original/337-raigeki.png" alt="PS1 337"></a><span class="res">320×240 PNG</span></td>
+            <td><a href="04-ps1-fm-original/fandom/337-raigeki.webp" target="_blank"><img src="04-ps1-fm-original/fandom/337-raigeki.webp" alt="Fandom 337"></a><span class="res">299×425 WEBP</span></td>
+            <td><a href="05-svg-placeholder/337-raigeki.svg" target="_blank"><img src="05-svg-placeholder/337-raigeki.svg" alt="SVG 337"></a><span class="res">Vector SVG</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="summary-grid">
+      <div class="s-card">
+        <h3>1. FM Recompiled HD (Recomendada para v1)</h3>
+        Trae las <strong>722 ilustraciones</strong> + <strong>722 miniaturas de mano</strong> ya encuadradas. Cero búsqueda manual en DeviantArt y estética fiel al PS1.
+      </div>
+      <div class="s-card">
+        <h3>2. SVG Placeholder (Recomendada para Beta hoy)</h3>
+        <strong>0 problemas de derechos</strong>, peso mínimo, lectura instantánea de ATK/DEF, estrellas y tipo. Ideal mientras validamos motor y jugabilidad.
+      </div>
+      <div class="s-card">
+        <h3>3. YGOProDeck API</h3>
+        Excelente calidad (813×1185 y crop 624×624), pero cubre <strong>706/722</strong> cartas de FM (16 faltantes/sin equivalente moderno) y es arte TCG moderno.
+      </div>
+      <div class="s-card">
+        <h3>4. Yugipedia / Fandom</h3>
+        Estética PS1 original (320×240 captura completa en Yugipedia 722/722; 618/722 frentes en Fandom). Menor nitidez que Recompiled HD.
+      </div>
+    </section>
+  </div>
+</body>
+</html>
