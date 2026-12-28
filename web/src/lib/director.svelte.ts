@@ -1,14 +1,34 @@
+import {
+  MAGIC_BURN_AMOUNTS,
+  MAGIC_DEBUFF_AMOUNTS,
+  MAGIC_DESTROY_BY_TYPE,
+  MAGIC_HEAL_AMOUNTS,
+} from '@shared/catalog';
 import type { ClashEvent, CombinationStep, DuelEvent, PlayerView, SlotRef, ViewBeat } from '@shared/types';
+import { FX, type FxKind } from './field-fx';
 import { describeEffect, describeTerrain, getArtUrl, terrainName } from './game-data';
 import { t } from './i18n';
-import { playSound } from './sound.svelte';
+import { type SoundName, playSound } from './sound.svelte';
 
 export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip';
 
 export type Scene =
-  | { kind: 'combine'; id: number; step: CombinationStep; phase: 'in' | 'merge' | 'result' }
+  | { kind: 'combine'; id: number; cards: LineCard[]; step: CombinationStep | null; phase: 'line' | 'merge' | 'result' }
   | { kind: 'spell' | 'trap'; id: number; cardId: number; mine: boolean; text: string }
   | { kind: 'clash'; id: number; clash: ClashEvent; mine: boolean; phase: 'face' | 'strike' | 'end' };
+
+/** A card waiting in the fusion line. The key keeps its element alive while it moves forward. */
+export interface LineCard {
+  key: number;
+  cardId: number;
+}
+
+/** A spell or trap striking the board; cells are `data-cell` names. */
+export interface FieldFxScene {
+  id: number;
+  kind: FxKind;
+  cells: string[];
+}
 
 export interface Banner {
   id: number;
@@ -29,6 +49,35 @@ interface Update {
 }
 
 const ART_WAIT_MS = 800;
+const BOARD_SLOTS = [0, 1, 2, 3, 4];
+
+const FX_BY_CARD: Record<number, FxKind> = {
+  336: 'vortex', // Dark Hole
+  337: 'lightning', // Raigeki
+  348: 'swords', // Swords of Revealing Light
+  661: 'curse', // Crush Card
+  672: 'wind', // Harpie's Feather Duster
+};
+const FX_SOUNDS: Record<FxKind, SoundName> = {
+  lightning: 'thunder',
+  vortex: 'vortex',
+  fire: 'fire',
+  heal: 'heal',
+  wind: 'wind',
+  swords: 'swords',
+  beam: 'beam',
+  curse: 'debuff',
+  blast: 'strike',
+};
+
+function fxForCard(cardId: number): FxKind | null {
+  if (FX_BY_CARD[cardId]) return FX_BY_CARD[cardId];
+  if (MAGIC_BURN_AMOUNTS[cardId]) return 'fire';
+  if (MAGIC_HEAL_AMOUNTS[cardId]) return 'heal';
+  if (MAGIC_DEBUFF_AMOUNTS[cardId]) return 'curse';
+  if (MAGIC_DESTROY_BY_TYPE[cardId]) return 'beam';
+  return null;
+}
 
 export function slotKey({ seat, slot }: SlotRef, zone: 'monsters' | 'magicTraps' = 'monsters'): string {
   return `${zone}-${seat}-${slot}`;
@@ -57,12 +106,15 @@ export class Director {
   banner = $state.raw<Banner | null>(null);
   lpHit = $state.raw<LpHit | null>(null);
   slotFx = $state.raw<Record<string, SlotFx>>({});
+  fieldFx = $state.raw<FieldFxScene | null>(null);
   shaking = $state(false);
   busy = $state(false);
 
   private queue: Update[] = [];
   private nextId = 1;
   private stopped = false;
+  /** Effect of the card just revealed; it plays when its first consequence arrives. */
+  private pendingFx: FxKind | null = null;
   private finishWait: (() => void) | null = null;
 
   push(update: Update): void {
@@ -133,6 +185,22 @@ export class Director {
     this.banner = null;
   }
 
+  /** Strikes the given cells with the pending effect and returns once the hit lands. */
+  private async castPendingFx(cells: string[]): Promise<void> {
+    const kind = this.pendingFx;
+    this.pendingFx = null;
+    if (!kind) return;
+    const id = this.nextId++;
+    this.fieldFx = { id, kind, cells };
+    playSound(FX_SOUNDS[kind]);
+    setTimeout(() => {
+      if (this.fieldFx?.id === id) this.fieldFx = null;
+    }, FX[kind].totalMs);
+    await this.wait(FX[kind].impactMs);
+    this.shaking = kind !== 'heal';
+    setTimeout(() => (this.shaking = false), 400);
+  }
+
   private async markSlots(keys: string[], fx: SlotFx, ms: number): Promise<void> {
     this.slotFx = Object.fromEntries(keys.map((key) => [key, fx]));
     await this.wait(ms);
@@ -146,6 +214,7 @@ export class Director {
       case 'turn': {
         const mine = isMine(event.seat);
         this.view = view;
+        this.pendingFx = null;
         playSound(mine ? 'myTurn' : 'oppTurn');
         await this.showBanner(
           { title: mine ? t.banner.yourTurn : t.banner.rivalTurn(view.players[event.seat].name), tone: mine ? 'me' : 'opp' },
@@ -163,7 +232,7 @@ export class Director {
         break;
       case 'combine':
         this.view = view;
-        for (const step of event.steps) await this.playCombination(step);
+        await this.playCombination(event.steps);
         this.scene = null;
         break;
       case 'summon':
@@ -181,6 +250,10 @@ export class Director {
         playSound('flip');
         await this.wait(320);
         break;
+      case 'star':
+        this.view = view;
+        if (isMine(event.seat)) playSound('star');
+        break;
       case 'spell':
       case 'trap':
         await preloadArt([event.cardId]);
@@ -192,12 +265,14 @@ export class Director {
           mine: isMine(event.seat),
           text: describeEffect(event.cardId),
         };
-        await this.wait(1500);
+        await this.wait(1300);
         this.scene = null;
         this.view = view;
+        this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? 'blast') : fxForCard(event.cardId);
         break;
       case 'fizzle':
         this.view = view;
+        this.pendingFx = null;
         playSound('fail');
         await this.showBanner({ title: t.banner.noEffect, tone: 'neutral' }, 800);
         break;
@@ -215,16 +290,19 @@ export class Director {
         await this.markSlots(event.targets.map((target) => slotKey(target)), 'flip', 480);
         break;
       case 'stats':
+        await this.castPendingFx(event.targets.map((target) => slotKey(target)));
         this.view = view;
         playSound(event.delta < 0 ? 'debuff' : 'buff');
         await this.markSlots(event.targets.map((target) => slotKey(target)), event.delta < 0 ? 'debuff' : 'buff', 750);
         break;
       case 'destroy':
+        await this.castPendingFx(event.targets.map((target) => slotKey(target, event.zone)));
         playSound('shatter');
         await this.markSlots(event.targets.map((target) => slotKey(target, event.zone)), 'dying', 560);
         this.view = view;
         break;
       case 'seal':
+        await this.castPendingFx(BOARD_SLOTS.map((slot) => slotKey({ seat: event.seat, slot })));
         this.view = view;
         await this.showBanner(
           {
@@ -240,6 +318,7 @@ export class Director {
         this.view = view;
         break;
       case 'lp':
+        if (event.delta !== 0) await this.castPendingFx([`lp-${event.seat}`]);
         this.view = view;
         if (event.delta === 0) break;
         playSound(event.delta < 0 ? 'damage' : 'heal');
@@ -257,18 +336,37 @@ export class Director {
     }
   }
 
-  private async playCombination(step: CombinationStep): Promise<void> {
-    await preloadArt([step.a, step.b, step.resultId]);
+  /** All the cards line up first; then they merge one by one from the left, like in the original game. */
+  private async playCombination(steps: CombinationStep[]): Promise<void> {
+    let cards: LineCard[] = [steps[0].a, ...steps.map((step) => step.b)].map((cardId, key) => ({ key, cardId }));
+    await preloadArt([...cards.map((card) => card.cardId), ...steps.map((step) => step.resultId)]);
     const id = this.nextId++;
-    this.scene = { kind: 'combine', id, step, phase: 'in' };
-    playSound('swirl');
-    await this.wait(550);
-    this.scene = { kind: 'combine', id, step, phase: 'merge' };
-    await this.wait(380);
-    this.scene = { kind: 'combine', id, step, phase: 'result' };
-    const sound = { fusion: 'fusion', equip: 'buff', fail_keep_first: 'fail', fail_keep_second: 'fail' } as const;
-    playSound(sound[step.outcome]);
-    await this.wait(step.outcome === 'fusion' ? 1150 : 800);
+    const show = (phase: 'line' | 'merge' | 'result', step: CombinationStep | null = null) => {
+      this.scene = { kind: 'combine', id, cards, step, phase };
+    };
+
+    show('line');
+    for (const _ of cards) {
+      playSound('draw');
+      await this.wait(170);
+    }
+    await this.wait(450);
+
+    for (const [i, step] of steps.entries()) {
+      const failed = step.outcome.startsWith('fail');
+      show('merge', step);
+      playSound(failed ? 'set' : 'swirl');
+      await this.wait(step.outcome === 'fusion' ? 750 : 520);
+
+      const [first, second, ...waiting] = cards;
+      const survivor = step.outcome === 'fail_keep_second' || step.resultId === second.cardId ? second : first;
+      const merged = step.outcome === 'fusion' ? { key: steps.length + 1 + i, cardId: step.resultId } : survivor;
+      cards = [merged, ...waiting];
+      show('result', step);
+      const sound = { fusion: 'fusion', equip: 'buff', fail_keep_first: 'fail', fail_keep_second: 'fail' } as const;
+      playSound(sound[step.outcome]);
+      await this.wait(i < steps.length - 1 ? 850 : failed ? 900 : 1350);
+    }
   }
 
   private async playClash(clash: Extract<DuelEvent, { kind: 'clash' }>, mine: boolean): Promise<void> {

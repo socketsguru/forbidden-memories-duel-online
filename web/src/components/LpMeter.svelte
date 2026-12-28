@@ -12,18 +12,21 @@
     active,
     connected,
     hit,
+    cell,
   }: {
     player: SanitizedPlayerView;
     mine: boolean;
     active: boolean;
     connected: boolean;
     hit: LpHit | null;
+    /** Lets board effects find this meter on screen. */
+    cell: string;
   } = $props();
 
   const lp = Tween.of(() => player.lp, { duration: 700, easing: cubicOut });
 </script>
 
-<div class="meter" class:mine class:active class:hurt={hit !== null && hit.delta < 0}>
+<div data-cell={cell} class="meter" class:mine class:active class:hurt={hit !== null && hit.delta < 0}>
   <div class="top">
     <span class="name">{player.name}</span>
     {#if !connected}<span class="tag off">{t.duel.disconnected}</span>{/if}

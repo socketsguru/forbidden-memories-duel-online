@@ -3,6 +3,7 @@
   import { cardName, starName } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import CardView from './CardView.svelte';
+  import StarIcon from './StarIcon.svelte';
 
   let {
     scene,
@@ -42,19 +43,19 @@
   <button class="stage" class:dark={scene.kind === 'trap'} onclick={onSkip} aria-label={t.duel.skip}>
     {#key scene.id}
       {#if scene.kind === 'combine'}
-        {@const { step, phase } = scene}
-        {@const failed = step.outcome.startsWith('fail')}
-        <div class="combine {phase}">
-          {#if phase !== 'result'}
-            <div class="big left"><CardView cardId={step.a} size="large" /></div>
-            <div class="big right"><CardView cardId={step.b} size="large" /></div>
-          {:else}
-            {#if !failed}<div class="burst"></div>{/if}
-            <div class="big result" class:failed><CardView cardId={step.resultId} size="large" /></div>
-          {/if}
+        {@const { cards, step, phase } = scene}
+        {@const failed = step?.outcome.startsWith('fail') ?? false}
+        {@const isLast = phase === 'result' && cards.length === 1}
+        {#if phase === 'result' && !failed}<div class="burst"></div>{/if}
+        <div class="line {phase} {step?.outcome ?? ''}" class:last={isLast} class:into-next={step && step.resultId !== step.a} style="--n: {cards.length}">
+          {#each cards as card, i (card.key)}
+            <div class="line-card" class:front={i === 0} class:next={i === 1} style="--x: {i}; --i: {i}">
+              <div class="line-pose"><CardView cardId={card.cardId} size="large" /></div>
+            </div>
+          {/each}
         </div>
-        <p class="caption" class:bad={failed && phase === 'result'}>
-          {#if phase !== 'result'}
+        <p class="caption" class:bad={failed}>
+          {#if phase !== 'result' || !step}
             &nbsp;
           {:else if failed}
             {t.scene.noMatch}
@@ -72,7 +73,7 @@
                 <div class="big" class:defending={f.defending}><CardView cardId={f.cardId} size="large" /></div>
                 <div class="power">
                   <small>{f.defending ? t.scene.defensePower : t.scene.attackPower}</small>{f.power}
-                  {#if f.star}<span class="star">★ {starName(f.star)} +500</span>{/if}
+                  {#if f.star}<span class="star"><StarIcon star={f.star} /> {starName(f.star)} +500</span>{/if}
                 </div>
               {:else}
                 <div class="open-target">{side === 0 ? t.scene.you : t.scene.rival}</div>
@@ -156,34 +157,62 @@
     color: #fda4af;
   }
 
-  /* Fusion */
-  .combine {
+  /* Fusion line: cards wait side by side and the two on the left merge */
+  .line {
+    --w: min(26vh, calc(86vw / max(var(--n), 2.4)));
     position: relative;
-    display: grid;
-    place-items: center;
-    height: min(46vh, 58vw);
+    width: 100%;
+    height: calc(var(--w) / 0.686);
+    transition: height 0.3s;
   }
-  .combine .big {
-    grid-area: 1 / 1;
+  .line.last {
+    --w: min(34vh, 56vw);
   }
-  .combine .left {
-    animation: in-left 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  .line-card {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: var(--w);
+    height: 100%;
+    filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.8));
+    transform: translateX(calc(-50% + (var(--x) - (var(--n) - 1) / 2) * var(--w) * 1.1));
+    transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.3, 1), width 0.3s;
   }
-  .combine .right {
-    animation: in-right 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  .line-pose {
+    height: 100%;
   }
-  .combine.merge .left {
-    animation: merge-left 0.38s ease-in both;
+  .line.line .line-pose {
+    animation: line-up 0.4s calc(var(--i) * 170ms) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
   }
-  .combine.merge .right {
-    animation: merge-right 0.38s ease-in both;
+  .line.merge .front {
+    z-index: 1;
   }
-  .result,
+  .merge.fusion .front .line-pose {
+    --to: 55%;
+    animation: merge 0.75s ease-in both;
+  }
+  .merge.fusion .next .line-pose {
+    --to: -55%;
+    animation: merge 0.75s ease-in both;
+  }
+  .merge.equip:not(.into-next) .next .line-pose {
+    --to: -110%;
+    animation: attach 0.52s ease-in both;
+  }
+  .merge.equip.into-next .front .line-pose {
+    --to: 110%;
+    animation: attach 0.52s ease-in both;
+  }
+  .merge.fail_keep_first .next .line-pose,
+  .merge.fail_keep_second .front .line-pose {
+    animation: discard 0.52s ease-in both;
+  }
+  .result.fusion .front .line-pose,
   .cast {
     animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   }
-  .result.failed {
-    animation: thud 0.5s ease-out both;
+  .result.equip .front .line-pose {
+    animation: empower 0.6s ease-out both;
   }
   .burst {
     position: absolute;
@@ -335,31 +364,26 @@
     from { opacity: 0; transform: translateY(-50%) scaleY(0.2); }
     to { opacity: 1; transform: translateY(-50%); }
   }
-  @keyframes in-left {
-    from { opacity: 0; transform: translate(-90vw, 20vh) rotate(-40deg); }
-    to { transform: translateX(-62%) rotate(-7deg); }
+  @keyframes line-up {
+    from { opacity: 0; transform: translateY(70vh) rotate(16deg); }
   }
-  @keyframes in-right {
-    from { opacity: 0; transform: translate(90vw, 20vh) rotate(40deg); }
-    to { transform: translateX(62%) rotate(7deg); }
+  @keyframes merge {
+    35% { transform: translateY(-9%) scale(1.05); filter: brightness(1.5); }
+    100% { transform: translateX(var(--to)) rotate(360deg) scale(0.25); filter: brightness(6); }
   }
-  @keyframes merge-left {
-    from { transform: translateX(-62%) rotate(-7deg); }
-    to { transform: rotate(180deg) scale(0.2); filter: brightness(5); }
+  @keyframes attach {
+    100% { opacity: 0; transform: translateX(var(--to)) scale(0.5); filter: brightness(4); }
   }
-  @keyframes merge-right {
-    from { transform: translateX(62%) rotate(7deg); }
-    to { transform: rotate(-180deg) scale(0.2); filter: brightness(5); }
+  @keyframes discard {
+    30% { transform: translateX(8%) rotate(5deg); filter: grayscale(1); }
+    100% { opacity: 0; transform: translateY(75vh) rotate(38deg); filter: grayscale(1); }
+  }
+  @keyframes empower {
+    35% { transform: scale(1.12); filter: brightness(2.2); }
   }
   @keyframes pop {
     from { opacity: 0; transform: scale(0.2); filter: brightness(6); }
     to { transform: scale(1); }
-  }
-  @keyframes thud {
-    0% { transform: scale(0.7); filter: grayscale(1); }
-    30% { transform: translateX(-14px); }
-    60% { transform: translateX(10px); }
-    100% { transform: none; filter: grayscale(0.5); }
   }
   @keyframes enter {
     from { opacity: 0; transform: translateX(calc(var(--side) * 60vw)); }

@@ -7,6 +7,7 @@ import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from './ai';
 import {
   activateSetSpell,
   attack,
+  chooseGuardianStar,
   createGame,
   endTurn,
   getEffectiveStats,
@@ -30,6 +31,7 @@ function makeMonster(cardId: number, overrides: Partial<MonsterSlot> = {}): Mons
     mode: 'atk',
     faceUp: true,
     guardianStar: 'Mars',
+    starOpen: false,
     equipBonus: 0,
     debuffPenalty: 0,
     attackedThisTurn: false,
@@ -119,9 +121,9 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
       player1: { id: 'p1', name: 'Kaiba', deckId: 'dragons' },
     });
     // Place Dark Magic Ritual (721) tributes on player0's field: 7, 35, 417
-    state.players[0].monsters[0] = { uid: 'a', cardId: 7, mode: 'atk', faceUp: true, guardianStar: 'Saturn', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
-    state.players[0].monsters[1] = { uid: 'b', cardId: 35, mode: 'atk', faceUp: true, guardianStar: 'Mercury', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
-    state.players[0].monsters[2] = { uid: 'c', cardId: 417, mode: 'atk', faceUp: true, guardianStar: 'Moon', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].monsters[0] = { uid: 'a', cardId: 7, mode: 'atk', faceUp: true, guardianStar: 'Saturn', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].monsters[1] = { uid: 'b', cardId: 35, mode: 'atk', faceUp: true, guardianStar: 'Mercury', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].monsters[2] = { uid: 'c', cardId: 417, mode: 'atk', faceUp: true, guardianStar: 'Moon', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
     state.players[0].hand[0] = 721;
     playFromHand(state, 0, { handIndices: [0], mode: 'atk', guardianStar: 'Mercury', faceUp: true });
     expect(state.players[0].monsters[0]?.cardId).toBe(722); // Magician of Black Chaos
@@ -146,14 +148,14 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     state.players[0].hand[0] = 332;
     playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
     expect(state.terrain).toBe('mountain');
-    state.players[0].monsters[0] = { uid: 'm0', cardId: 1, mode: 'atk', faceUp: true, guardianStar: 'Sun', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].monsters[0] = { uid: 'm0', cardId: 1, mode: 'atk', faceUp: true, guardianStar: 'Sun', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
     expect(getEffectiveStats(state, state.players[0].monsters[0]!).atk).toBe(3500);
     // Turn 1 attack blocked
     expect(() => attack(state, 0, 0, 'direct')).toThrow(/Turn 1/);
 
     endTurn(state, 0);
     // P1 sets Widespread Ruin (686) and plays Dark Magician (35) in DEF with Moon (loses to Sun)
-    state.players[1].monsters[0] = { uid: 'm1', cardId: 35, mode: 'def', faceUp: true, guardianStar: 'Moon', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[1].monsters[0] = { uid: 'm1', cardId: 35, mode: 'def', faceUp: true, guardianStar: 'Moon', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
     state.players[1].hand[0] = 686;
     playFromHand(state, 1, { handIndices: [0], mode: 'atk', faceUp: false });
     endTurn(state, 1);
@@ -270,6 +272,42 @@ describe('Rejected and edge-case plays', () => {
       mode: 'def',
       equipBonus: 1000,
     });
+  });
+
+  it('sets a spell face down in the chosen slot, replacing what was there', () => {
+    const state = makeDuel();
+    state.players[0].hand = [337, 333, 1, 1, 1];
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: false, mtSlot: 3 });
+    expect(state.players[0].magicTraps[3]).toMatchObject({ cardId: 337, faceUp: false });
+
+    state.playedThisTurn = false;
+    state.phase = 'play';
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: false, mtSlot: 3 });
+    expect(state.players[0].magicTraps[3]?.cardId).toBe(333);
+    expect(state.players[0].graveyard).toContain(337);
+  });
+
+  it('lets the owner pick the star after summoning, only during that turn', () => {
+    const state = makeDuel();
+    state.players[0].hand = [1, 1, 1, 1, 1];
+    playFromHand(state, 0, { handIndices: [0], targetSlot: 2, mode: 'atk', faceUp: true });
+    const [first, second] = getCard(1).stars;
+    expect(state.players[0].monsters[2]?.guardianStar).toBe(first);
+    chooseGuardianStar(state, 0, 2, second);
+    expect(state.players[0].monsters[2]?.guardianStar).toBe(second);
+    expect(sanitizeForPlayer(state, 1, ROOM).players[0].monsters[2]?.starOpen).toBe(false);
+    expect(() => chooseGuardianStar(state, 0, 2, 'Nope')).toThrow();
+    endTurn(state, 0);
+    endTurn(state, 1);
+    expect(() => chooseGuardianStar(state, 0, 2, first)).toThrow();
+  });
+
+  it('keeps a face-down monster hidden when it changes position', () => {
+    const state = makeDuel();
+    state.players[0].monsters[0] = makeMonster(1, { faceUp: false });
+    toggleMonsterPosition(state, 0, 0);
+    expect(state.players[0].monsters[0]).toMatchObject({ mode: 'def', faceUp: false });
+    expect(sanitizeForPlayer(state, 1, ROOM).players[0].monsters[0]?.cardId).toBeNull();
   });
 
   it('plays complete AI duels without ever getting stuck', () => {

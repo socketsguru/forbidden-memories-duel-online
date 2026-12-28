@@ -4,6 +4,7 @@ import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '.
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from '../engine/ai';
 import {
   activateSetSpell,
+  chooseGuardianStar,
   attack,
   createGame,
   drainBeats,
@@ -246,6 +247,9 @@ export class DuelRoom extends DurableObject<Env> {
         break;
       case 'toggle_position':
         toggleMonsterPosition(state, seat, msg.slot);
+        break;
+      case 'choose_star':
+        chooseGuardianStar(state, seat, msg.slot, msg.star);
         break;
       case 'attack':
         attack(state, seat, msg.attackerSlot, msg.targetSlot);

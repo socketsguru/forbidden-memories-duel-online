@@ -1,31 +1,18 @@
 <script lang="ts">
-  import {
-    SLOT_FILL_ORDER,
-    canEquip,
-    computeStats,
-    getCard,
-    getRitual,
-    pickGuardianStar,
-  } from '@shared/catalog';
-  import { resolveCombination } from '@shared/combination';
+  import { computeStats, getCard, isMonster, starBeatenBy } from '@shared/catalog';
   import type { ClientMessage } from '@shared/protocol';
-  import type { BattleMode, PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot } from '@shared/types';
+  import type { PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot } from '@shared/types';
   import { type Director, slotKey } from '../lib/director.svelte';
-  import {
-    canActivateSet,
-    combinesWith,
-    findBestFusion,
-    forecastBattle,
-    missingTributes,
-    monsterStats,
-  } from '../lib/duel-helpers';
+  import { canActivateSet, findFusable, forecastBattle, missingTributes, monsterStats } from '../lib/duel-helpers';
   import { cardName, describeEffect, describeTerrain, starName, terrainName, typeName } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import { playSound, soundSettings, toggleMuted } from '../lib/sound.svelte';
   import CardView from './CardView.svelte';
+  import FieldFx from './FieldFx.svelte';
   import EndScreen from './EndScreen.svelte';
   import LpMeter from './LpMeter.svelte';
   import Stage from './Stage.svelte';
+  import StarIcon from './StarIcon.svelte';
 
   let {
     director,
@@ -44,12 +31,17 @@
   } = $props();
 
   const AUTO_END_MS = 700;
-  const SOFT_AUTO_END_MS = 3000;
+  const SOFT_AUTO_END_MS = 8000;
   const CLOCK_VISIBLE_SECONDS = 30;
   const CLOCK_URGENT_SECONDS = 10;
+  const DRAG_START_PX = 9;
+
+  type Zone = 'monsters' | 'magicTraps';
 
   let selectedHand = $state<number[]>([]);
-  let preferredStar = $state<string | null>(null);
+  /** Where the selected card was put, while the player decides which side faces up. */
+  let placing = $state<{ zone: Zone; slot: number } | null>(null);
+  let drag = $state<{ idx: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
   let focusedSlot = $state<number | null>(null);
   let skippedPlay = $state(false);
   let keepTurnOpen = $state(false);
@@ -66,6 +58,7 @@
   const playStep = $derived(view.phase === 'play' && !view.playedThisTurn && !skippedPlay);
   const canPlay = $derived(canAct && playStep);
   const canBattle = $derived(view.turnNumber > 1 && me.remainingTurnsNoAttack === 0);
+  const handIsLive = $derived(canPlay && placing === null);
   const oppIsOpen = $derived(opp.monsters.every((m) => m === null));
 
   $effect(() => {
@@ -81,7 +74,8 @@
     void view.playedThisTurn;
     void view.gameId;
     selectedHand = [];
-    preferredStar = null;
+    placing = null;
+    drag = null;
   });
 
   $effect(() => {
@@ -117,89 +111,98 @@
     return handKeys;
   });
 
-  // --- Step 1: play cards ---
+  // --- Step 1: choose cards, put them on the board, and only then decide which side faces up ---
   const selectedIds = $derived(selectedHand.map((i) => hand[i]?.cardId).filter((id) => id !== undefined));
-  const combo = $derived(selectedIds.length > 0 ? resolveCombination(selectedIds) : null);
-  const comboCard = $derived(combo ? getCard(combo.cardId) : null);
-  const freeSlot = $derived(SLOT_FILL_ORDER.find((slot) => me.monsters[slot] === null) ?? null);
-  const boardFull = $derived(freeSlot === null);
+  const fusable = $derived(findFusable(hand.map((h) => h.cardId), me));
+  const hasSelection = $derived(canPlay && selectedIds.length > 0);
+  const bringsMonster = $derived(selectedIds.some(isMonster));
   const mtFull = $derived(me.magicTraps.every((m) => m !== null));
-  const fusionHint = $derived(canPlay ? findBestFusion(hand.map((h) => h.cardId), view.terrain) : null);
+  const single = $derived(selectedIds.length === 1 ? getCard(selectedIds[0]) : null);
+  const missing = $derived(single?.category === 'ritual' ? missingTributes(single.id, me) : []);
 
-  const rivalStar = $derived.by(() => {
-    const strongest = opp.monsters
-      .filter((m): m is SanitizedMonsterSlot => m !== null && m.faceUp)
-      .sort((a, b) => monsterStats(view.terrain, b)!.atk - monsterStats(view.terrain, a)!.atk)[0];
-    return strongest?.guardianStar ?? null;
-  });
-  const summonStars = $derived.by(() => {
-    if (!combo || !comboCard) return [];
-    const ritual = getRitual(combo.cardId);
-    return ritual ? getCard(ritual.result).stars : comboCard.stars;
-  });
-  const chosenStar = $derived(
-    preferredStar && summonStars.includes(preferredStar) ? preferredStar : pickGuardianStar(summonStars, rivalStar)
-  );
-
-  /** Own monsters the current selection can be dropped on, with the resulting card. */
-  const boardTargets = $derived(
-    me.monsters.map((mon) => {
-      if (!canPlay || !mon || mon.cardId === null || selectedIds.length === 0) return null;
-      const result = resolveCombination([mon.cardId, ...selectedIds], mon.equipBonus, mon.debuffPenalty);
-      const stats = computeStats(view.terrain, result.cardId, result.equipBonus, result.debuffPenalty);
-      if (result.steps[0].outcome === 'fusion') return { label: `⚡ ${cardName(result.cardId)} ${stats.atk}` };
-      if (result.steps[0].outcome === 'equip') return { label: `⚔ ${stats.atk}` };
-      return boardFull && comboCard?.category === 'monster' ? { label: t.actions.replace } : null;
-    })
-  );
+  function canPlace(zone: Zone, slot: number): boolean {
+    if (!hasSelection) return false;
+    // Own monsters accept any card: that is how fusions and equips on the board work
+    if (zone === 'monsters') return bringsMonster || me.monsters[slot] !== null;
+    return !bringsMonster && (mtFull || me.magicTraps[slot] === null);
+  }
 
   function selectHandCard(idx: number) {
     inspectedId = hand[idx].cardId;
     if (!canPlay) return;
     focusedSlot = null;
+    placing = null;
     const isSelected = selectedHand.includes(idx);
     playSound(isSelected ? 'untap' : 'tap');
     selectedHand = isSelected ? selectedHand.filter((i) => i !== idx) : [...selectedHand, idx];
-    preferredStar = null;
   }
 
-  function useFusionHint() {
-    if (!fusionHint) return;
-    playSound('tap');
-    selectedHand = fusionHint.handIndices;
-    inspectedId = fusionHint.cardId;
+  function place(zone: Zone, slot: number) {
+    if (!canPlace(zone, slot)) return;
+    playSound('set');
+    placing = { zone, slot };
+    const joinsMonster = zone === 'monsters' && me.monsters[slot] !== null;
+    // Fusions are always seen, and traps and equips can only wait face down
+    if (joinsMonster || !single) confirmPlacement(bringsMonster || joinsMonster);
+    else if (single.category === 'trap' || single.category === 'equip') confirmPlacement(false);
   }
 
-  function play(options: { mode?: BattleMode; targetSlot?: number; faceUp?: boolean } = {}) {
-    if (!canPlay || selectedHand.length === 0) return;
+  function confirmPlacement(faceUp: boolean) {
+    if (!canPlay || !placing) return;
+    const { zone, slot } = placing;
     onSend({
       type: 'play',
       handIndices: selectedHand,
-      targetSlot: options.targetSlot ?? freeSlot,
-      mode: options.mode ?? 'atk',
-      guardianStar: chosenStar,
-      faceUp: options.faceUp ?? true,
+      targetSlot: zone === 'monsters' ? slot : null,
+      mtSlot: zone === 'magicTraps' ? slot : null,
+      mode: (zone === 'monsters' && me.monsters[slot]?.mode) || 'atk',
+      faceUp,
     });
+    placing = null;
   }
 
-  /** A single defender enters hidden; a fusion was already seen by the rival. */
-  function defend() {
-    play({ mode: 'def', faceUp: selectedHand.length > 1 });
+  // --- Dragging a hand card onto the board does the same as tapping card and slot ---
+  function startDrag(event: PointerEvent, idx: number) {
+    if (!handIsLive || event.button !== 0) return;
+    drag = { idx, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false };
   }
 
-  // --- Step 2: battle ---
+  function moveDrag(event: PointerEvent) {
+    if (!drag) return;
+    const moved = drag.moved || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > DRAG_START_PX;
+    if (moved && !drag.moved && !selectedHand.includes(drag.idx)) selectHandCard(drag.idx);
+    drag = { ...drag, x: event.clientX, y: event.clientY, moved };
+  }
+
+  /** A drag also ends in a click on the same card; that one must not deselect it. */
+  let dragJustEnded = false;
+  function tapHandCard(idx: number) {
+    if (!dragJustEnded) selectHandCard(idx);
+  }
+
+  function endDrag(event: PointerEvent) {
+    if (!drag) return;
+    const { moved, idx } = drag;
+    drag = null;
+    if (!moved) return;
+    dragJustEnded = true;
+    setTimeout(() => (dragJustEnded = false));
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const cell = target?.closest<HTMLElement>('[data-cell]')?.dataset.cell?.split('-');
+    if (cell && Number(cell[1]) === view.yourSeat && canPlace(cell[0] as Zone, Number(cell[2]))) {
+      place(cell[0] as Zone, Number(cell[2]));
+    } else if (!target?.closest('.hand')) {
+      selectedHand = selectedHand.filter((i) => i !== idx);
+    }
+  }
+
+  // --- Step 2: battle. The player picks both the attacker and the target ---
   const isReady = (m: SanitizedMonsterSlot | null) => m !== null && m.mode === 'atk' && !m.attackedThisTurn;
-  /** The strongest ready monster is preselected, so an attack is a single tap on the target. */
-  const attackerSlot = $derived.by(() => {
-    if (!canAct || playStep || !canBattle) return null;
-    if (focusedSlot !== null && isReady(me.monsters[focusedSlot])) return focusedSlot;
-    const ready = me.monsters.flatMap((m, slot) => (m && isReady(m) ? [{ m, slot }] : []));
-    ready.sort((a, b) => monsterStats(view.terrain, b.m)!.atk - monsterStats(view.terrain, a.m)!.atk);
-    return ready[0]?.slot ?? null;
-  });
+  const canAttackNow = $derived(canAct && !playStep && canBattle);
+  const readySlots = $derived(canAttackNow ? me.monsters.flatMap((m, slot) => (isReady(m) ? [slot] : [])) : []);
+  const attackerSlot = $derived(focusedSlot !== null && readySlots.includes(focusedSlot) ? focusedSlot : null);
   const attacker = $derived(attackerSlot === null ? null : me.monsters[attackerSlot]);
   const forecasts = $derived(opp.monsters.map((m) => (attacker && m ? forecastBattle(view, attacker, m) : null)));
-  const hasGoodAttack = $derived(attacker !== null && (oppIsOpen || forecasts.some((f) => f && f.tone !== 'bad')));
 
   function attackTarget(targetSlot: number | 'direct') {
     if (attackerSlot === null) return;
@@ -207,29 +210,43 @@
     focusedSlot = null;
   }
 
+  function togglePosition(slot: number) {
+    if (canAct && !me.monsters[slot]?.attackedThisTurn) onSend({ type: 'toggle_position', slot });
+  }
+
+  /** With a card in hand it joins the monster; when it can attack it gets ready; otherwise it changes position. */
   function tapOwnMonster(slot: number) {
     const mon = me.monsters[slot];
     if (!mon) return;
-    if (boardTargets[slot]) {
-      play({ targetSlot: slot, mode: mon.mode });
+    if (hasSelection) {
+      place('monsters', slot);
       return;
     }
     inspect(mon.cardId, !canAct);
     if (!canAct || mon.attackedThisTurn) return;
+    if (!readySlots.includes(slot)) {
+      togglePosition(slot);
+      return;
+    }
     playSound('tap');
-    selectedHand = [];
     focusedSlot = focusedSlot === slot ? null : slot;
   }
 
   function tapRivalMonster(slot: number) {
-    if (attackerSlot !== null) attackTarget(slot);
+    if (attackerSlot === null && readySlots.length === 1) focusedSlot = readySlots[0];
+    else if (attackerSlot !== null) attackTarget(slot);
     else inspect(opp.monsters[slot]?.cardId ?? null, true);
   }
+
+  // --- The guardian star is chosen after seeing the monster, so it never spoils a fusion ---
+  const starSlot = $derived(canAct ? me.monsters.findIndex((m) => m?.starOpen) : -1);
+  const starMonster = $derived(starSlot === -1 ? null : me.monsters[starSlot]);
 
   function tapOwnMagic(slot: number) {
     const card = me.magicTraps[slot];
     if (!card || card.cardId === null) return;
-    if (canAct && canActivateSet(card.cardId, me)) onSend({ type: 'activate_set', mtSlot: slot });
+    if (canPlace('magicTraps', slot)) place('magicTraps', slot);
+    else if (canAct && !hasSelection && canActivateSet(card.cardId, me)) onSend({ type: 'activate_set', mtSlot: slot });
     else inspect(card.cardId, true);
   }
 
@@ -245,11 +262,11 @@
 
   // --- Ending the turn by itself when there is nothing left to do ---
   const hasOptionalMoves = $derived(
-    (canBattle && me.monsters.some((m) => m && m.mode === 'def' && !m.attackedThisTurn)) ||
+    me.monsters.some((m) => m && !m.attackedThisTurn) ||
       me.magicTraps.some((mt) => mt?.cardId != null && canActivateSet(mt.cardId, me))
   );
   const autoEndMs = $derived.by(() => {
-    if (!canAct || playStep || attackerSlot !== null || confirmingExit) return null;
+    if (!canAct || playStep || readySlots.length > 0 || confirmingExit) return null;
     if (!hasOptionalMoves) return AUTO_END_MS;
     return keepTurnOpen ? null : SOFT_AUTO_END_MS;
   });
@@ -260,7 +277,7 @@
   });
 
   // --- The guide always answers "what now?" or "who are we waiting for?" ---
-  const guide = $derived.by((): { title: string; detail?: string; waiting?: boolean; warn?: boolean } => {
+  const guide = $derived.by((): { title: string; detail?: string; waiting?: boolean } => {
     if (view.status === 'finished') return { title: t.guide.finished };
     if (!myTurn) {
       if (!view.connected[oppSeat]) {
@@ -276,117 +293,108 @@
         ? { title: t.guide.openField, detail: name }
         : { title: t.guide.chooseTarget, detail: t.guide.attacksWith(name) };
     }
+    if (readySlots.length > 0) return { title: t.guide.chooseAttacker, detail: t.guide.chooseAttackerHint };
+    if (starMonster) return { title: t.guide.chooseStar, detail: t.guide.chooseStarHint };
     if (hasOptionalMoves) return { title: t.guide.endingTurn, detail: t.guide.endingTurnHint };
     if (view.turnNumber === 1) return { title: t.guide.firstTurn };
     return { title: t.guide.endingTurn };
   });
 
-  function playGuide(): { title: string; detail?: string; warn?: boolean } {
-    if (!combo || !comboCard) {
-      return fusionHint
-        ? { title: t.guide.fusionReady, detail: t.guide.fusionReadyHint }
-        : { title: t.guide.chooseCard, detail: t.guide.chooseCardHint };
-    }
-    const name = cardName(comboCard.id);
-    if (comboCard.category === 'monster') {
-      if (boardFull) return { title: t.guide.boardFull, detail: t.guide.boardFullHint };
-      if (combo.fusedCount > 0) return { title: `⚡ ${t.guide.fusion(name)}` };
-      if (combo.equipCount > 0) return { title: `${name} +${combo.equipBonus}` };
-      if (selectedIds.length > 1) return { title: t.guide.noMatch, detail: t.guide.noMatchHint(name), warn: true };
-      return { title: name, detail: typeName(comboCard.type) };
-    }
-    const detail = describeEffect(comboCard.id);
-    if (selectedIds.length > 1) return { title: t.guide.noMatch, detail: t.guide.noMatchHint(name), warn: true };
-    if (comboCard.category === 'equip') {
-      return me.monsters.some((m) => m?.cardId != null && canEquip(comboCard.id, m.cardId))
-        ? { title: name, detail: t.guide.equipHint }
-        : { title: name, detail: t.guide.equipNobody };
-    }
-    if (comboCard.category === 'ritual') {
-      const missing = missingTributes(comboCard.id, me);
-      if (missing.length > 0) return { title: name, detail: t.guide.missingTributes(missing.join(', ')) };
-      return { title: name, detail: t.guide.ritualReady(cardName(getRitual(comboCard.id)!.result)) };
-    }
-    return { title: name, detail };
+  function playGuide(): { title: string; detail?: string } {
+    if (!hasSelection) return { title: t.guide.chooseCard, detail: t.guide.chooseCardHint };
+    if (placing) return { title: t.guide.chooseFace };
+    if (!single) return { title: t.guide.placeCards(selectedIds.length), detail: t.guide.placeCardsHint };
+    return {
+      title: t.guide.placeCard,
+      detail: isMonster(single.id) ? cardName(single.id) : `${cardName(single.id)}: ${describeEffect(single.id)}`,
+    };
   }
 
-  const canCast = $derived(
-    comboCard?.category === 'magic' ||
-      (comboCard?.category === 'ritual' && missingTributes(comboCard.id, me).length === 0)
-  );
-  const comboStats = $derived(
-    combo && comboCard?.category === 'monster'
-      ? computeStats(view.terrain, combo.cardId, combo.equipBonus, combo.debuffPenalty)
-      : null
-  );
   const inspected = $derived.by(() => {
-    const id = selectedIds.length > 1 ? combo!.cardId : (inspectedId ?? hand[0]?.cardId ?? null);
+    const id = inspectedId ?? hand[0]?.cardId ?? null;
     return id === null ? null : getCard(id);
   });
 </script>
 
+{#snippet dropZone(zone: Zone, slot: number)}
+  <button class="drop" onclick={() => place(zone, slot)} aria-label={t.actions.placeHere}>
+    {#if placing?.zone === zone && placing.slot === slot && single}
+      <CardView cardId={single.id} />
+    {/if}
+  </button>
+{/snippet}
+
 {#snippet monster(mon: SanitizedMonsterSlot | null, slot: number, mine: boolean)}
   {@const seat = mine ? view.yourSeat : oppSeat}
-  {@const fx = director.slotFx[slotKey({ seat, slot })]}
-  {@const target = mine ? boardTargets[slot] : null}
+  {@const cell = slotKey({ seat, slot })}
   {@const forecast = mine ? null : forecasts[slot]}
-  <div class="slot" class:busy-slot={mon !== null}>
+  <div class="slot" data-cell={cell}>
     {#if mon}
       {@const stats = monsterStats(view.terrain, mon)}
+      {@const inDefense = mon.mode === 'def'}
       {#key mon.uid}
         <button
-          class="field-card {fx ?? ''}"
+          class="field-card {director.slotFx[cell] ?? ''}"
           class:rival={!mine}
           class:spent={mon.attackedThisTurn && view.activeSeat === seat}
           class:attacker={mine && attackerSlot === slot}
-          class:droppable={target !== null}
+          class:open={mine && hasSelection}
           class:target={forecast !== null}
           onclick={() => (mine ? tapOwnMonster(slot) : tapRivalMonster(slot))}
           onmouseenter={() => inspect(mon.cardId)}
         >
-          <span class="pose" class:def={mon.mode === 'def'}>
+          <span class="pose" class:def={inDefense} class:hidden={mine && !mon.faceUp}>
             <CardView cardId={mon.cardId} faceDown={!mon.faceUp && !mine} />
           </span>
           {#if mine && !mon.faceUp}<span class="hidden-tag">{t.duel.hidden}</span>{/if}
-          {#if stats}
-            <span class="stat" class:up={stats.delta > 0} class:down={stats.delta < 0}>
-              {mon.mode === 'def' ? '🛡' : '⚔'} {mon.mode === 'def' ? stats.def : stats.atk}
-            </span>
-          {/if}
-          {#if target}<span class="badge good">{target.label}</span>{/if}
+          {#if mon.guardianStar}<span class="star-tag"><StarIcon star={mon.guardianStar} /></span>{/if}
           {#if forecast}<span class="badge {forecast.tone}">{forecast.label}</span>{/if}
         </button>
       {/key}
-      {#if mine && focusedSlot === slot && canAct && !mon.attackedThisTurn}
-        <button class="pose-btn" onclick={() => onSend({ type: 'toggle_position', slot })}>
-          {mon.mode === 'atk' ? `🛡 ${t.actions.switchToDefense}` : `⚔ ${t.actions.switchToAttack}`}
+      {#if stats}
+        <button
+          class="stat"
+          class:up={stats.delta > 0}
+          class:down={stats.delta < 0}
+          disabled={!mine || !canAct || mon.attackedThisTurn}
+          onclick={() => togglePosition(slot)}
+          aria-label={inDefense ? t.actions.switchToAttack : t.actions.switchToDefense}
+          title={mine ? (inDefense ? t.actions.switchToAttack : t.actions.switchToDefense) : undefined}
+        >
+          {inDefense ? '🛡' : '⚔'} {inDefense ? stats.def : stats.atk}
         </button>
       {/if}
+    {:else if mine && canPlace('monsters', slot)}
+      {@render dropZone('monsters', slot)}
     {/if}
   </div>
 {/snippet}
 
 {#snippet magic(card: SanitizedMagicTrapSlot | null, slot: number, mine: boolean)}
-  {@const seat = mine ? view.yourSeat : oppSeat}
-  {@const usable = mine && canAct && card?.cardId != null && canActivateSet(card.cardId, me)}
-  <div class="slot small">
+  {@const cell = slotKey({ seat: mine ? view.yourSeat : oppSeat, slot }, 'magicTraps')}
+  {@const usable = mine && canAct && !hasSelection && card?.cardId != null && canActivateSet(card.cardId, me)}
+  <div class="slot small" data-cell={cell}>
     {#if card}
       {#key card.uid}
         <button
-          class="field-card {director.slotFx[slotKey({ seat, slot }, 'magicTraps')] ?? ''}"
+          class="field-card {director.slotFx[cell] ?? ''}"
           class:rival={!mine}
-          class:droppable={usable}
+          class:open={mine && canPlace('magicTraps', slot)}
           disabled={!mine}
           onclick={() => tapOwnMagic(slot)}
           onmouseenter={() => inspect(card.cardId)}
         >
-          <CardView cardId={card.cardId} faceDown={!mine && !card.faceUp} />
-          {#if usable}<span class="badge good">{t.actions.activate}</span>{/if}
+          <span class="pose" class:hidden={mine}><CardView cardId={card.cardId} faceDown={!mine && !card.faceUp} /></span>
+          {#if usable}<span class="hidden-tag">{t.actions.activate}</span>{/if}
         </button>
       {/key}
+    {:else if mine && canPlace('magicTraps', slot)}
+      {@render dropZone('magicTraps', slot)}
     {/if}
   </div>
 {/snippet}
+
+<svelte:window onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={() => (drag = null)} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="arena" class:shake={director.shaking} onpointerdown={() => (keepTurnOpen = true)}>
@@ -401,6 +409,9 @@
           {@const stats = computeStats(view.terrain, inspected.id)}
           <span>{typeName(inspected.type)}</span>
           <span class="ins-stats">⚔ {stats.atk} &nbsp; 🛡 {stats.def}</span>
+          <span class="ins-stars">
+            {#each inspected.stars as star}<span><StarIcon {star} /> {starName(star)}</span>{/each}
+          </span>
         {:else}
           <span>{describeEffect(inspected.id)}</span>
         {/if}
@@ -414,6 +425,7 @@
       mine={false}
       active={!myTurn && view.status === 'active'}
       connected={view.connected[oppSeat]}
+      cell="lp-{oppSeat}"
       hit={director.lpHit?.seat === oppSeat ? director.lpHit : null}
     />
     <div class="rival-hand" title={t.duel.rivalHand}>
@@ -435,6 +447,9 @@
 
   <main>
     <div class="board">
+      {#key view.terrain}
+        <div class="ground" style="background-image: url(/terrain/{view.terrain}.webp)"></div>
+      {/key}
       <div class="lane">{#each opp.magicTraps as card, i}{@render magic(card, i, false)}{/each}</div>
       <div class="lane">{#each opp.monsters as mon, i}{@render monster(mon, i, false)}{/each}</div>
       <div class="middle">
@@ -450,6 +465,25 @@
         ⚔ {t.actions.directAttack} <b>−{monsterStats(view.terrain, attacker)!.atk}</b>
       </button>
     {/if}
+    {#if placing && single && canPlay}
+      {@const isMon = isMonster(single.id)}
+      <button class="veil" onclick={() => (placing = null)} aria-label={t.common.cancel}></button>
+      <div class="faces" role="dialog" aria-label={t.guide.chooseFace}>
+        <button disabled={missing.length > 0} onclick={() => confirmPlacement(true)}>
+          <span class="face"><CardView cardId={single.id} /></span>
+          <strong>{t.actions.faceUp}</strong>
+          <small>
+            {#if missing.length > 0}{t.guide.missingTributes(missing.join(', '))}
+            {:else}{isMon ? t.actions.rivalSees : t.actions.activatesNow}{/if}
+          </small>
+        </button>
+        <button onclick={() => confirmPlacement(false)}>
+          <span class="face"><CardView cardId={null} /></span>
+          <strong>{t.actions.faceDown}</strong>
+          <small>{isMon ? t.actions.rivalDoesNotSee : t.actions.savedForLater}</small>
+        </button>
+      </div>
+    {/if}
   </main>
 
   <section class="dock">
@@ -458,10 +492,11 @@
       mine
       active={myTurn}
       connected={view.connected[view.yourSeat]}
+      cell="lp-{view.yourSeat}"
       hit={director.lpHit?.seat === view.yourSeat ? director.lpHit : null}
     />
 
-    <div class="guide" class:mine={myTurn} class:warn={guide.warn}>
+    <div class="guide" class:mine={myTurn}>
       <div class="guide-text" aria-live="polite">
         <strong>{guide.title}{#if guide.waiting}<span class="dots"><i></i><i></i><i></i></span>{/if}</strong>
         {#if guide.detail}<span>{guide.detail}</span>{/if}
@@ -471,50 +506,26 @@
         {#if secondsLeft !== null && secondsLeft <= CLOCK_VISIBLE_SECONDS && view.status === 'active'}
           <span class="clock" class:urgent={secondsLeft <= CLOCK_URGENT_SECONDS}>{secondsLeft}</span>
         {/if}
-        {#if canPlay && combo && comboCard}
-          {#if summonStars.length === 2 && (canCast || (comboStats && !boardFull))}
-            <button
-              class="act ghost"
-              title={t.actions.starHint}
-              onclick={() => (preferredStar = summonStars.find((s) => s !== chosenStar) ?? null)}
-            >
-              ★ {starName(chosenStar)} ⇄
-            </button>
-          {/if}
-          {#if comboStats && !boardFull}
-            <button class="act main" onclick={() => play({ mode: 'atk' })}>
-              ⚔ {t.actions.attack}<small>{t.actions.attackHint(comboStats.atk)}</small>
-            </button>
-            <button class="act def" onclick={defend}>
-              🛡 {t.actions.defend}<small>{t.actions.defendHint(comboStats.def)}</small>
-            </button>
-          {:else if canCast}
-            <button class="act main" onclick={() => play()}>✦ {t.actions.activate}</button>
-          {/if}
-          {#if !comboStats}
-            <button
-              class="act"
-              class:main={comboCard.category === 'trap'}
-              class:ghost={comboCard.category !== 'trap'}
-              disabled={mtFull}
-              onclick={() => play({ faceUp: false })}
-            >
-              {mtFull ? t.actions.noSpace : comboCard.category === 'trap' ? t.actions.setTrap : t.actions.keep}
-            </button>
-          {/if}
-        {:else if canPlay}
-          {#if fusionHint}
-            <button class="act main" onclick={useFusionHint}>
-              ⚡ {t.actions.fuse(fusionHint.handIndices.length)}
-              <small>{t.actions.fuseHint(cardName(fusionHint.cardId), fusionHint.atk)}</small>
-            </button>
-          {/if}
+        {#if starMonster?.cardId != null && !attacker}
+          <div class="stars" role="group" aria-label={t.guide.chooseStar}>
+            {#each getCard(starMonster.cardId).stars as star}
+              <button
+                class:chosen={star === starMonster.guardianStar}
+                onclick={() => onSend({ type: 'choose_star', slot: starSlot, star })}
+              >
+                <StarIcon {star} /> {starName(star)}
+                <small>{t.actions.starBeats(starName(starBeatenBy(star)))}</small>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if canPlay && !hasSelection}
           <button class="act ghost" onclick={() => (skippedPlay = true)}>{t.actions.pass}</button>
-        {:else if canAct}
+        {:else if canAct && !playStep}
           <button
             class="act end"
-            class:main={!hasGoodAttack}
-            class:ghost={hasGoodAttack}
+            class:main={readySlots.length === 0}
+            class:ghost={readySlots.length > 0}
             class:counting={autoEndMs !== null}
             style="--auto: {autoEndMs ?? 0}ms"
             onclick={endTurn}
@@ -533,17 +544,15 @@
         <button
           class="hand-card"
           class:selected={order >= 0}
-          class:combines={canPlay &&
-            (selectedIds.length === 0
-              ? fusionHint?.handIndices.includes(idx)
-              : order < 0 && combinesWith(selectedIds, cardId))}
+          class:fusable={canPlay && fusable[idx]}
+          class:dragging={drag?.moved && drag.idx === idx}
           style="--i: {idx}"
-          onclick={() => selectHandCard(idx)}
+          onpointerdown={(e) => startDrag(e, idx)}
+          onclick={() => tapHandCard(idx)}
           onmouseenter={() => inspect(cardId)}
         >
           <CardView {cardId} />
           {#if order >= 0 && selectedHand.length > 1}<span class="order">{order + 1}</span>{/if}
-          <span class="spark">⚡</span>
           <span class="hand-stat" class:up={stats && stats.delta > 0} class:down={stats && stats.delta < 0}>
             {#if stats}{stats.atk}<small>/{stats.def}</small>
             {:else if card.category !== 'monster'}{t.categories[card.category]}{/if}
@@ -553,6 +562,11 @@
     </div>
   </section>
 
+  {#if drag?.moved && hand[drag.idx]}
+    <div class="drag-ghost" style="left: {drag.x}px; top: {drag.y}px"><CardView cardId={hand[drag.idx].cardId} /></div>
+  {/if}
+
+  <FieldFx scene={director.fieldFx} />
   <Stage scene={director.scene} banner={director.banner} onSkip={() => director.skip()} />
 
   {#if view.status === 'finished'}
@@ -615,6 +629,12 @@
     font-size: 17px;
     color: var(--gold);
   }
+  .ins-stars {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    color: #ffe08a;
+  }
   .ins-stats {
     font-size: 18px;
     font-weight: 800;
@@ -672,12 +692,21 @@
     justify-content: space-evenly;
     border-radius: 18px;
     border: 1.5px solid var(--slot-border);
+    position: relative;
+    overflow: hidden;
     background: var(--mat-bg);
     box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.5), 0 0 34px var(--terrain-glow);
     transform: rotateX(9deg);
-    transition: background 0.6s;
+  }
+  .ground {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    animation: spread 1.1s ease-out;
   }
   .lane {
+    position: relative;
     display: flex;
     justify-content: center;
     gap: clamp(var(--ch) * 0.24, 4.6cqw, var(--ch) * 0.6);
@@ -697,6 +726,7 @@
     opacity: 0.9;
   }
   .middle {
+    position: relative;
     width: 88%;
     min-height: 2px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent);
@@ -756,16 +786,46 @@
     transform: translateX(-50%);
     white-space: nowrap;
     border-radius: 7px;
+  }
+  .badge,
+  .hidden-tag,
+  .star-tag {
     pointer-events: none;
   }
   .stat {
-    bottom: -7px;
-    padding: 1px 7px;
+    bottom: -9px;
+    z-index: 2;
+    padding: 3px 8px;
     background: #0a0810;
     border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
     font-size: clamp(11px, 2.6cqh, 15px);
     font-weight: 900;
     font-variant-numeric: tabular-nums;
+  }
+  .stat:not(:disabled) {
+    border-color: var(--gold);
+    cursor: pointer;
+  }
+  .stat:not(:disabled):hover {
+    background: #3a2a10;
+  }
+  .star-tag {
+    position: absolute;
+    top: -7px;
+    left: -7px;
+    display: grid;
+    place-items: center;
+    width: 1.75em;
+    height: 1.75em;
+    border-radius: 50%;
+    background: #14101c;
+    border: 1px solid var(--gold);
+    color: #ffe08a;
+    font-size: clamp(10px, 2.4cqh, 14px);
+  }
+  .pose.hidden {
+    filter: brightness(0.6);
   }
   .up {
     color: var(--buff) !important;
@@ -804,34 +864,109 @@
   }
   .attacker {
     transform: translateY(-7px);
-    box-shadow: 0 0 0 3px #ffd35c, 0 0 26px #ffb800;
-  }
-  .droppable,
-  .target {
-    animation: beckon 1.1s ease-in-out infinite;
-  }
-  .droppable {
-    --glow: #4ade80;
+    box-shadow: 0 0 0 3px #ffd35c;
   }
   .target {
-    --glow: #fb7185;
+    box-shadow: 0 0 0 2px #fb7185;
   }
-  .pose-btn {
+  .open {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+  }
+  .drop {
     position: absolute;
-    z-index: 6;
-    left: 50%;
-    bottom: calc(100% + 10px);
-    transform: translateX(-50%);
-    padding: 9px 13px;
+    inset: 0;
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+  }
+  .drop:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  /* Face up or face down, once the card is on the board */
+  .veil {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
     border: 0;
-    border-radius: 10px;
-    background: #f5efe4;
-    color: #14101c;
-    font-size: 13px;
+    border-radius: 18px;
+    background: rgba(5, 3, 10, 0.6);
+  }
+  .faces {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 9;
+    display: flex;
+    gap: 14px;
+    transform: translate(-50%, -50%);
+  }
+  .faces button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: min(168px, 43cqw);
+    padding: 12px 10px;
+    border: 2px solid var(--gold-dim);
+    border-radius: 14px;
+    background: #16111f;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .faces button:hover:not(:disabled) {
+    border-color: var(--gold);
+  }
+  .faces button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .faces small {
+    color: #d8ccba;
+    font-size: 12.5px;
+  }
+  .face {
+    --fh: min(150px, 44cqh);
+    height: var(--fh);
+    width: calc(var(--fh) * 0.686);
+    margin-bottom: 6px;
+  }
+  .stars {
+    display: flex;
+    gap: 6px;
+  }
+  .stars button {
+    padding: 4px 12px;
+    border: 1.5px solid rgba(255, 255, 255, 0.2);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font-size: 15px;
     font-weight: 800;
     white-space: nowrap;
     cursor: pointer;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  }
+  .stars small {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    opacity: 0.8;
+  }
+  .stars .chosen {
+    border-color: var(--gold);
+    background: rgba(228, 181, 82, 0.28);
+    color: #ffe08a;
+  }
+  .drag-ghost {
+    position: fixed;
+    z-index: 50;
+    width: 92px;
+    height: 134px;
+    margin: -67px 0 0 -46px;
+    pointer-events: none;
+    filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.8));
   }
   .field-card.dying {
     animation: shatter 0.56s ease-in both;
@@ -861,8 +996,6 @@
     font-weight: 900;
     white-space: nowrap;
     cursor: pointer;
-    --glow: #fb7185;
-    animation: beckon 1.1s ease-in-out infinite;
   }
 
   /* Dock: my life, the guide and my hand */
@@ -886,9 +1019,6 @@
   .guide.mine {
     border-color: var(--gold);
     background: linear-gradient(90deg, rgba(228, 181, 82, 0.24), var(--panel) 70%);
-  }
-  .guide.warn {
-    border-color: #fb923c;
   }
   .guide-text {
     display: flex;
@@ -939,15 +1069,6 @@
     cursor: pointer;
     transition: filter 0.15s, transform 0.1s;
   }
-  .act small {
-    display: block;
-    max-width: 250px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 12px;
-    font-weight: 600;
-    opacity: 0.85;
-  }
   .act:hover:not(:disabled) {
     filter: brightness(1.12);
   }
@@ -962,10 +1083,6 @@
     border-color: #fde9a9;
     background: linear-gradient(180deg, #f6d27a, #cb932e);
     color: #1b1204;
-  }
-  .act.def {
-    border-color: #93c5fd;
-    background: linear-gradient(180deg, #4a8fe8, #1f4fa8);
   }
   .act.counting::after {
     content: '';
@@ -1006,6 +1123,7 @@
   }
   .hand-card {
     position: relative;
+    touch-action: none;
     flex-shrink: 0;
     height: var(--hh);
     width: calc(var(--hh) * 0.686);
@@ -1025,23 +1143,11 @@
     transform: translateY(-14px);
     box-shadow: 0 0 0 3px #ffd35c, 0 0 24px rgba(255, 190, 40, 0.7);
   }
-  .hand-card.combines {
-    box-shadow: 0 0 0 3px #4ade80, 0 0 20px rgba(74, 222, 128, 0.7);
+  .hand-card.fusable:not(.selected) {
+    box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.75), 0 0 12px rgba(74, 222, 128, 0.35);
   }
-  .spark {
-    display: none;
-    position: absolute;
-    top: -9px;
-    right: -7px;
-    width: 27px;
-    height: 27px;
-    border-radius: 50%;
-    background: #4ade80;
-    font-size: 15px;
-    line-height: 27px;
-  }
-  .combines .spark {
-    display: block;
+  .hand-card.dragging {
+    opacity: 0.35;
   }
   .order {
     position: absolute;
@@ -1134,9 +1240,15 @@
     .actions {
       justify-content: center;
     }
+    .stars button {
+      padding: 4px 8px;
+      font-size: 13px;
+    }
     .act {
       flex: 1 1 auto;
       padding: 0 6px;
+      line-height: 1.15;
+      white-space: normal;
       font-size: 13.5px;
     }
     .terrain {
@@ -1166,8 +1278,9 @@
   @keyframes deal {
     from { opacity: 0; transform: translate(40vw, -20vh) rotate(24deg); }
   }
-  @keyframes beckon {
-    50% { box-shadow: 0 0 0 3px var(--glow), 0 0 26px var(--glow); }
+  @keyframes spread {
+    from { clip-path: circle(0 at 50% 50%); }
+    to { clip-path: circle(75% at 50% 50%); }
   }
   @keyframes shatter {
     25% { filter: brightness(4); transform: scale(1.08); }

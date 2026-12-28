@@ -159,6 +159,11 @@ export function hasStarAdvantage(starA: string, starB: string): boolean {
   return beatsMap[starA] === starB;
 }
 
+/** The star that loses against the given one. */
+export function starBeatenBy(star: string): string {
+  return beatsMap[star];
+}
+
 /** Picks the star that beats the enemy star, or at least one the enemy star does not beat. */
 export function pickGuardianStar(stars: string[], enemyStar: string | null): string {
   const fallback = stars[0] ?? 'Sun';

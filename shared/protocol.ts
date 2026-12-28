@@ -6,6 +6,7 @@ export type ClientMessage =
       type: 'play';
       handIndices: number[];
       targetSlot?: number | null;
+      mtSlot?: number | null;
       mode: BattleMode;
       guardianStar?: string;
       faceUp?: boolean;
@@ -19,6 +20,11 @@ export type ClientMessage =
   | {
       type: 'toggle_position';
       slot: number;
+    }
+  | {
+      type: 'choose_star';
+      slot: number;
+      star: string;
     }
   | {
       type: 'attack';

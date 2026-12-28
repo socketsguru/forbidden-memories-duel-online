@@ -110,6 +110,23 @@ const EFFECTS = {
     chord([311, 294, 220], 0.09, { duration: 0.4, type: 'sawtooth', gain: 0.12 });
     noise({ from: 200, to: 2600, duration: 0.32, gain: 0.22 });
   },
+  thunder: () => {
+    for (let i = 0; i < 3; i++) {
+      noise({ from: 7000, to: 900, duration: 0.16, gain: 0.55, delay: 0.46 + i * 0.13, filter: 'highpass' });
+      noise({ from: 700, to: 50, duration: 0.8, gain: 0.7, delay: 0.5 + i * 0.13, filter: 'lowpass' });
+    }
+  },
+  vortex: () => {
+    tone({ freq: 220, to: 32, duration: 1.4, type: 'sawtooth', gain: 0.16 });
+    noise({ from: 2400, to: 80, duration: 1.4, gain: 0.4, filter: 'lowpass' });
+  },
+  fire: () => {
+    noise({ from: 400, to: 2400, duration: 0.55, gain: 0.3 });
+    noise({ from: 1600, to: 60, duration: 0.7, gain: 0.7, delay: 0.52, filter: 'lowpass' });
+  },
+  wind: () => noise({ from: 300, to: 3600, duration: 1, gain: 0.4 }),
+  swords: () => chord([1760, 2093, 2349, 2637, 3136], 0.13, { duration: 0.35, type: 'triangle', gain: 0.14 }),
+  beam: () => chord([392, 587, 784, 1175], 0.07, { duration: 0.9, type: 'triangle', gain: 0.15 }),
   buff: () => tone({ freq: 380, to: 980, duration: 0.32, type: 'triangle', gain: 0.24 }),
   debuff: () => tone({ freq: 620, to: 180, duration: 0.36, type: 'triangle', gain: 0.24 }),
   flip: () => noise({ from: 700, to: 2600, duration: 0.12, gain: 0.28 }),

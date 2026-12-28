@@ -34,6 +34,8 @@ export interface MonsterSlot {
   mode: BattleMode;
   faceUp: boolean;
   guardianStar: string;
+  /** The owner may still pick the other star: same turn it was summoned, before attacking. */
+  starOpen: boolean;
   equipBonus: number;
   debuffPenalty: number;
   attackedThisTurn: boolean;
@@ -118,6 +120,7 @@ export type DuelEvent =
   | { kind: 'summon'; seat: 0 | 1; slot: number }
   | { kind: 'set'; seat: 0 | 1; slot: number }
   | { kind: 'position'; seat: 0 | 1; slot: number }
+  | { kind: 'star'; seat: 0 | 1; slot: number }
   | { kind: 'spell'; seat: 0 | 1; cardId: number }
   | { kind: 'trap'; seat: 0 | 1; cardId: number }
   | { kind: 'fizzle'; seat: 0 | 1 }
@@ -148,6 +151,7 @@ export interface SanitizedMonsterSlot {
   mode: BattleMode;
   faceUp: boolean;
   guardianStar: string | null;
+  starOpen: boolean;
   equipBonus: number;
   debuffPenalty: number;
   attackedThisTurn: boolean;
@@ -219,6 +223,8 @@ export interface DeckSummary {
 export interface PlayPayload {
   handIndices: number[];
   targetSlot?: number | null;
+  /** Magic/Trap zone for cards that are set; an occupied one is replaced. */
+  mtSlot?: number | null;
   mode: BattleMode;
   guardianStar?: string;
   faceUp?: boolean;

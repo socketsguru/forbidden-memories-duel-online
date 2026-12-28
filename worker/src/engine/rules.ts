@@ -13,6 +13,7 @@ import {
   getEquipBonus,
   getRitual,
   hasStarAdvantage,
+  pickGuardianStar,
 } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
 import { DECK_BY_ID } from '../../../shared/decks';
@@ -250,6 +251,13 @@ function performRitual(
   });
 }
 
+function strongestVisibleStar(state: GameState, seat: Seat): string | null {
+  const [strongest] = state.players[seat].monsters
+    .filter((m): m is MonsterSlot => m !== null && m.faceUp)
+    .sort((a, b) => getEffectiveStats(state, b).atk - getEffectiveStats(state, a).atk);
+  return strongest?.guardianStar ?? null;
+}
+
 function summonMonster(
   state: GameState,
   seat: Seat,
@@ -265,8 +273,16 @@ function summonMonster(
 ): void {
   const { stars } = getCard(monster.cardId);
   const guardianStar =
-    monster.guardianStar && stars.includes(monster.guardianStar) ? monster.guardianStar : (stars[0] ?? 'Sun');
-  state.players[seat].monsters[slot] = { ...monster, uid: makeUid(), guardianStar, attackedThisTurn: false };
+    monster.guardianStar && stars.includes(monster.guardianStar)
+      ? monster.guardianStar
+      : pickGuardianStar(stars, strongestVisibleStar(state, other(seat)));
+  state.players[seat].monsters[slot] = {
+    ...monster,
+    uid: makeUid(),
+    guardianStar,
+    starOpen: stars.length > 1,
+    attackedThisTurn: false,
+  };
   emit(state, { kind: 'summon', seat, slot });
 }
 
@@ -417,6 +433,7 @@ export function playFromHand(state: GameState, seat: Seat, payload: PlayPayload)
 
   const targetSlot = payload.targetSlot ?? null;
   if (targetSlot !== null) assertSlot(targetSlot);
+  if (payload.mtSlot != null) assertSlot(payload.mtSlot);
   const existing = targetSlot !== null ? player.monsters[targetSlot] : null;
 
   const handCards = handIndices.map((i) => player.hand[i]);
@@ -428,7 +445,7 @@ export function playFromHand(state: GameState, seat: Seat, payload: PlayPayload)
   const activates = faceUp && (resultTpl.category === 'magic' || resultTpl.category === 'ritual');
 
   const monsterSlot = targetSlot ?? findFirstEmptySlot(player.monsters);
-  const mtSlot = findFirstEmptySlot(player.magicTraps);
+  const mtSlot = payload.mtSlot ?? findFirstEmptySlot(player.magicTraps);
   if (isMonsterResult && monsterSlot === -1) throw new Error('No empty monster zone slot available');
   if (!isMonsterResult && !activates && mtSlot === -1) throw new Error('No empty Magic/Trap zone slot');
 
@@ -457,6 +474,8 @@ export function playFromHand(state: GameState, seat: Seat, payload: PlayPayload)
   } else if (activates) {
     executeSpellEffect(state, seat, result.cardId, { mode, guardianStar });
   } else {
+    const replaced = player.magicTraps[mtSlot];
+    if (replaced) player.graveyard.push(replaced.cardId);
     player.magicTraps[mtSlot] = { uid: makeUid(), cardId: result.cardId, faceUp: false };
     emit(state, { kind: 'set', seat, slot: mtSlot });
   }
@@ -502,8 +521,17 @@ export function toggleMonsterPosition(state: GameState, seat: Seat, slotIndex: n
   if (!mon) throw new Error('No monster in that slot');
   if (mon.attackedThisTurn) throw new Error('Monster already attacked this turn');
   mon.mode = mon.mode === 'atk' ? 'def' : 'atk';
-  mon.faceUp = true;
   emit(state, { kind: 'position', seat, slot: slotIndex });
+}
+
+export function chooseGuardianStar(state: GameState, seat: Seat, slotIndex: number, star: string): void {
+  assertActiveTurn(state, seat);
+  assertSlot(slotIndex);
+  const mon = state.players[seat].monsters[slotIndex];
+  if (!mon?.starOpen) throw new Error('The guardian star is already set');
+  if (!getCard(mon.cardId).stars.includes(star)) throw new Error('That monster does not have that star');
+  mon.guardianStar = star;
+  emit(state, { kind: 'star', seat, slot: slotIndex });
 }
 
 export function attack(state: GameState, seat: Seat, attackerSlot: number, targetSlot: number | 'direct'): void {
@@ -536,6 +564,7 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
 
   state.phase = 'battle';
   attacker.attackedThisTurn = true;
+  attacker.starOpen = false;
   revealMonsters(state, [{ seat, slot: attackerSlot }]);
 
   // The lowest threshold that covers the attacker's ATK triggers first
@@ -609,6 +638,10 @@ export function endTurn(state: GameState, seat: Seat): void {
     endingPlayer.remainingTurnsNoAttack--;
   }
 
+  for (const m of endingPlayer.monsters) {
+    if (m) m.starOpen = false;
+  }
+
   const nextSeat = other(seat);
   state.activeSeat = nextSeat;
   state.turnNumber++;
@@ -636,6 +669,7 @@ function sanitizeMonsters(arr: (MonsterSlot | null)[], isOwner: boolean): (Sanit
       mode: m.mode,
       faceUp: m.faceUp,
       guardianStar: reveal ? m.guardianStar : null,
+      starOpen: isOwner && m.starOpen,
       equipBonus: reveal ? m.equipBonus : 0,
       debuffPenalty: reveal ? m.debuffPenalty : 0,
       attackedThisTurn: m.attackedThisTurn,

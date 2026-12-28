@@ -1,14 +1,7 @@
-import { canEquip, computeStats, getCard, getRitual, hasStarAdvantage } from '@shared/catalog';
-import { resolveCombination } from '@shared/combination';
+import { canEquip, computeStats, getCard, getRitual, hasStarAdvantage, lookupFusion } from '@shared/catalog';
 import type { PlayerView, SanitizedMonsterSlot, SanitizedPlayerView, Terrain } from '@shared/types';
 import { cardName } from './game-data';
 import { t } from './i18n';
-
-export interface FusionHint {
-  handIndices: number[];
-  cardId: number;
-  atk: number;
-}
 
 export interface BattleForecast {
   label: string;
@@ -20,33 +13,12 @@ export function monsterStats(terrain: Terrain, mon: SanitizedMonsterSlot, starBo
   return computeStats(terrain, mon.cardId, mon.equipBonus, mon.debuffPenalty, starBonus);
 }
 
-/** Best fusion available using only hand cards (2 or 3 of them). */
-export function findBestFusion(hand: number[], terrain: Terrain): FusionHint | null {
-  let best: FusionHint | null = null;
-  const consider = (handIndices: number[]) => {
-    const result = resolveCombination(handIndices.map((i) => hand[i]));
-    if (result.fusedCount !== handIndices.length - 1 || getCard(result.cardId).category !== 'monster') return false;
-    const { atk } = computeStats(terrain, result.cardId);
-    const strongestPiece = Math.max(...handIndices.map((i) => computeStats(terrain, hand[i]).atk));
-    if (atk > strongestPiece && atk > (best?.atk ?? 0)) best = { handIndices, cardId: result.cardId, atk };
-    return true;
-  };
-  hand.forEach((_, a) =>
-    hand.forEach((_, b) => {
-      if (a === b || !consider([a, b])) return;
-      hand.forEach((_, c) => {
-        if (c !== a && c !== b) consider([a, b, c]);
-      });
-    })
+/** Hand cards that can fuse with something in the hand or on the board. Which one, and into what, is for the player to find out. */
+export function findFusable(hand: number[], player: SanitizedPlayerView): boolean[] {
+  const onBoard = player.monsters.flatMap((m) => (m?.cardId != null ? [m.cardId] : []));
+  return hand.map((cardId, i) =>
+    [...hand.filter((_, other) => other !== i), ...onBoard].some((other) => lookupFusion(cardId, other) !== null)
   );
-  return best;
-}
-
-/** True when adding the card to the current selection improves it instead of wasting a card. */
-export function combinesWith(selection: number[], cardId: number): boolean {
-  const before = resolveCombination(selection);
-  const after = resolveCombination([...selection, cardId]);
-  return after.fusedCount + after.equipCount > before.fusedCount + before.equipCount;
 }
 
 export function missingTributes(ritualId: number, player: SanitizedPlayerView): string[] {
