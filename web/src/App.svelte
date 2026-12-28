@@ -7,7 +7,7 @@
     RoomErrorCode,
     ServerMessage,
   } from '@shared/protocol';
-  import type { AiDifficulty, GameMode } from '@shared/types';
+  import type { GameMode } from '@shared/types';
   import DuelArena from './components/DuelArena.svelte';
   import Lobby from './components/Lobby.svelte';
   import WaitingRoom from './components/WaitingRoom.svelte';
@@ -124,8 +124,8 @@
     }
   }
 
-  function createRoom(mode: GameMode, name: string, deckId: string, aiDifficulty?: AiDifficulty) {
-    return requestRoom('/api/rooms', { mode, name, deckId, aiDifficulty });
+  function createRoom(mode: GameMode, name: string, deckId: string) {
+    return requestRoom('/api/rooms', { mode, name, deckId });
   }
 
   function declineInvite() {
@@ -169,7 +169,7 @@
     {searching}
     {errorMsg}
     {busy}
-    onPlayAi={(name, deckId, difficulty) => createRoom('ai', name, deckId, difficulty)}
+    onPlayAi={(name, deckId) => createRoom('ai', name, deckId)}
     onCreatePrivate={(name, deckId) => createRoom('pvp', name, deckId)}
     onJoinPrivate={(roomCode, name, deckId) => requestRoom(`/api/rooms/${roomCode}/join`, { name, deckId })}
     onSearch={startSearch}

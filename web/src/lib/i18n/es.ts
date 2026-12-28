@@ -1,5 +1,5 @@
 import type { RoomErrorCode } from '@shared/protocol';
-import type { AiDifficulty, Terrain, WinReason } from '@shared/types';
+import type { Terrain, WinReason } from '@shared/types';
 
 /**
  * Every text the player can read. Sentences with variables are functions, so each
@@ -7,8 +7,21 @@ import type { AiDifficulty, Terrain, WinReason } from '@shared/types';
  */
 export const es = {
   common: {
-    defaultName: 'Duelista',
     cancel: 'Cancelar',
+  },
+
+  /** Random usernames. Each language decides its own word order. */
+  randomName: {
+    nouns: [
+      'Dragón', 'Faraón', 'Mago', 'Guerrero', 'Titán', 'Fénix', 'Golem', 'Lobo', 'Escarabajo', 'Espectro',
+      'Centauro', 'Grifo', 'Kraken', 'Samurái', 'Hechicero', 'Cuervo', 'Minotauro', 'Coloso', 'Chacal', 'Halcón',
+    ],
+    adjectives: [
+      'Audaz', 'Veloz', 'Feroz', 'Astuto', 'Sombrío', 'Dorado', 'Salvaje', 'Místico', 'Implacable', 'Errante',
+      'Eterno', 'Legendario', 'Invencible', 'Ancestral', 'Solitario', 'Carmesí', 'Nocturno', 'Valiente', 'Temible',
+      'Sagrado',
+    ],
+    join: (adjective: string, noun: string) => `${noun} ${adjective}`,
   },
 
   errors: {
@@ -27,7 +40,9 @@ export const es = {
   },
 
   lobby: {
-    yourName: 'Tu nombre',
+    username: 'Tu nombre de usuario',
+    usernameHint: 'Así te verán tus rivales',
+    rerollName: 'Otro nombre al azar',
     chooseDeck: 'Elige tu mazo',
     joinDuel: 'Entrar al duelo',
     invitedTo: (room: string) => `Te retaron en la sala ${room}`,
@@ -45,7 +60,6 @@ export const es = {
     searching: 'Buscando rival…',
     searchingTime: (seconds: number) => `${seconds} s · El duelo empieza solo`,
     nobodyOnline: 'No hay nadie: jugar contra la máquina',
-    levels: { easy: 'Fácil', medium: 'Medio', hard: 'Difícil' } as Record<AiDifficulty, string>,
   },
 
   waitingRoom: {
@@ -211,9 +225,6 @@ export const es = {
     690: 'Falsa: solo sirve para engañar',
   } as Record<number, string>,
 
-  /** Translated card names by id; cards not listed keep their original English name. */
-  cardNames: {} as Record<number, string>,
-
   categories: { magic: 'Magia', trap: 'Trampa', equip: 'Equipo', ritual: 'Ritual' },
 
   decks: {
@@ -222,7 +233,7 @@ export const es = {
     dinosaurs: 'Dinosaurios',
     yami: 'Oscuridad',
     aqua: 'Océano',
-    mod15_special: 'Combos',
+    warriors: 'Guerreros',
   } as Record<string, string>,
 
   terrains: {

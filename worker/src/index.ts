@@ -7,7 +7,6 @@ import type {
   JoinRoomResponse,
   RoomErrorCode,
 } from '../../shared/protocol';
-import type { AiDifficulty } from '../../shared/types';
 import { DuelRoom } from './durable/duel-room';
 import { Matchmaker } from './durable/matchmaker';
 import { generateToken, openRoom } from './rooms';
@@ -16,7 +15,6 @@ export { DuelRoom, Matchmaker };
 
 const ART_ORIGIN = 'https://images.ygoprodeck.com/images';
 const ART_TTL_SECONDS = 60 * 60 * 24 * 30;
-const AI_LEVELS: AiDifficulty[] = ['easy', 'medium', 'hard'];
 
 function pickRandomAiDeck(playerDeckId: string): string {
   const ids = Array.from(DECK_BY_ID.keys()).filter((id) => id !== playerDeckId);
@@ -66,7 +64,7 @@ async function createRoom(request: Request, env: Env, origin: string): Promise<R
   const playerToken = generateToken();
   const roomCode = await openRoom(env, {
     mode,
-    aiDifficulty: AI_LEVELS.find((level) => level === body.aiDifficulty) ?? 'medium',
+    aiDifficulty: 'medium',
     player0: { id: crypto.randomUUID(), token: playerToken, name: cleanName(body.name), deckId },
     player1:
       mode === 'ai'

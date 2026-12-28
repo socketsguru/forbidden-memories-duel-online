@@ -16,13 +16,15 @@ import { t } from './i18n';
 
 const ART_URLS = rawArtUrls as Record<string, string>;
 
-export function getArtUrl(cardId: number, size: 'small' | 'large'): string | null {
+export function getArtUrl(cardId: number, size: 'small' | 'large'): string {
   const file = ART_URLS[String(cardId)]?.split('/').pop();
-  return file ? `/art/${size}/${file}` : null;
+  // Cards that only ever existed on the PS1 disc ship with the app
+  return file ? `/art/${size}/${file}` : `/art-ps1/${cardId}.jpg`;
 }
 
+/** Card names are never translated: every language shows the original English one. */
 export function cardName(cardId: number): string {
-  return t.cardNames[cardId] ?? getCard(cardId).name;
+  return getCard(cardId).name;
 }
 
 export function starName(star: string): string {

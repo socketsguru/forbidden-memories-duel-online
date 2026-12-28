@@ -1,4 +1,4 @@
-import type { AiDifficulty, BattleMode, GameMode, PlayerView, ViewBeat } from './types';
+import type { BattleMode, GameMode, PlayerView, ViewBeat } from './types';
 
 export type ClientMessage =
   | { type: 'ping' }
@@ -42,7 +42,6 @@ export interface CreateRoomRequest {
   mode: GameMode;
   name: string;
   deckId: string;
-  aiDifficulty?: AiDifficulty;
 }
 
 export interface CreateRoomResponse {

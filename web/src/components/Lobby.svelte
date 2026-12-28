@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AiDifficulty, DeckSummary } from '@shared/types';
+  import type { DeckSummary } from '@shared/types';
   import { t } from '../lib/i18n';
   import CardView from './CardView.svelte';
 
@@ -21,7 +21,7 @@
     searching: boolean;
     errorMsg: string;
     busy: boolean;
-    onPlayAi: (name: string, deckId: string, difficulty: AiDifficulty) => void;
+    onPlayAi: (name: string, deckId: string) => void;
     onCreatePrivate: (name: string, deckId: string) => void;
     onJoinPrivate: (roomCode: string, name: string, deckId: string) => void;
     onSearch: (name: string, deckId: string) => void;
@@ -29,12 +29,17 @@
     onDeclineInvite: () => void;
   } = $props();
 
-  const LEVELS: AiDifficulty[] = ['easy', 'medium', 'hard'];
+  const pick = (words: string[]) => words[Math.floor(Math.random() * words.length)];
+  const randomName = () => t.randomName.join(pick(t.randomName.adjectives), pick(t.randomName.nouns));
+  const fallbackName = randomName();
   const ROOM_CODE = /^DUEL-[A-Z0-9]{4}$/;
 
-  let name = $state(localStorage.getItem('fm_name') ?? '');
-  let deckId = $state(localStorage.getItem('fm_deck') ?? 'dragons');
-  let difficulty = $state((localStorage.getItem('fm_level') as AiDifficulty | null) ?? 'easy');
+  const savedDeck = localStorage.getItem('fm_deck');
+  // 'Duelista' was the shared default before usernames were random
+  const savedName = localStorage.getItem('fm_name')?.replace(/^Duelista$/, '');
+
+  let name = $state(savedName || randomName());
+  let deckId = $state(decks.find((d) => d.id === savedDeck)?.id ?? decks[0].id);
   let friendOpen = $state(false);
   let typedCode = $state('');
   let searchSeconds = $state(0);
@@ -43,12 +48,11 @@
     const code = typedCode.trim().toUpperCase();
     return code.startsWith('DUEL-') ? code : `DUEL-${code}`;
   });
-  const player = $derived(name.trim() || t.common.defaultName);
+  const player = $derived(name.trim() || fallbackName);
 
   $effect(() => {
-    localStorage.setItem('fm_name', name.trim());
+    localStorage.setItem('fm_name', player);
     localStorage.setItem('fm_deck', deckId);
-    localStorage.setItem('fm_level', difficulty);
   });
 
   $effect(() => {
@@ -62,7 +66,24 @@
 <div class="lobby">
   <header>
     <h1>Forbidden Memories <span>Online</span></h1>
-    <input type="text" maxlength="24" placeholder={t.lobby.yourName} aria-label={t.lobby.yourName} bind:value={name} />
+    <div class="username">
+      <label for="username">{t.lobby.username}</label>
+      <div class="name-row">
+        <input
+          id="username"
+          type="text"
+          maxlength="24"
+          autocomplete="off"
+          placeholder={fallbackName}
+          title={t.lobby.usernameHint}
+          onfocus={(e) => e.currentTarget.select()}
+          bind:value={name}
+        />
+        <button class="btn" onclick={() => (name = randomName())} aria-label={t.lobby.rerollName} title={t.lobby.rerollName}>
+          🎲
+        </button>
+      </div>
+    </div>
   </header>
 
   {#if errorMsg}<div class="error" role="alert">{errorMsg}</div>{/if}
@@ -79,6 +100,7 @@
       >
         <span class="art"><CardView cardId={deck.coverCardId} size="large" /></span>
         <strong>{t.decks[deck.id]}</strong>
+        <small>{deck.character}</small>
       </button>
     {/each}
   </div>
@@ -94,15 +116,10 @@
   {:else}
     <section class="modes">
       <div class="mode-col">
-        <button class="mode gold" disabled={busy} onclick={() => onPlayAi(player, deckId, difficulty)}>
+        <button class="mode gold" disabled={busy} onclick={() => onPlayAi(player, deckId)}>
           <strong>🤖 {t.lobby.vsAi}</strong>
           <span>{t.lobby.vsAiHint}</span>
         </button>
-        <div class="levels">
-          {#each LEVELS as level}
-            <button class:active={difficulty === level} onclick={() => (difficulty = level)}>{t.lobby.levels[level]}</button>
-          {/each}
-        </div>
       </div>
       <div class="mode-col">
         <button class="mode" disabled={busy} onclick={() => onSearch(player, deckId)}>
@@ -145,7 +162,7 @@
           class="btn btn-gold"
           onclick={() => {
             onCancelSearch();
-            onPlayAi(player, deckId, difficulty);
+            onPlayAi(player, deckId);
           }}
         >
           {t.lobby.nobodyOnline}
@@ -196,8 +213,22 @@
     font-size: 16px;
     font-weight: 600;
   }
-  header input {
-    width: 190px;
+  .username {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .username label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .name-row {
+    display: flex;
+    gap: 7px;
+  }
+  .name-row input {
+    width: 240px;
   }
   .error {
     padding: 11px 15px;
@@ -222,6 +253,14 @@
     overflow: hidden;
     cursor: pointer;
     transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+  }
+  .deck strong,
+  .deck small {
+    display: block;
+  }
+  .deck small {
+    font-size: 13px;
+    color: var(--tone);
   }
   .deck:hover {
     transform: translateY(-4px);
@@ -254,7 +293,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
     gap: 14px;
-    min-height: 156px;
+    min-height: 140px;
   }
   .modes.single {
     grid-template-columns: minmax(0, 460px);
@@ -298,25 +337,6 @@
     background: linear-gradient(180deg, #f6d27a, #cb932e);
     color: #1b1204;
   }
-  .levels {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-  }
-  .levels button {
-    padding: 9px;
-    border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--muted);
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .levels .active {
-    border-color: var(--gold);
-    background: rgba(228, 181, 82, 0.2);
-    color: var(--gold);
-  }
   .friend {
     display: flex;
     gap: 8px;
@@ -355,9 +375,14 @@
       gap: 13px;
       justify-content: flex-start;
     }
-    header input {
-      width: 136px;
-      padding-inline: 11px;
+    header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .name-row input {
+      flex: 1;
+      width: 0;
     }
     .decks {
       grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -12,7 +12,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     theme: 'Dragon / Thunder',
     description: 'Fusión de Twin-Headed Thunder Dragon y Blue-Eyes + Elegant Egotist (Mod 15).',
     color: '#38bdf8',
-    coverCardId: 1,
+    coverCardId: 555,
     cards: [
       ...repeat(1, 3),   // Blue-eyes White Dragon
       ...repeat(318, 2), // Elegant Egotist (BEWD + Egotist -> BEUD in Mod 15!)
@@ -21,7 +21,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(10, 2),  // Blackland Fire Dragon
       ...repeat(39, 3),  // Curse of Dragon
       ...repeat(425, 3), // Thunder Dragon
-      ...repeat(298, 2), // Wicked Dragon with the Ersatz Head
+      ...repeat(555, 2), // Tyhone #2
       ...repeat(571, 2), // B. Dragon Jungle King (with Egotist -> Tri-horned Dragon!)
       ...repeat(315, 2), // Dragon Treasure
       ...repeat(657, 2), // Megamorph
@@ -102,13 +102,13 @@ export const STARTER_DECKS: DeckDefinition[] = [
     theme: 'Spellcaster / Fiend',
     description: 'Dark Magician, Summoned Skull, Ritual de Chaos y Skull Knight (Mod 15).',
     color: '#c084fc',
-    coverCardId: 35,
+    coverCardId: 85,
     cards: [
       ...repeat(35, 3),  // Dark Magician
       ...repeat(22, 3),  // Summoned Skull
       ...repeat(162, 3), // Tainted Wisdom
       ...repeat(175, 3), // Ancient Brain
-      ...repeat(2, 2),   // Mystical Elf
+      ...repeat(85, 2),  // King of Yamimakai
       ...repeat(6, 2),   // Feral Imp
       ...repeat(16, 2),  // Time Wizard
       ...repeat(7, 2),   // Winged Dragon #1 (ritual tribute)
@@ -160,35 +160,36 @@ export const STARTER_DECKS: DeckDefinition[] = [
     ],
   },
   {
-    id: 'mod15_special',
-    name: 'Combos',
-    character: 'Pegasus',
-    theme: 'Combos Mod 15',
-    description: 'BEWD/Cosmo/Zera + Elegant Egotist y Millennium Golem → Kazejin, Suijin, Sanga.',
+    id: 'warriors',
+    name: 'Guerreros',
+    character: 'Joey',
+    theme: 'Warrior / Sogen',
+    description: 'Espadachines con Sogen, y el Thunder Dragon de Joey con Baby Dragon.',
     color: '#facc15',
-    coverCardId: 371,
+    coverCardId: 378,
     cards: [
-      ...repeat(1, 2),   // Blue-eyes White Dragon
-      ...repeat(318, 3), // Elegant Egotist
-      ...repeat(638, 2), // Queen of Autumn Leaves (+ Egotist -> Cosmo Queen)
-      ...repeat(377, 2), // Ryu-kishin Powered (+ Egotist -> Zera The Mant)
-      ...repeat(571, 2), // B. Dragon Jungle King (+ Egotist -> Tri-horned Dragon)
-      ...repeat(453, 3), // Millennium Golem
-      ...repeat(335, 2), // Yami (+ Golem -> Kazejin)
-      ...repeat(334, 2), // Umi (+ Golem -> Suijin)
-      ...repeat(337, 2), // Raigeki (+ Golem -> Sanga of the Thunder)
-      ...repeat(33, 2),  // Judge Man (+ Golem -> Sengenjin)
-      ...repeat(667, 1), // Gate Guardian Ritual
+      ...repeat(378, 2), // Swordstalker
+      ...repeat(15, 2),  // Flame Swordsman
+      ...repeat(12, 2),  // Swamp Battleguard
+      ...repeat(78, 3),  // Axe Raider
+      ...repeat(127, 2), // Ansatsu
+      ...repeat(41, 3),  // Celtic Guardian
       ...repeat(234, 2), // Beautiful Headhuntress
       ...repeat(299, 2), // Sonic Maid (+ Headhuntress -> Warrior of Tradition)
-      ...repeat(95, 2),  // Crass Clown
-      ...repeat(120, 2), // Dream Clown (+ Crass Clown -> Bickuribox)
-      ...repeat(62, 1),  // Harpie Lady (+ Egotist -> Harpie Lady Sisters)
-      ...repeat(315, 1), // Dragon Treasure
-      ...repeat(657, 2), // Megamorph
+      ...repeat(293, 2), // Masaki the Legendary Swordsman
+      ...repeat(4, 3),   // Baby Dragon
+      ...repeat(425, 2), // Thunder Dragon (+ Baby Dragon -> Twin-headed Thunder Dragon)
+      ...repeat(16, 1),  // Time Wizard
+      ...repeat(301, 2), // Legendary Sword
+      ...repeat(651, 2), // Kunai with Chain
+      ...repeat(654, 1), // Salamandra
+      ...repeat(657, 1), // Megamorph
+      ...repeat(333, 3), // Sogen
+      ...repeat(337, 1), // Raigeki
       ...repeat(348, 1), // Swords of Revealing Light
-      ...repeat(686, 2), // Widespread Ruin
-      ...repeat(685, 2), // Acid Trap Hole
+      ...repeat(340, 1), // Goblin's Secret Remedy
+      ...repeat(686, 1), // Widespread Ruin
+      ...repeat(684, 1), // Invisible Wire
     ],
   },
 ];
