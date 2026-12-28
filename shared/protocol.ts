@@ -1,4 +1,4 @@
-import type { AiDifficulty, BattleMode, GameMode, PlayerView } from './types';
+import type { AiDifficulty, BattleMode, GameMode, PlayerView, ViewBeat } from './types';
 
 export type ClientMessage =
   | { type: 'ping' }
@@ -31,10 +31,12 @@ export type ClientMessage =
 
 export type ServerMessage =
   | { type: 'pong' }
-  | { type: 'state'; view: PlayerView }
+  | { type: 'state'; view: PlayerView; beats: ViewBeat[] }
   | { type: 'error'; message: string }
   | { type: 'matched'; roomCode: string; playerToken: string; seat: 0 | 1 }
   | { type: 'queue_status'; waiting: number };
+
+export type RoomErrorCode = 'bad_request' | 'room_not_found' | 'room_full' | 'server_busy';
 
 export interface CreateRoomRequest {
   mode: GameMode;

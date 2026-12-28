@@ -1,9 +1,9 @@
-import rawCards from '../../../shared/generated/cards.json';
-import rawEquips from '../../../shared/generated/equips.json';
-import rawFusions from '../../../shared/generated/fusions.json';
-import rawGuardianStars from '../../../shared/generated/guardian-stars.json';
-import rawRituals from '../../../shared/generated/rituals.json';
-import type { CardTemplate, Terrain } from '../../../shared/types';
+import rawCards from './generated/cards.json';
+import rawEquips from './generated/equips.json';
+import rawFusions from './generated/fusions.json';
+import rawGuardianStars from './generated/guardian-stars.json';
+import rawRituals from './generated/rituals.json';
+import type { CardTemplate, Terrain } from './types';
 
 export interface RitualRecipe {
   ritual: number;
@@ -36,6 +36,11 @@ export const FIELD_RULES: Record<Terrain, FieldRule> = {
   umi: { terrain: 'umi', label: 'Umi', plus: ['Fish', 'Sea Serpent', 'Thunder', 'Aqua'], minus: ['Machine', 'Pyro'] },
   yami: { terrain: 'yami', label: 'Yami', plus: ['Spellcaster', 'Fiend'], minus: ['Fairy'] },
 };
+
+export const STARTING_LP = 8000;
+export const MAX_STAT = 9999;
+/** Monsters fill the board from the center outwards. */
+export const SLOT_FILL_ORDER = [2, 1, 3, 0, 4];
 
 export const EXODIA_IDS = [17, 18, 19, 20, 21] as const;
 
@@ -152,6 +157,30 @@ export function getFieldModifier(terrain: Terrain, cardType: string): number {
 export function hasStarAdvantage(starA: string, starB: string): boolean {
   if (!starA || !starB) return false;
   return beatsMap[starA] === starB;
+}
+
+/** Picks the star that beats the enemy star, or at least one the enemy star does not beat. */
+export function pickGuardianStar(stars: string[], enemyStar: string | null): string {
+  const fallback = stars[0] ?? 'Sun';
+  if (!enemyStar) return fallback;
+  return (
+    stars.find((s) => hasStarAdvantage(s, enemyStar)) ??
+    stars.find((s) => !hasStarAdvantage(enemyStar, s)) ??
+    fallback
+  );
+}
+
+export function computeStats(
+  terrain: Terrain,
+  cardId: number,
+  equipBonus = 0,
+  debuffPenalty = 0,
+  starBonus = 0
+): { atk: number; def: number; delta: number } {
+  const tpl = getCard(cardId);
+  const delta = getFieldModifier(terrain, tpl.type) + equipBonus - debuffPenalty + starBonus;
+  const clamp = (val: number) => Math.max(0, Math.min(MAX_STAT, val));
+  return { atk: clamp((tpl.atk ?? 0) + delta), def: clamp((tpl.def ?? 0) + delta), delta };
 }
 
 export function isMonster(cardId: number): boolean {

@@ -1,91 +1,62 @@
+import {
+  FIELD_RULES,
+  FIELD_SPELL_TO_TERRAIN,
+  MAGIC_BURN_AMOUNTS,
+  MAGIC_DEBUFF_AMOUNTS,
+  MAGIC_DESTROY_BY_TYPE,
+  MAGIC_HEAL_AMOUNTS,
+  TRAP_ATTACK_THRESHOLDS,
+  getCard,
+  getEquipBonus,
+  getRitual,
+} from '@shared/catalog';
 import rawArtUrls from '@shared/generated/card-art-urls.json';
-import rawCards from '@shared/generated/cards.json';
-import rawEquips from '@shared/generated/equips.json';
-import rawFusions from '@shared/generated/fusions.json';
-import type { CardTemplate, Terrain } from '@shared/types';
+import type { Terrain } from '@shared/types';
+import { t } from './i18n';
 
-export const CARD_MAP = new Map<number, CardTemplate>(
-  (rawCards as CardTemplate[]).map((c) => [c.id, c])
-);
+const ART_URLS = rawArtUrls as Record<string, string>;
 
-export const ART_URLS = rawArtUrls as Record<string, string>;
-
-const FUSION_MAP = new Map<number, number>();
-function pairKey(a: number, b: number): number {
-  return a <= b ? a * 1000 + b : b * 1000 + a;
-}
-for (const entry of rawFusions as [number, number, number][]) {
-  FUSION_MAP.set(pairKey(entry[0], entry[1]), entry[2]);
+export function getArtUrl(cardId: number, size: 'small' | 'large'): string | null {
+  const file = ART_URLS[String(cardId)]?.split('/').pop();
+  return file ? `/art/${size}/${file}` : null;
 }
 
-const EQUIP_MAP = new Map<number, Set<number>>();
-for (const [k, list] of Object.entries(rawEquips as Record<string, number[]>)) {
-  EQUIP_MAP.set(Number(k), new Set(list));
+export function cardName(cardId: number): string {
+  return t.cardNames[cardId] ?? getCard(cardId).name;
 }
 
-export const TERRAIN_INFO: Record<Terrain, { label: string; desc: string; spellId: number | null; plus: string[]; minus: string[] }> = {
-  normal: { label: 'Normal', desc: 'Sin modificadores de terreno', spellId: null, plus: [], minus: [] },
-  forest: { label: 'Forest', desc: '+500 Beast / Beast-Warrior / Insect / Plant', spellId: 330, plus: ['Beast-Warrior', 'Beast', 'Insect', 'Plant'], minus: [] },
-  wasteland: { label: 'Wasteland', desc: '+500 Zombie / Dinosaur / Rock', spellId: 331, plus: ['Zombie', 'Dinosaur', 'Rock'], minus: [] },
-  mountain: { label: 'Mountain', desc: '+500 Dragon / Winged Beast / Thunder', spellId: 332, plus: ['Dragon', 'Winged Beast', 'Thunder'], minus: [] },
-  sogen: { label: 'Sogen', desc: '+500 Warrior / Beast-Warrior', spellId: 333, plus: ['Warrior', 'Beast-Warrior'], minus: [] },
-  umi: { label: 'Umi', desc: '+500 Fish / Sea Serpent / Thunder / Aqua · -500 Machine / Pyro', spellId: 334, plus: ['Fish', 'Sea Serpent', 'Thunder', 'Aqua'], minus: ['Machine', 'Pyro'] },
-  yami: { label: 'Yami', desc: '+500 Spellcaster / Fiend · -500 Fairy', spellId: 335, plus: ['Spellcaster', 'Fiend'], minus: ['Fairy'] },
-};
-
-export function getCard(id: number): CardTemplate | null {
-  return CARD_MAP.get(id) ?? null;
+export function starName(star: string): string {
+  return t.stars[star] ?? star;
 }
 
-export function getCardArtUrl(id: number): string | null {
-  return ART_URLS[String(id)] ?? null;
+export function typeName(type: string): string {
+  return t.monsterTypes[type] ?? type;
 }
 
-export function getFieldMod(terrain: Terrain, type: string): number {
-  const info = TERRAIN_INFO[terrain];
-  if (info.plus.includes(type)) return 500;
-  if (info.minus.includes(type)) return -500;
-  return 0;
+export function terrainName(terrain: Terrain): string {
+  return t.terrains[terrain];
 }
 
-export function previewCombo(cardIds: number[], baseBonus = 0): { cardId: number; equipBonus: number; kind: 'single' | 'fusion' | 'equip' | 'fail' } | null {
-  if (cardIds.length === 0) return null;
-  let cur = cardIds[0];
-  let bonus = baseBonus;
-  let fused = false;
-  let equipped = false;
-  for (let i = 1; i < cardIds.length; i++) {
-    const next = cardIds[i];
-    const f = FUSION_MAP.get(pairKey(cur, next));
-    if (f !== undefined) {
-      cur = f;
-      bonus = 0;
-      fused = true;
-      continue;
-    }
-    const c1 = CARD_MAP.get(cur);
-    const c2 = CARD_MAP.get(next);
-    if (c1 && c2) {
-      if (c1.category === 'monster' && c2.category !== 'monster' && EQUIP_MAP.get(next)?.has(cur)) {
-        bonus += next === 657 ? 1000 : 500;
-        equipped = true;
-        continue;
-      }
-      if (c1.category !== 'monster' && c2.category === 'monster' && EQUIP_MAP.get(cur)?.has(next)) {
-        cur = next;
-        bonus = cur === 657 ? 1000 : 500;
-        equipped = true;
-        continue;
-      }
-      if (c1.category === 'monster' && c2.category !== 'monster') {
-        continue;
-      }
-    }
-    cur = next;
-    bonus = 0;
-  }
-  if (cardIds.length === 1) return { cardId: cur, equipBonus: bonus, kind: 'single' };
-  if (fused) return { cardId: cur, equipBonus: bonus, kind: 'fusion' };
-  if (equipped) return { cardId: cur, equipBonus: bonus, kind: 'equip' };
-  return { cardId: cur, equipBonus: bonus, kind: 'fail' };
+export function describeTerrain(terrain: Terrain): string {
+  const { plus, minus } = FIELD_RULES[terrain];
+  const boost = plus.length > 0 ? `+500 ${plus.map(typeName).join(', ')}` : '';
+  const penalty = minus.length > 0 ? ` · −500 ${minus.map(typeName).join(', ')}` : '';
+  return boost + penalty;
+}
+
+/** One short line telling what a non-monster card does. */
+export function describeEffect(cardId: number): string {
+  if (getCard(cardId).category === 'equip') return t.effects.equip(getEquipBonus(cardId));
+
+  const terrain = FIELD_SPELL_TO_TERRAIN[cardId];
+  if (terrain) return describeTerrain(terrain);
+  const ritual = getRitual(cardId);
+  if (ritual) return t.effects.ritual(ritual.tributes.map(cardName).join(' + '));
+  if (MAGIC_HEAL_AMOUNTS[cardId]) return t.effects.heal(MAGIC_HEAL_AMOUNTS[cardId]);
+  if (MAGIC_BURN_AMOUNTS[cardId]) return t.effects.burn(MAGIC_BURN_AMOUNTS[cardId]);
+  if (MAGIC_DEBUFF_AMOUNTS[cardId]) return t.effects.debuff(MAGIC_DEBUFF_AMOUNTS[cardId]);
+  if (MAGIC_DESTROY_BY_TYPE[cardId]) return t.effects.destroyType(typeName(MAGIC_DESTROY_BY_TYPE[cardId]));
+  const trap = TRAP_ATTACK_THRESHOLDS.find((rule) => rule.cardId === cardId);
+  if (trap) return trap.maxAtk === Infinity ? t.effects.trapAny : t.effects.trapUpTo(trap.maxAtk);
+  return t.cardEffects[cardId] ?? t.effects.onlyFusion;
 }

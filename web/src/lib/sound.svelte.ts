@@ -1,0 +1,147 @@
+/** All sound effects are synthesized with Web Audio: nothing to download, nothing to license. */
+
+const STORAGE_KEY = 'fm_muted';
+const MASTER_VOLUME = 0.5;
+
+interface ToneOptions {
+  freq: number;
+  to?: number;
+  duration: number;
+  type?: OscillatorType;
+  gain?: number;
+  delay?: number;
+}
+
+interface NoiseOptions {
+  from: number;
+  to: number;
+  duration: number;
+  gain?: number;
+  delay?: number;
+  filter?: BiquadFilterType;
+}
+
+let context: AudioContext | null = null;
+let master: GainNode | null = null;
+let noiseBuffer: AudioBuffer | null = null;
+
+export const soundSettings = $state({ muted: localStorage.getItem(STORAGE_KEY) === '1' });
+
+export function toggleMuted(): void {
+  soundSettings.muted = !soundSettings.muted;
+  localStorage.setItem(STORAGE_KEY, soundSettings.muted ? '1' : '0');
+}
+
+/** Browsers only allow audio after a user gesture. */
+export function unlockAudio(): void {
+  if (!context) {
+    context = new AudioContext();
+    const limiter = context.createDynamicsCompressor();
+    master = context.createGain();
+    master.gain.value = MASTER_VOLUME;
+    master.connect(limiter).connect(context.destination);
+    noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  if (context.state === 'suspended') void context.resume();
+}
+
+function envelope(start: number, duration: number, peak: number): GainNode {
+  const gain = context!.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  gain.connect(master!);
+  return gain;
+}
+
+function tone({ freq, to = freq, duration, type = 'sine', gain = 0.3, delay = 0 }: ToneOptions): void {
+  const start = context!.currentTime + delay;
+  const osc = context!.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  osc.frequency.exponentialRampToValueAtTime(to, start + duration);
+  osc.connect(envelope(start, duration, gain));
+  osc.start(start);
+  osc.stop(start + duration);
+}
+
+function noise({ from, to, duration, gain = 0.3, delay = 0, filter = 'bandpass' }: NoiseOptions): void {
+  const start = context!.currentTime + delay;
+  const source = context!.createBufferSource();
+  source.buffer = noiseBuffer;
+  source.loop = true;
+  const biquad = context!.createBiquadFilter();
+  biquad.type = filter;
+  biquad.frequency.setValueAtTime(from, start);
+  biquad.frequency.exponentialRampToValueAtTime(to, start + duration);
+  source.connect(biquad).connect(envelope(start, duration, gain));
+  source.start(start);
+  source.stop(start + duration);
+}
+
+function chord(freqs: number[], spacing: number, options: Omit<ToneOptions, 'freq' | 'delay'>): void {
+  freqs.forEach((freq, i) => tone({ ...options, freq, delay: i * spacing }));
+}
+
+const EFFECTS = {
+  tap: () => tone({ freq: 620, to: 880, duration: 0.07, type: 'triangle', gain: 0.18 }),
+  untap: () => tone({ freq: 620, to: 420, duration: 0.07, type: 'triangle', gain: 0.14 }),
+  error: () => chord([190, 150], 0.09, { duration: 0.14, type: 'square', gain: 0.1 }),
+  draw: () => noise({ from: 1800, to: 5200, duration: 0.11, gain: 0.22 }),
+  summon: () => {
+    noise({ from: 500, to: 90, duration: 0.3, gain: 0.45, filter: 'lowpass' });
+    tone({ freq: 150, to: 48, duration: 0.34, gain: 0.6 });
+    tone({ freq: 440, to: 880, duration: 0.3, type: 'triangle', gain: 0.12, delay: 0.05 });
+  },
+  set: () => noise({ from: 900, to: 260, duration: 0.14, gain: 0.35 }),
+  swirl: () => {
+    tone({ freq: 180, to: 1100, duration: 0.5, type: 'sawtooth', gain: 0.07 });
+    noise({ from: 400, to: 4200, duration: 0.5, gain: 0.16 });
+  },
+  fusion: () => {
+    noise({ from: 6000, to: 700, duration: 0.5, gain: 0.28 });
+    chord([523, 659, 784, 1047], 0.05, { duration: 0.6, type: 'triangle', gain: 0.2 });
+  },
+  fail: () => chord([300, 240, 180], 0.1, { duration: 0.2, type: 'triangle', gain: 0.2 }),
+  spell: () => chord([660, 880, 1175, 1568], 0.06, { duration: 0.42, gain: 0.16 }),
+  trap: () => {
+    chord([311, 294, 220], 0.09, { duration: 0.4, type: 'sawtooth', gain: 0.12 });
+    noise({ from: 200, to: 2600, duration: 0.32, gain: 0.22 });
+  },
+  buff: () => tone({ freq: 380, to: 980, duration: 0.32, type: 'triangle', gain: 0.24 }),
+  debuff: () => tone({ freq: 620, to: 180, duration: 0.36, type: 'triangle', gain: 0.24 }),
+  flip: () => noise({ from: 700, to: 2600, duration: 0.12, gain: 0.28 }),
+  charge: () => tone({ freq: 90, to: 260, duration: 0.55, type: 'sawtooth', gain: 0.09 }),
+  star: () => chord([1047, 1397, 2093], 0.05, { duration: 0.3, gain: 0.13 }),
+  strike: () => {
+    noise({ from: 5200, to: 160, duration: 0.34, gain: 0.7, filter: 'lowpass' });
+    tone({ freq: 190, to: 38, duration: 0.42, gain: 0.8 });
+  },
+  shatter: () => {
+    noise({ from: 2600, to: 7200, duration: 0.36, gain: 0.26, filter: 'highpass' });
+    noise({ from: 800, to: 90, duration: 0.42, gain: 0.4, filter: 'lowpass' });
+  },
+  damage: () => {
+    tone({ freq: 240, to: 70, duration: 0.3, type: 'square', gain: 0.13 });
+    for (let i = 0; i < 6; i++) tone({ freq: 900 - i * 60, duration: 0.05, type: 'square', gain: 0.05, delay: i * 0.07 });
+  },
+  heal: () => chord([523, 698, 880, 1047], 0.07, { duration: 0.35, gain: 0.16 }),
+  myTurn: () => chord([440, 660, 880], 0.08, { duration: 0.4, type: 'triangle', gain: 0.2 }),
+  oppTurn: () => chord([330, 262], 0.12, { duration: 0.35, type: 'triangle', gain: 0.18 }),
+  tick: () => tone({ freq: 1000, duration: 0.05, type: 'square', gain: 0.07 }),
+  duel: () => {
+    tone({ freq: 65, to: 130, duration: 0.7, type: 'sawtooth', gain: 0.18 });
+    chord([262, 392, 523, 784], 0.11, { duration: 0.8, type: 'triangle', gain: 0.22 });
+  },
+  win: () => chord([523, 659, 784, 1047, 784, 1047, 1319], 0.13, { duration: 0.5, type: 'triangle', gain: 0.24 }),
+  lose: () => chord([392, 349, 311, 233], 0.22, { duration: 0.6, type: 'triangle', gain: 0.22 }),
+} as const;
+
+export type SoundName = keyof typeof EFFECTS;
+
+export function playSound(name: SoundName): void {
+  if (soundSettings.muted || context?.state !== 'running' || document.hidden) return;
+  EFFECTS[name]();
+}

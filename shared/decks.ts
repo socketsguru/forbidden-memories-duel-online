@@ -12,6 +12,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     theme: 'Dragon / Thunder',
     description: 'Fusión de Twin-Headed Thunder Dragon y Blue-Eyes + Elegant Egotist (Mod 15).',
     color: '#38bdf8',
+    coverCardId: 1,
     cards: [
       ...repeat(1, 3),   // Blue-eyes White Dragon
       ...repeat(318, 2), // Elegant Egotist (BEWD + Egotist -> BEUD in Mod 15!)
@@ -41,6 +42,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     theme: 'Insect / Forest',
     description: 'Evolución Mod 15: Larvae Moth + Cocoon → Great Moth → Perfectly Ultimate.',
     color: '#4ade80',
+    coverCardId: 57,
     cards: [
       ...repeat(56, 3),  // Larvae Moth
       ...repeat(72, 3),  // Cocoon of Evolution
@@ -71,6 +73,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     theme: 'Dinosaur / Wasteland',
     description: 'Two-Headed King Rex + Crawling Dragon #2 → Bracchio-raidus (Mod 15).',
     color: '#f59e0b',
+    coverCardId: 32,
     cards: [
       ...repeat(32, 3),  // Two-headed King Rex
       ...repeat(81, 3),  // Crawling Dragon #2
@@ -94,11 +97,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'yami',
-    name: 'Yami / Oscuro',
+    name: 'Oscuridad',
     character: 'Yugi',
     theme: 'Spellcaster / Fiend',
     description: 'Dark Magician, Summoned Skull, Ritual de Chaos y Skull Knight (Mod 15).',
     color: '#c084fc',
+    coverCardId: 35,
     cards: [
       ...repeat(35, 3),  // Dark Magician
       ...repeat(22, 3),  // Summoned Skull
@@ -126,11 +130,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'aqua',
-    name: 'Aqua / Océano',
+    name: 'Océano',
     character: 'Mako',
     theme: 'Aqua / Fish / Umi',
     description: 'Monstruos marinos, Thunder con Umi y Ritual de Fortress Whale.',
     color: '#22d3ee',
+    coverCardId: 73,
     cards: [
       ...repeat(73, 3),  // Kairyu-Shin
       ...repeat(443, 3), // Sea King Dragon
@@ -156,11 +161,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'mod15_special',
-    name: 'Mod 15 Especial',
-    character: 'All-Stars',
+    name: 'Combos',
+    character: 'Pegasus',
     theme: 'Combos Mod 15',
     description: 'BEWD/Cosmo/Zera + Elegant Egotist y Millennium Golem → Kazejin, Suijin, Sanga.',
     color: '#facc15',
+    coverCardId: 371,
     cards: [
       ...repeat(1, 2),   // Blue-eyes White Dragon
       ...repeat(318, 3), // Elegant Egotist
@@ -199,6 +205,7 @@ export function getDeckSummaries(): DeckSummary[] {
     theme: d.theme,
     description: d.description,
     color: d.color,
+    coverCardId: d.coverCardId,
     cardCount: d.cards.length,
   }));
 }

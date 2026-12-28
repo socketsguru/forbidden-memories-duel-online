@@ -63,14 +63,9 @@ export type GameStatus = 'waiting' | 'active' | 'finished';
 
 export type WinReason = 'lp' | 'deckout' | 'exodia' | 'surrender' | 'disconnect';
 
-export interface LogEntry {
-  turn: number;
-  actor: 0 | 1 | null;
-  text: string;
-  kind: 'info' | 'fusion' | 'battle' | 'spell' | 'trap' | 'ritual' | 'win';
-}
-
 export interface GameState {
+  /** Changes on every new duel, so clients can tell a rematch from a reconnection. */
+  gameId: string;
   status: GameStatus;
   mode: GameMode;
   aiDifficulty: AiDifficulty;
@@ -82,8 +77,69 @@ export interface GameState {
   players: [PlayerState, PlayerState];
   winnerSeat: 0 | 1 | null;
   winReason: WinReason | null;
-  log: LogEntry[];
-  lastActionId: number;
+  /** Presentation steps produced by the current action; drained after every broadcast. */
+  beats: StateBeat[];
+}
+
+export interface CombinationStep {
+  a: number;
+  b: number;
+  outcome: 'fusion' | 'equip' | 'fail_keep_first' | 'fail_keep_second';
+  resultId: number;
+  bonusDelta: number;
+}
+
+export interface SlotRef {
+  seat: 0 | 1;
+  slot: number;
+}
+
+export interface ClashEvent {
+  kind: 'clash';
+  seat: 0 | 1;
+  attackerSlot: number;
+  targetSlot: number | 'direct';
+  attackerCard: number;
+  defenderCard: number | null;
+  attackerPower: number;
+  defenderPower: number;
+  defenderMode: BattleMode | null;
+  /** Guardian Star that granted +500 in this battle, if any. */
+  attackerStar: string | null;
+  defenderStar: string | null;
+  destroyed: 'attacker' | 'defender' | 'both' | 'none';
+}
+
+/** Facts the client needs to animate one step. They never carry hidden card ids. */
+export type DuelEvent =
+  | { kind: 'turn'; seat: 0 | 1 }
+  | { kind: 'draw'; seat: 0 | 1; count: number }
+  | { kind: 'combine'; seat: 0 | 1; steps: CombinationStep[] }
+  | { kind: 'summon'; seat: 0 | 1; slot: number }
+  | { kind: 'set'; seat: 0 | 1; slot: number }
+  | { kind: 'position'; seat: 0 | 1; slot: number }
+  | { kind: 'spell'; seat: 0 | 1; cardId: number }
+  | { kind: 'trap'; seat: 0 | 1; cardId: number }
+  | { kind: 'fizzle'; seat: 0 | 1 }
+  | { kind: 'terrain'; terrain: Terrain }
+  | { kind: 'reveal'; targets: SlotRef[] }
+  | { kind: 'stats'; targets: SlotRef[]; delta: number }
+  | { kind: 'destroy'; zone: 'monsters' | 'magicTraps'; targets: SlotRef[] }
+  | { kind: 'seal'; seat: 0 | 1; turns: number }
+  | ClashEvent
+  | { kind: 'lp'; seat: 0 | 1; delta: number }
+  | { kind: 'end' };
+
+/** An event plus the full state right after it happened. */
+export interface StateBeat {
+  event: DuelEvent;
+  state: GameState;
+}
+
+/** The same beat, already filtered for one viewer. */
+export interface ViewBeat {
+  event: DuelEvent;
+  view: PlayerView;
 }
 
 export interface SanitizedMonsterSlot {
@@ -118,6 +174,7 @@ export interface SanitizedPlayerView {
 }
 
 export interface PlayerView {
+  gameId: string;
   roomCode: string;
   status: GameStatus;
   mode: GameMode;
@@ -131,10 +188,10 @@ export interface PlayerView {
   players: [SanitizedPlayerView, SanitizedPlayerView];
   winnerSeat: 0 | 1 | null;
   winReason: WinReason | null;
-  log: LogEntry[];
-  turnDeadlineMs: number | null;
+  /** Milliseconds left in the turn when the view was sent (immune to client clock skew). */
+  turnMsLeft: number | null;
   connected: [boolean, boolean];
-  lastActionId: number;
+  rematchVotes: [boolean, boolean];
 }
 
 export interface DeckDefinition {
@@ -144,6 +201,7 @@ export interface DeckDefinition {
   theme: string;
   description: string;
   color: string;
+  coverCardId: number;
   cards: number[];
 }
 
@@ -154,6 +212,7 @@ export interface DeckSummary {
   theme: string;
   description: string;
   color: string;
+  coverCardId: number;
   cardCount: number;
 }
 

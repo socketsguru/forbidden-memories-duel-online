@@ -1,14 +1,20 @@
-import type { AiDifficulty, BattleMode, GameState, PlayPayload } from '../../../shared/types';
 import {
   FIELD_SPELL_TO_TERRAIN,
   MAGIC_BURN_AMOUNTS,
   MAGIC_HEAL_AMOUNTS,
+  SLOT_FILL_ORDER,
+  computeStats,
   getCard,
-  getFieldModifier,
   getRitual,
   hasStarAdvantage,
-} from './catalog';
-import { BOARD_SLOTS, getEffectiveStats, resolveCombination } from './rules';
+  pickGuardianStar,
+} from '../../../shared/catalog';
+import { resolveCombination } from '../../../shared/combination';
+import type { AiDifficulty, BattleMode, GameState, MonsterSlot, PlayPayload } from '../../../shared/types';
+import { BOARD_SLOTS, getEffectiveStats } from './rules';
+
+/** The AI does not peek: it assumes this power for monsters it cannot see. */
+const HIDDEN_POWER_GUESS = 1500;
 
 interface CandidatePlay {
   score: number;
@@ -38,31 +44,30 @@ function pickImperfectIndex(length: number, difficulty: AiDifficulty): number {
   return 0;
 }
 
-export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
+function visiblePower(state: GameState, slot: MonsterSlot, starBonus = 0): number {
+  if (!slot.faceUp) return HIDDEN_POWER_GUESS;
+  const stats = getEffectiveStats(state, slot, starBonus);
+  return slot.mode === 'atk' ? stats.atk : stats.def;
+}
+
+/** Returns null when there is no legal play, so the caller can move on to the battle. */
+export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload | null {
   const me = state.players[seat];
   const opp = state.players[seat === 0 ? 1 : 0];
   const difficulty = state.aiDifficulty;
   const candidates: CandidatePlay[] = [];
 
-  const oppMaxAtk = opp.monsters.reduce((mx, m) => (m ? Math.max(mx, getEffectiveStats(state, m).atk) : mx), 0);
-  const myEmptySlot = me.monsters.findIndex((m) => m === null);
+  const oppVisible = opp.monsters.filter((m): m is MonsterSlot => m !== null && m.faceUp);
+  const oppHasMonsters = opp.monsters.some((m) => m !== null);
+  const oppMaxAtk = oppVisible.reduce((mx, m) => Math.max(mx, getEffectiveStats(state, m).atk), 0);
+  const myEmptySlot = SLOT_FILL_ORDER.find((slot) => me.monsters[slot] === null) ?? -1;
   const myMtEmpty = me.magicTraps.findIndex((m) => m === null);
 
   const scoreMonster = (cardId: number, equipBonus: number, debuffPenalty: number): { score: number; mode: BattleMode; star: string } => {
-    const tpl = getCard(cardId);
-    const fMod = getFieldModifier(state.terrain, tpl.type);
-    const atk = (tpl.atk ?? 0) + fMod + equipBonus - debuffPenalty;
-    const def = (tpl.def ?? 0) + fMod + equipBonus - debuffPenalty;
+    const { atk, def } = computeStats(state.terrain, cardId, equipBonus, debuffPenalty);
     const mode: BattleMode = oppMaxAtk > atk && def >= atk ? 'def' : 'atk';
     const baseScore = mode === 'atk' ? atk : def * 0.9;
-    // Choose Guardian Star with advantage against opponent's strongest monster when possible
-    let star = tpl.stars[0] ?? 'Sun';
-    const oppMon = opp.monsters.find((m) => m !== null);
-    if (oppMon) {
-      const oppStar = oppMon.guardianStar;
-      const best = tpl.stars.find((s) => hasStarAdvantage(s, oppStar));
-      if (best) star = best;
-    }
+    const star = pickGuardianStar(getCard(cardId).stars, oppVisible[0]?.guardianStar ?? null);
     return { score: baseScore, mode, star };
   };
 
@@ -74,17 +79,23 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
       const ev = scoreMonster(cid, 0, 0);
       candidates.push({
         score: ev.score,
-        payload: { handIndices: [i], targetSlot: myEmptySlot, mode: ev.mode, guardianStar: ev.star, faceUp: true },
+        payload: {
+          handIndices: [i],
+          targetSlot: myEmptySlot,
+          mode: ev.mode,
+          guardianStar: ev.star,
+          faceUp: ev.mode === 'atk',
+        },
       });
     } else if (tpl.category === 'trap' && myMtEmpty !== -1) {
       candidates.push({
-        score: opp.monsters.length > 0 ? 1550 : 1200,
+        score: oppHasMonsters ? 1550 : 1200,
         payload: { handIndices: [i], mode: 'atk', faceUp: false },
       });
     } else if (tpl.category === 'magic') {
-      if (cid === 337 && opp.monsters.some((m) => m !== null)) {
+      if (cid === 337 && oppHasMonsters) {
         candidates.push({ score: 2600 + oppMaxAtk * 0.4, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
-      } else if (cid === 348 && opp.monsters.some((m) => m !== null) && me.remainingTurnsNoAttack === 0) {
+      } else if (cid === 348 && oppHasMonsters && opp.remainingTurnsNoAttack === 0) {
         candidates.push({ score: 1750, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
       } else if (FIELD_SPELL_TO_TERRAIN[cid] && state.terrain !== FIELD_SPELL_TO_TERRAIN[cid]) {
         candidates.push({ score: 1650, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
@@ -155,15 +166,26 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
     }
   }
 
+  // Full board: replace the weakest monster when a hand card is stronger
+  if (myEmptySlot === -1) {
+    const power = (slot: number) => getEffectiveStats(state, me.monsters[slot]!).atk;
+    const weakest = me.monsters.reduce((min, _, slot) => (power(slot) < power(min) ? slot : min), 0);
+    me.hand.forEach((cid, i) => {
+      if (getCard(cid).category !== 'monster') return;
+      const ev = scoreMonster(cid, 0, 0);
+      if (ev.score <= power(weakest)) return;
+      candidates.push({
+        score: ev.score * 0.6,
+        payload: { handIndices: [i], targetSlot: weakest, mode: ev.mode, guardianStar: ev.star, faceUp: true },
+      });
+    });
+  }
+
   if (candidates.length === 0) {
-    // Fallback: play first monster or first card
-    const firstMon = me.hand.findIndex((id) => getCard(id).category === 'monster');
-    return {
-      handIndices: [firstMon >= 0 ? firstMon : 0],
-      targetSlot: myEmptySlot >= 0 ? myEmptySlot : null,
-      mode: 'def',
-      faceUp: firstMon >= 0,
-    };
+    // Nothing useful: stash any non-monster card, or skip the play
+    const spare = me.hand.findIndex((id) => getCard(id).category !== 'monster');
+    if (spare === -1 || myMtEmpty === -1) return null;
+    return { handIndices: [spare], mode: 'atk', faceUp: false };
   }
 
   candidates.sort((a, b) => b.score - a.score);
@@ -201,12 +223,10 @@ export function chooseAiAttack(state: GameState, seat: 0 | 1): AiAttackDecision 
     const atkMon = atk.m!;
     for (const def of oppMonsters) {
       const defMon = def.m!;
-      const starA = hasStarAdvantage(atkMon.guardianStar, defMon.guardianStar) ? 500 : 0;
+      const starA = defMon.faceUp && hasStarAdvantage(atkMon.guardianStar, defMon.guardianStar) ? 500 : 0;
       const starD = hasStarAdvantage(defMon.guardianStar, atkMon.guardianStar) ? 500 : 0;
       const aStats = getEffectiveStats(state, atkMon, starA);
-      const dStats = getEffectiveStats(state, defMon, starD);
-      const targetVal = defMon.mode === 'atk' ? dStats.atk : dStats.def;
-      const gain = aStats.atk - targetVal;
+      const gain = aStats.atk - visiblePower(state, defMon, starD);
       if (gain > 0 || (state.aiDifficulty === 'easy' && gain > -600 && randomFloat() < 0.25)) {
         options.push({ attackerSlot: atk.idx, targetSlot: def.idx, gain });
       }
@@ -216,4 +236,25 @@ export function chooseAiAttack(state: GameState, seat: 0 | 1): AiAttackDecision 
   if (options.length === 0) return null;
   options.sort((a, b) => b.gain - a.gain);
   return { attackerSlot: options[0].attackerSlot, targetSlot: options[0].targetSlot };
+}
+
+/** Slot to switch between ATK and DEF: attack when it pays off, hide what would be destroyed. */
+export function chooseAiToggle(state: GameState, seat: 0 | 1): number | null {
+  const me = state.players[seat];
+  const opp = state.players[seat === 0 ? 1 : 0];
+  if (state.turnNumber === 1 || state.aiDifficulty === 'easy') return null;
+  const enemies = opp.monsters.filter((m): m is MonsterSlot => m !== null);
+  const canAttack = me.remainingTurnsNoAttack === 0;
+  const strongestAttack = enemies
+    .filter((m) => m.mode === 'atk')
+    .reduce((mx, m) => Math.max(mx, visiblePower(state, m)), 0);
+
+  const slot = me.monsters.findIndex((m) => {
+    if (!m || m.attackedThisTurn) return false;
+    const { atk, def } = getEffectiveStats(state, m);
+    const winsSomeBattle = canAttack && (enemies.length === 0 || enemies.some((e) => atk > visiblePower(state, e, 500)));
+    if (m.mode === 'def') return winsSomeBattle;
+    return !winsSomeBattle && strongestAttack > atk && def >= atk;
+  });
+  return slot === -1 ? null : slot;
 }

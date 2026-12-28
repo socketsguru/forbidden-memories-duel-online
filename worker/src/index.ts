@@ -1,33 +1,109 @@
+import { getCardCount } from '../../shared/catalog';
 import { DECK_BY_ID, getDeckSummaries } from '../../shared/decks';
-import type { CreateRoomRequest, CreateRoomResponse, JoinRoomRequest, JoinRoomResponse } from '../../shared/protocol';
-import { getCardCount } from './engine/catalog';
+import type {
+  CreateRoomRequest,
+  CreateRoomResponse,
+  JoinRoomRequest,
+  JoinRoomResponse,
+  RoomErrorCode,
+} from '../../shared/protocol';
+import type { AiDifficulty } from '../../shared/types';
 import { DuelRoom } from './durable/duel-room';
 import { Matchmaker } from './durable/matchmaker';
+import { generateToken, openRoom } from './rooms';
 
 export { DuelRoom, Matchmaker };
 
-function generateRoomCode(): string {
-  const bytes = new Uint8Array(4);
-  crypto.getRandomValues(bytes);
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (const b of bytes) {
-    code += alphabet[b % alphabet.length];
-  }
-  return `DUEL-${code}`;
-}
-
-function generateToken(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
+const ART_ORIGIN = 'https://images.ygoprodeck.com/images';
+const ART_TTL_SECONDS = 60 * 60 * 24 * 30;
+const AI_LEVELS: AiDifficulty[] = ['easy', 'medium', 'hard'];
 
 function pickRandomAiDeck(playerDeckId: string): string {
   const ids = Array.from(DECK_BY_ID.keys()).filter((id) => id !== playerDeckId);
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
+  const arr = crypto.getRandomValues(new Uint32Array(1));
   return ids[arr[0] % ids.length] ?? 'insects';
+}
+
+function cleanName(raw: unknown): string {
+  return (typeof raw === 'string' ? raw : '').trim().slice(0, 24) || 'Duelista';
+}
+
+function cleanDeck(raw: unknown): string {
+  return typeof raw === 'string' && DECK_BY_ID.has(raw) ? raw : 'dragons';
+}
+
+function errorResponse(error: RoomErrorCode, status: number): Response {
+  return Response.json({ error }, { status });
+}
+
+async function readJson<T>(request: Request): Promise<T | null> {
+  try {
+    return (await request.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Serves card art from the edge cache; the art provider asks sites not to hotlink its images. */
+async function serveCardArt(size: string, file: string): Promise<Response> {
+  const folder = size === 'small' ? 'cards_small' : 'cards';
+  const upstream = await fetch(`${ART_ORIGIN}/${folder}/${file}`, {
+    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': ART_TTL_SECONDS, '400-599': 0 } },
+  });
+  if (!upstream.ok) return new Response('Art not found', { status: 404 });
+  return new Response(upstream.body, {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': `public, max-age=${ART_TTL_SECONDS}, immutable` },
+  });
+}
+
+async function createRoom(request: Request, env: Env, origin: string): Promise<Response> {
+  const body = await readJson<CreateRoomRequest>(request);
+  if (!body) return errorResponse('bad_request', 400);
+
+  const mode = body.mode === 'pvp' ? 'pvp' : 'ai';
+  const deckId = cleanDeck(body.deckId);
+  const aiDeckId = pickRandomAiDeck(deckId);
+  const playerToken = generateToken();
+  const roomCode = await openRoom(env, {
+    mode,
+    aiDifficulty: AI_LEVELS.find((level) => level === body.aiDifficulty) ?? 'medium',
+    player0: { id: crypto.randomUUID(), token: playerToken, name: cleanName(body.name), deckId },
+    player1:
+      mode === 'ai'
+        ? {
+            id: 'ai-bot',
+            token: generateToken(),
+            name: DECK_BY_ID.get(aiDeckId)?.character ?? 'Robot',
+            deckId: aiDeckId,
+          }
+        : undefined,
+  });
+  if (!roomCode) return errorResponse('server_busy', 503);
+
+  const res: CreateRoomResponse = {
+    roomCode,
+    playerToken,
+    seat: 0,
+    shareUrl: `${origin}/room/${roomCode}`,
+    mode,
+  };
+  return Response.json(res, { status: 201 });
+}
+
+async function joinRoom(request: Request, env: Env, roomCode: string): Promise<Response> {
+  const body = await readJson<JoinRoomRequest>(request);
+  if (!body) return errorResponse('bad_request', 400);
+
+  const token = generateToken();
+  const result = await env.DUEL_ROOM.getByName(roomCode).joinSeatTwo({
+    id: crypto.randomUUID(),
+    token,
+    name: cleanName(body.name),
+    deckId: cleanDeck(body.deckId),
+  });
+  if (!result.ok) return errorResponse(result.error, result.error === 'room_not_found' ? 404 : 409);
+  const res: JoinRoomResponse = { roomCode, playerToken: token, seat: 1 };
+  return Response.json(res);
 }
 
 export default {
@@ -44,72 +120,28 @@ export default {
     }
 
     if (pathname === '/api/rooms' && request.method === 'POST') {
-      let body: CreateRoomRequest;
-      try {
-        body = (await request.json()) as CreateRoomRequest;
-      } catch {
-        return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-      }
-      const mode = body.mode === 'pvp' ? 'pvp' : 'ai';
-      const deckId = DECK_BY_ID.has(body.deckId) ? body.deckId : 'dragons';
-      const name = (body.name ?? 'Duelist').trim().slice(0, 24) || 'Duelist';
-      const aiDifficulty = body.aiDifficulty ?? 'medium';
-      const roomCode = generateRoomCode();
-      const playerToken = generateToken();
-
-      const stub = env.DUEL_ROOM.getByName(roomCode);
-      await stub.initRoom({
-        roomCode,
-        mode,
-        aiDifficulty,
-        player0: { id: crypto.randomUUID(), token: playerToken, name, deckId },
-        player1:
-          mode === 'ai'
-            ? { id: 'ai-bot', token: 'ai-internal', name: `Robot IA (${aiDifficulty})`, deckId: pickRandomAiDeck(deckId) }
-            : undefined,
-      });
-
-      const res: CreateRoomResponse = {
-        roomCode,
-        playerToken,
-        seat: 0,
-        shareUrl: `${url.origin}/room/${roomCode}`,
-        mode,
-      };
-      return Response.json(res, { status: 201 });
+      return createRoom(request, env, url.origin);
     }
 
     const joinMatch = pathname.match(/^\/api\/rooms\/(DUEL-[A-Z0-9]{4})\/join$/i);
     if (joinMatch && request.method === 'POST') {
-      const roomCode = joinMatch[1].toUpperCase();
-      let body: JoinRoomRequest;
-      try {
-        body = (await request.json()) as JoinRoomRequest;
-      } catch {
-        return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-      }
-      const deckId = DECK_BY_ID.has(body.deckId) ? body.deckId : 'dragons';
-      const name = (body.name ?? 'Duelist 2').trim().slice(0, 24) || 'Duelist 2';
-      const stub = env.DUEL_ROOM.getByName(roomCode);
-      const token = generateToken();
-      const result = await stub.joinSeatTwo({ id: crypto.randomUUID(), token, name, deckId });
-      if (!result.ok) {
-        return Response.json({ error: result.error }, { status: 409 });
-      }
-      const res: JoinRoomResponse = { roomCode, playerToken: result.playerToken, seat: 1 };
-      return Response.json(res);
+      return joinRoom(request, env, joinMatch[1].toUpperCase());
+    }
+
+    const artMatch = pathname.match(/^\/art\/(small|large)\/(\d+\.jpg)$/);
+    if (artMatch) {
+      return serveCardArt(artMatch[1], artMatch[2]);
     }
 
     const roomWsMatch = pathname.match(/^\/ws\/room\/(DUEL-[A-Z0-9]{4})$/i);
     if (roomWsMatch) {
-      const roomCode = roomWsMatch[1].toUpperCase();
-      const stub = env.DUEL_ROOM.getByName(roomCode);
-      return stub.fetch(request);
+      return env.DUEL_ROOM.getByName(roomWsMatch[1].toUpperCase()).fetch(request);
     }
 
     if (pathname === '/ws/matchmaking') {
-      const stub = env.MATCHMAKER.getByName('global-queue');
-      return stub.fetch(request);
+      url.searchParams.set('name', cleanName(url.searchParams.get('name')));
+      url.searchParams.set('deckId', cleanDeck(url.searchParams.get('deckId')));
+      return env.MATCHMAKER.getByName('global-queue').fetch(new Request(url, request));
     }
 
     return env.ASSETS.fetch(request);

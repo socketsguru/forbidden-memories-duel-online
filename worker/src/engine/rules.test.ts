@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { getAllRituals, getCard, getCardCount, lookupFusion } from '../../../shared/catalog';
+import { resolveCombination } from '../../../shared/combination';
 import { STARTER_DECKS } from '../../../shared/decks';
-import { chooseAiAttack, chooseAiPlay } from './ai';
-import { getAllRituals, getCard, getCardCount, lookupFusion } from './catalog';
+import type { GameState, MonsterSlot } from '../../../shared/types';
+import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from './ai';
 import {
   activateSetSpell,
   attack,
@@ -9,9 +11,39 @@ import {
   endTurn,
   getEffectiveStats,
   playFromHand,
-  resolveCombination,
+  drainBeats,
   sanitizeForPlayer,
+  toggleMonsterPosition,
 } from './rules';
+
+const ROOM = {
+  roomCode: 'DUEL-1234',
+  connected: [true, true] as [boolean, boolean],
+  rematchVotes: [false, false] as [boolean, boolean],
+  turnMsLeft: null,
+};
+
+function makeMonster(cardId: number, overrides: Partial<MonsterSlot> = {}): MonsterSlot {
+  return {
+    uid: `m-${cardId}-${Math.random()}`,
+    cardId,
+    mode: 'atk',
+    faceUp: true,
+    guardianStar: 'Mars',
+    equipBonus: 0,
+    debuffPenalty: 0,
+    attackedThisTurn: false,
+    ...overrides,
+  };
+}
+
+function makeDuel(): GameState {
+  return createGame({
+    mode: 'pvp',
+    player0: { id: 'p0', name: 'P0', deckId: 'dragons' },
+    player1: { id: 'p1', name: 'P1', deckId: 'yami' },
+  });
+}
 
 describe('Forbidden Memories Engine (Mod 15 beta)', () => {
   it('loads all 722 cards with the 3 verified PS1 disk fixes', () => {
@@ -147,7 +179,7 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
 
     // Sanitization hides opponent hand & face-down cards
     state.players[1].magicTraps[1] = { uid: 't2', cardId: 686, faceUp: false };
-    const view0 = sanitizeForPlayer(state, 'DUEL-1234', 0, [true, true], null);
+    const view0 = sanitizeForPlayer(state, 0, ROOM);
     expect(view0.players[0].hand).not.toBeNull();
     expect(view0.players[1].hand).toBeNull();
     expect(view0.players[1].magicTraps[1]?.cardId).toBeNull();
@@ -167,6 +199,7 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     });
     endTurn(state, 0);
     const play = chooseAiPlay(state, 1);
+    if (!play) throw new Error('A fresh AI hand always has a play');
     playFromHand(state, 1, play);
     const atk = chooseAiAttack(state, 1);
     if (atk) {
@@ -176,5 +209,101 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     endTurn(state, 1);
     expect(state.activeSeat).toBe(0);
     expect(state.players[0].hand.length).toBe(5);
+  });
+});
+
+describe('Presentation beats', () => {
+  it('replays an attack in order, each beat carrying the state right after it', () => {
+    const state = makeDuel();
+    state.players[0].monsters[0] = makeMonster(1); // Blue-eyes, 3000
+    state.players[1].monsters[2] = makeMonster(4); // Baby Dragon, 1200
+    state.turnNumber = 2;
+    attack(state, 0, 0, 2);
+
+    const beats = drainBeats(state);
+    expect(beats.map((b) => b.event.kind)).toEqual(['clash', 'destroy', 'lp']);
+    expect(beats[0].state.players[1].monsters[2]).not.toBeNull();
+    expect(beats[1].state.players[1].monsters[2]).toBeNull();
+    expect(beats[1].state.players[1].lp).toBe(8000);
+    expect(beats[2].event).toEqual({ kind: 'lp', seat: 1, delta: -1800 });
+    expect(beats[2].state.players[1].lp).toBe(6200);
+    expect(state.beats).toEqual([]);
+  });
+
+  it('never leaks the identity of a face-down monster', () => {
+    const state = makeDuel();
+    state.players[0].hand[0] = 4;
+    playFromHand(state, 0, { handIndices: [0], mode: 'def', faceUp: false });
+    const [summon] = drainBeats(state);
+    expect(summon.event).toEqual({ kind: 'summon', seat: 0, slot: 0 });
+    expect(sanitizeForPlayer(summon.state, 1, ROOM).players[0].monsters[0]?.cardId).toBeNull();
+  });
+
+  it('reports a fizzle when a spell has nothing to affect', () => {
+    const state = makeDuel();
+    state.players[0].hand[0] = 337; // Raigeki on an empty field
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk' });
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['spell', 'fizzle']);
+  });
+});
+
+describe('Rejected and edge-case plays', () => {
+  it('keeps the hand intact when the monster zone is full', () => {
+    const state = makeDuel();
+    state.players[0].monsters = Array.from({ length: 5 }, () => makeMonster(4));
+    state.players[0].hand[0] = 4;
+    const before = state.players[0].hand.slice();
+    expect(() => playFromHand(state, 0, { handIndices: [0], mode: 'atk' })).toThrow(/No empty monster/);
+    expect(state.players[0].hand).toEqual(before);
+    expect(state.playedThisTurn).toBe(false);
+  });
+
+  it('keeps the monster and its star when equipping it on the board', () => {
+    const state = makeDuel();
+    const dragon = makeMonster(1, { guardianStar: 'Sun', mode: 'def' });
+    state.players[0].monsters[0] = dragon;
+    state.players[0].hand[0] = 657; // Megamorph
+    playFromHand(state, 0, { handIndices: [0], targetSlot: 0, mode: 'atk' });
+    expect(state.players[0].monsters[0]).toMatchObject({
+      uid: dragon.uid,
+      guardianStar: 'Sun',
+      mode: 'def',
+      equipBonus: 1000,
+    });
+  });
+
+  it('plays complete AI duels without ever getting stuck', () => {
+    for (const aiDifficulty of ['easy', 'medium', 'hard'] as const) {
+      for (const deck of STARTER_DECKS) {
+        const state = createGame({
+          mode: 'ai',
+          aiDifficulty,
+          player0: { id: 'a', name: 'A', deckId: deck.id },
+          player1: { id: 'b', name: 'B', deckId: 'insects' },
+        });
+        let steps = 0;
+        while (state.status === 'active') {
+          expect(++steps).toBeLessThan(2000);
+          const seat = state.activeSeat;
+          if (!state.playedThisTurn && state.phase === 'play') {
+            const play = chooseAiPlay(state, seat);
+            if (play) {
+              playFromHand(state, seat, play);
+              continue;
+            }
+          }
+          const toggle = chooseAiToggle(state, seat);
+          if (toggle !== null) {
+            toggleMonsterPosition(state, seat, toggle);
+            continue;
+          }
+          const decision = chooseAiAttack(state, seat);
+          if (decision) attack(state, seat, decision.attackerSlot, decision.targetSlot);
+          else endTurn(state, seat);
+          drainBeats(state);
+        }
+        expect(state.winnerSeat).not.toBeNull();
+      }
+    }
   });
 });

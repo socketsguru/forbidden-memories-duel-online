@@ -1,41 +1,59 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { ClientMessage, ServerMessage } from '../../../shared/protocol';
-import type { AiDifficulty, GameMode, GameState } from '../../../shared/types';
-import { chooseAiAttack, chooseAiPlay } from '../engine/ai';
+import type { ClientMessage, RoomErrorCode, ServerMessage } from '../../../shared/protocol';
+import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
+import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from '../engine/ai';
 import {
   activateSetSpell,
   attack,
   createGame,
+  drainBeats,
   endTurn,
+  forfeit,
   playFromHand,
   sanitizeForPlayer,
-  startOpeningHands,
-  surrender,
   toggleMonsterPosition,
 } from '../engine/rules';
 
-const TURN_DURATION_MS = 60_000;
-const AI_STEP_DELAY_MS = 650;
+type Seat = 0 | 1;
+
+const TURN_DURATION_MS = 90_000;
+const RECONNECT_GRACE_MS = 30_000;
+const AI_STEP_DELAY_MS = 700;
+const FINISHED_ROOM_TTL_MS = 60 * 60_000;
+const IDLE_ROOM_TTL_MS = 24 * 60 * 60_000;
+
+interface SeatConfig {
+  id: string;
+  token: string;
+  name: string;
+  deckId: string;
+}
 
 export interface RoomInitConfig {
   roomCode: string;
   mode: GameMode;
   aiDifficulty: AiDifficulty;
-  player0: { id: string; token: string; name: string; deckId: string };
-  player1?: { id: string; token: string; name: string; deckId: string };
+  player0: SeatConfig;
+  player1?: SeatConfig;
 }
 
 interface StoredRoom {
   roomCode: string;
   tokens: [string, string | null];
   state: GameState;
-  turnDeadlineMs: number | null;
-  aiPhase: 'idle' | 'play' | 'attack';
+  turnStartedAt: number;
+  /** When each seat lost its last socket; null while connected. */
+  awaySince: [number | null, number | null];
+  rematchVotes: [boolean, boolean];
+  alarm: { kind: 'ai' | 'turn' | 'cleanup'; at: number } | null;
 }
 
 interface WsAttachment {
-  seat: 0 | 1;
-  token: string;
+  seat: Seat;
+}
+
+function randomSeat(): Seat {
+  return (crypto.getRandomValues(new Uint8Array(1))[0] & 1) as Seat;
 }
 
 export class DuelRoom extends DurableObject<Env> {
@@ -52,6 +70,10 @@ export class DuelRoom extends DurableObject<Env> {
       `);
       this.loadRoom();
     });
+    // Answer heartbeats without waking up the object
+    ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair(JSON.stringify({ type: 'ping' }), JSON.stringify({ type: 'pong' }))
+    );
   }
 
   private loadRoom(): StoredRoom | null {
@@ -60,7 +82,9 @@ export class DuelRoom extends DurableObject<Env> {
       .exec<{ v: string }>('SELECT v FROM kv WHERE k = ?', 'room')
       .toArray();
     if (rows.length > 0) {
-      this.room = JSON.parse(rows[0].v) as StoredRoom;
+      const stored = JSON.parse(rows[0].v) as StoredRoom;
+      // Rooms saved by an older version cannot be resumed
+      if (stored.awaySince && stored.state.gameId) this.room = stored;
     }
     return this.room;
   }
@@ -74,74 +98,37 @@ export class DuelRoom extends DurableObject<Env> {
     this.room = room;
   }
 
-  async initRoom(config: RoomInitConfig): Promise<{ ok: true }> {
+  async initRoom(config: RoomInitConfig): Promise<{ ok: boolean }> {
+    if (this.loadRoom()) return { ok: false };
     const state = createGame({
       mode: config.mode,
       aiDifficulty: config.aiDifficulty,
-      player0: { id: config.player0.id, name: config.player0.name, deckId: config.player0.deckId },
-      player1: config.player1
-        ? { id: config.player1.id, name: config.player1.name, deckId: config.player1.deckId }
-        : undefined,
+      firstSeat: config.mode === 'pvp' ? randomSeat() : 0,
+      player0: config.player0,
+      player1: config.player1,
     });
-    const turnDeadlineMs =
-      state.status === 'active' && state.mode === 'pvp' ? Date.now() + TURN_DURATION_MS : null;
-    const stored: StoredRoom = {
+    await this.commit({
       roomCode: config.roomCode,
       tokens: [config.player0.token, config.player1?.token ?? null],
       state,
-      turnDeadlineMs,
-      aiPhase: 'idle',
-    };
-    this.saveRoom(stored);
-    if (turnDeadlineMs) {
-      await this.ctx.storage.setAlarm(turnDeadlineMs);
-    }
+      turnStartedAt: Date.now(),
+      awaySince: [null, null],
+      rematchVotes: [false, false],
+      alarm: null,
+    });
     return { ok: true };
   }
 
-  async joinSeatTwo(player1: { id: string; token: string; name: string; deckId: string }): Promise<
-    { ok: true; seat: 1; playerToken: string } | { ok: false; error: string }
-  > {
+  async joinSeatTwo(player1: SeatConfig): Promise<{ ok: true } | { ok: false; error: RoomErrorCode }> {
     const room = this.loadRoom();
-    if (!room) return { ok: false, error: 'Room not found' };
-    if (room.state.mode !== 'pvp') return { ok: false, error: 'Cannot join an AI room' };
-    if (room.tokens[1] !== null) return { ok: false, error: 'Room is already full' };
+    if (!room) return { ok: false, error: 'room_not_found' };
+    if (room.state.mode !== 'pvp' || room.tokens[1] !== null) return { ok: false, error: 'room_full' };
 
     room.tokens[1] = player1.token;
-    room.state.players[1].id = player1.id;
-    room.state.players[1].name = player1.name.trim() || 'Duelist 2';
-    room.state.players[1].deckId = player1.deckId;
-
-    const fresh = createGame({
-      mode: 'pvp',
-      player0: {
-        id: room.state.players[0].id,
-        name: room.state.players[0].name,
-        deckId: room.state.players[0].deckId,
-      },
-      player1: {
-        id: room.state.players[1].id,
-        name: room.state.players[1].name,
-        deckId: room.state.players[1].deckId,
-      },
-    });
-    room.state = fresh;
-    room.turnDeadlineMs = Date.now() + TURN_DURATION_MS;
-    this.saveRoom(room);
-    await this.ctx.storage.setAlarm(room.turnDeadlineMs);
-    this.broadcastState();
-    return { ok: true, seat: 1, playerToken: player1.token };
-  }
-
-  async getSummary(): Promise<{ exists: boolean; status?: string; mode?: string; full?: boolean }> {
-    const room = this.loadRoom();
-    if (!room) return { exists: false };
-    return {
-      exists: true,
-      status: room.state.status,
-      mode: room.state.mode,
-      full: room.tokens[1] !== null || room.state.mode === 'ai',
-    };
+    room.state = createGame({ mode: 'pvp', firstSeat: randomSeat(), player0: room.state.players[0], player1 });
+    room.turnStartedAt = Date.now();
+    await this.commit(room);
+    return { ok: true };
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -152,46 +139,79 @@ export class DuelRoom extends DurableObject<Env> {
     if (!room) {
       return new Response('Room not found', { status: 404 });
     }
-    const url = new URL(request.url);
-    const token = url.searchParams.get('token') ?? '';
-    const seat: 0 | 1 | -1 = token && room.tokens[0] === token ? 0 : token && room.tokens[1] === token ? 1 : -1;
+    const token = new URL(request.url).searchParams.get('token');
+    const seat = room.tokens.findIndex((t) => t !== null && t === token);
     if (seat === -1) {
       return new Response('Unauthorized token for this room', { status: 403 });
     }
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    const attachment: WsAttachment = { seat, token };
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(attachment);
+    server.serializeAttachment({ seat } as WsAttachment);
 
-    // Send initial state immediately
-    this.sendToSocket(server, {
-      type: 'state',
-      view: sanitizeForPlayer(
-        room.state,
-        room.roomCode,
-        seat,
-        this.getConnectedFlags(room),
-        room.turnDeadlineMs
-      ),
-    });
-    // Notify the other player that opponent connected
-    this.broadcastState();
-
+    room.awaySince[seat] = null;
+    await this.commit(room);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  private getConnectedFlags(room: StoredRoom): [boolean, boolean] {
-    const flags: [boolean, boolean] = [false, room.state.mode === 'ai'];
-    for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as WsAttachment | null;
-      if (att) flags[att.seat] = true;
-    }
-    return flags;
+  /** Persists the room, schedules whatever must happen next and tells every client about it. */
+  private async commit(room: StoredRoom): Promise<void> {
+    const beats = drainBeats(room.state);
+    room.alarm = this.nextAlarm(room);
+    this.saveRoom(room);
+    await this.ctx.storage.setAlarm(room.alarm.at);
+    this.broadcast(room, beats);
   }
 
-  private sendToSocket(ws: WebSocket, msg: ServerMessage): void {
+  private nextAlarm(room: StoredRoom): NonNullable<StoredRoom['alarm']> {
+    const { state } = room;
+    const now = Date.now();
+    if (state.status === 'finished') return { kind: 'cleanup', at: now + FINISHED_ROOM_TTL_MS };
+    if (state.status === 'active' && state.players[state.activeSeat].isAi) {
+      return { kind: 'ai', at: now + AI_STEP_DELAY_MS };
+    }
+    if (state.status === 'active' && state.mode === 'pvp') {
+      return { kind: 'turn', at: this.turnDeadline(room) };
+    }
+    return { kind: 'cleanup', at: now + IDLE_ROOM_TTL_MS };
+  }
+
+  /** One clock per turn: acting does not extend it, and leaving shortens it. */
+  private turnDeadline(room: StoredRoom): number {
+    const limit = room.turnStartedAt + TURN_DURATION_MS;
+    const away = room.awaySince[room.state.activeSeat];
+    return away === null ? limit : Math.min(limit, Math.max(room.turnStartedAt, away) + RECONNECT_GRACE_MS);
+  }
+
+  private openSockets(seat?: Seat, except?: WebSocket): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => {
+      if (ws === except || ws.readyState !== WebSocket.OPEN) return false;
+      return seat === undefined || (ws.deserializeAttachment() as WsAttachment).seat === seat;
+    });
+  }
+
+  private viewFor(room: StoredRoom, seat: Seat, state = room.state): PlayerView {
+    return sanitizeForPlayer(state, seat, {
+      roomCode: room.roomCode,
+      connected: [room.awaySince[0] === null, room.awaySince[1] === null],
+      rematchVotes: room.rematchVotes,
+      turnMsLeft: room.alarm?.kind === 'turn' ? Math.max(0, room.alarm.at - Date.now()) : null,
+    });
+  }
+
+  private broadcast(room: StoredRoom, beats: StateBeat[]): void {
+    for (const ws of this.openSockets()) {
+      const { seat } = ws.deserializeAttachment() as WsAttachment;
+      this.send(ws, {
+        type: 'state',
+        view: this.viewFor(room, seat),
+        beats: beats.map(({ event, state }) => ({ event, view: this.viewFor(room, seat, state) })),
+      });
+    }
+  }
+
+  private send(ws: WebSocket, msg: ServerMessage): void {
     try {
       ws.send(JSON.stringify(msg));
     } catch {
@@ -199,170 +219,145 @@ export class DuelRoom extends DurableObject<Env> {
     }
   }
 
-  private broadcastState(): void {
-    const room = this.loadRoom();
-    if (!room) return;
-    const connected = this.getConnectedFlags(room);
-    for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as WsAttachment | null;
-      if (!att) continue;
-      this.sendToSocket(ws, {
-        type: 'state',
-        view: sanitizeForPlayer(room.state, room.roomCode, att.seat, connected, room.turnDeadlineMs),
-      });
-    }
-  }
-
-  private async scheduleNextAlarm(room: StoredRoom): Promise<void> {
-    if (room.state.status !== 'active') {
-      room.turnDeadlineMs = null;
-      room.aiPhase = 'idle';
-      this.saveRoom(room);
-      await this.ctx.storage.deleteAlarm();
-      return;
-    }
-    if (room.state.mode === 'ai' && room.state.activeSeat === 1) {
-      room.turnDeadlineMs = null;
-      if (room.aiPhase === 'idle') room.aiPhase = 'play';
-      this.saveRoom(room);
-      await this.ctx.storage.setAlarm(Date.now() + AI_STEP_DELAY_MS);
-    } else if (room.state.mode === 'pvp') {
-      room.turnDeadlineMs = Date.now() + TURN_DURATION_MS;
-      room.aiPhase = 'idle';
-      this.saveRoom(room);
-      await this.ctx.storage.setAlarm(room.turnDeadlineMs);
-    } else {
-      room.turnDeadlineMs = null;
-      room.aiPhase = 'idle';
-      this.saveRoom(room);
-      await this.ctx.storage.deleteAlarm();
-    }
-  }
-
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const room = this.loadRoom();
-    if (!room) return;
-    const att = ws.deserializeAttachment() as WsAttachment | null;
-    if (!att) return;
+    if (!room || typeof raw !== 'string') return;
+    const { seat } = ws.deserializeAttachment() as WsAttachment;
 
-    let msg: ClientMessage;
+    // Work on a copy: a rejected action must leave the room untouched
+    const draft = structuredClone(room);
     try {
-      const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
-      msg = JSON.parse(text) as ClientMessage;
-    } catch {
-      this.sendToSocket(ws, { type: 'error', message: 'Invalid JSON payload' });
-      return;
-    }
-
-    if (msg.type === 'ping') {
-      this.sendToSocket(ws, { type: 'pong' });
-      return;
-    }
-
-    try {
-      switch (msg.type) {
-        case 'play':
-          playFromHand(room.state, att.seat, {
-            handIndices: msg.handIndices,
-            targetSlot: msg.targetSlot,
-            mode: msg.mode,
-            guardianStar: msg.guardianStar,
-            faceUp: msg.faceUp,
-          });
-          break;
-        case 'activate_set':
-          activateSetSpell(room.state, att.seat, msg.mtSlot, {
-            mode: msg.mode,
-            guardianStar: msg.guardianStar,
-          });
-          break;
-        case 'toggle_position':
-          toggleMonsterPosition(room.state, att.seat, msg.slot);
-          break;
-        case 'attack':
-          attack(room.state, att.seat, msg.attackerSlot, msg.targetSlot);
-          break;
-        case 'end_turn':
-          endTurn(room.state, att.seat);
-          break;
-        case 'surrender':
-          surrender(room.state, att.seat);
-          break;
-        case 'rematch': {
-          const fresh = createGame({
-            mode: room.state.mode,
-            aiDifficulty: room.state.aiDifficulty,
-            player0: {
-              id: room.state.players[0].id,
-              name: room.state.players[0].name,
-              deckId: room.state.players[0].deckId,
-            },
-            player1: {
-              id: room.state.players[1].id,
-              name: room.state.players[1].name,
-              deckId: room.state.players[1].deckId,
-            },
-          });
-          room.state = fresh;
-          if (room.state.status === 'waiting') startOpeningHands(room.state);
-          break;
-        }
-        default:
-          throw new Error('Unknown command');
-      }
-      this.saveRoom(room);
-      await this.scheduleNextAlarm(room);
-      this.broadcastState();
+      this.applyMessage(draft, seat, JSON.parse(raw) as ClientMessage);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Action rejected';
-      this.sendToSocket(ws, { type: 'error', message });
+      this.send(ws, { type: 'error', message: err instanceof Error ? err.message : 'Action rejected' });
+      return;
     }
+    await this.commit(draft);
+  }
+
+  private applyMessage(room: StoredRoom, seat: Seat, msg: ClientMessage): void {
+    const { state } = room;
+    switch (msg.type) {
+      case 'play':
+        playFromHand(state, seat, msg);
+        break;
+      case 'activate_set':
+        activateSetSpell(state, seat, msg.mtSlot, msg);
+        break;
+      case 'toggle_position':
+        toggleMonsterPosition(state, seat, msg.slot);
+        break;
+      case 'attack':
+        attack(state, seat, msg.attackerSlot, msg.targetSlot);
+        break;
+      case 'end_turn':
+        this.passTurn(room, seat);
+        break;
+      case 'surrender':
+        forfeit(state, seat, 'surrender');
+        break;
+      case 'rematch':
+        this.voteRematch(room, seat);
+        break;
+      default:
+        throw new Error('Unknown command');
+    }
+  }
+
+  private passTurn(room: StoredRoom, seat: Seat): void {
+    endTurn(room.state, seat);
+    room.turnStartedAt = Date.now();
+  }
+
+  /** The rematch starts once both players want it; whoever lost goes first. */
+  private voteRematch(room: StoredRoom, seat: Seat): void {
+    const { state } = room;
+    if (state.status !== 'finished') throw new Error('The duel is still running');
+    room.rematchVotes[seat] = true;
+    if (state.mode === 'pvp' && !(room.rematchVotes[0] && room.rematchVotes[1])) return;
+
+    room.state = createGame({
+      mode: state.mode,
+      aiDifficulty: state.aiDifficulty,
+      firstSeat: state.winnerSeat === 0 ? 1 : 0,
+      player0: state.players[0],
+      player1: state.players[1],
+    });
+    room.rematchVotes = [false, false];
+    room.turnStartedAt = Date.now();
   }
 
   async alarm(): Promise<void> {
     const room = this.loadRoom();
-    if (!room || room.state.status !== 'active') return;
-
-    if (room.state.mode === 'ai' && room.state.activeSeat === 1) {
-      if (room.aiPhase === 'play' && !room.state.playedThisTurn) {
-        const play = chooseAiPlay(room.state, 1);
-        playFromHand(room.state, 1, play);
-        room.aiPhase = 'attack';
-        this.saveRoom(room);
-        this.broadcastState();
-        if (room.state.status === 'active') {
-          await this.ctx.storage.setAlarm(Date.now() + AI_STEP_DELAY_MS);
-        }
-        return;
-      }
-      const atk = chooseAiAttack(room.state, 1);
-      if (atk) {
-        attack(room.state, 1, atk.attackerSlot, atk.targetSlot);
-        this.saveRoom(room);
-        this.broadcastState();
-        if (room.state.status === 'active') {
-          await this.ctx.storage.setAlarm(Date.now() + AI_STEP_DELAY_MS);
-        }
-        return;
-      }
-      if (room.state.status === 'active') {
-        endTurn(room.state, 1);
-        room.aiPhase = 'idle';
-        this.saveRoom(room);
-        this.broadcastState();
-      }
+    if (!room?.alarm) {
+      this.ctx.storage.sql.exec('DELETE FROM kv');
       return;
     }
 
-    // PvP turn timeout
-    if (room.state.mode === 'pvp' && room.turnDeadlineMs && Date.now() >= room.turnDeadlineMs - 500) {
-      endTurn(room.state, room.state.activeSeat);
-      await this.scheduleNextAlarm(room);
-      this.broadcastState();
+    if (room.alarm.kind === 'cleanup') {
+      // Idle rooms stay alive while somebody is still looking at them
+      if (this.openSockets().length > 0) {
+        await this.commit(room);
+        return;
+      }
+      this.ctx.storage.sql.exec('DELETE FROM kv');
+      this.room = null;
+      return;
     }
+
+    if (room.alarm.kind === 'ai') {
+      this.playAiStep(room);
+    } else {
+      const seat = room.state.activeSeat;
+      if (this.openSockets(seat).length === 0) forfeit(room.state, seat, 'disconnect');
+      else this.passTurn(room, seat);
+    }
+    await this.commit(room);
   }
 
-  async webSocketClose(): Promise<void> {
-    this.broadcastState();
+  /** Performs a single AI action per alarm, so every step reaches the client on its own. */
+  private playAiStep(room: StoredRoom): void {
+    const { state } = room;
+    const seat = state.activeSeat;
+    try {
+      if (!state.playedThisTurn && state.phase === 'play') {
+        const play = chooseAiPlay(state, seat);
+        if (play) {
+          playFromHand(state, seat, play);
+          return;
+        }
+      }
+      const toggleSlot = chooseAiToggle(state, seat);
+      if (toggleSlot !== null) {
+        toggleMonsterPosition(state, seat, toggleSlot);
+        return;
+      }
+      const decision = chooseAiAttack(state, seat);
+      if (decision) {
+        attack(state, seat, decision.attackerSlot, decision.targetSlot);
+        return;
+      }
+    } catch (err) {
+      // A bad AI decision must never freeze the duel
+      console.error('AI step failed, ending its turn', err);
+    }
+    this.passTurn(room, seat);
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.handleDeparture(ws);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.handleDeparture(ws);
+  }
+
+  private async handleDeparture(ws: WebSocket): Promise<void> {
+    const room = this.loadRoom();
+    if (!room) return;
+    const { seat } = ws.deserializeAttachment() as WsAttachment;
+    if (this.openSockets(seat, ws).length > 0) return;
+    room.awaySince[seat] = Date.now();
+    await this.commit(room);
   }
 }

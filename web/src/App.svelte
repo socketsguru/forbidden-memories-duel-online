@@ -4,200 +4,213 @@
     ClientMessage,
     CreateRoomResponse,
     JoinRoomResponse,
+    RoomErrorCode,
     ServerMessage,
   } from '@shared/protocol';
-  import type { AiDifficulty, DeckSummary, PlayerView } from '@shared/types';
+  import type { AiDifficulty, GameMode } from '@shared/types';
   import DuelArena from './components/DuelArena.svelte';
   import Lobby from './components/Lobby.svelte';
+  import WaitingRoom from './components/WaitingRoom.svelte';
+  import { Director } from './lib/director.svelte';
+  import { t } from './lib/i18n';
+  import { type ConnectionStatus, RoomConnection, wsBase } from './lib/room-connection';
+  import { playSound, unlockAudio } from './lib/sound.svelte';
 
-  const decks: DeckSummary[] = getDeckSummaries();
+  const REJECTED_NOTICE_MS = 1800;
 
-  let screen = $state<'lobby' | 'duel'>('lobby');
-  let view = $state<PlayerView | null>(null);
-  let shareUrl = $state('');
-  let roomSocket: WebSocket | null = null;
+  const decks = getDeckSummaries();
+  const seatKey = (roomCode: string) => `fm_seat_${roomCode}`;
+
+  let director = $state.raw(new Director());
+  let connection: RoomConnection | null = null;
+  let connectionStatus = $state<ConnectionStatus>('online');
+  let inRoom = $state(false);
+  let awaitingServer = $state(false);
+  let turnEndsAt = $state<number | null>(null);
+  let rejected = $state(false);
+  let rejectedTimer: ReturnType<typeof setTimeout> | undefined;
+
   let queueSocket: WebSocket | null = null;
-  let queueWaiting = $state(false);
-  let queueCount = $state(0);
+  let searching = $state(false);
   let errorMsg = $state('');
-  let toastError = $state('');
   let busy = $state(false);
+  let invitedTo = $state<string | null>(null);
 
-  // Deep-link /room/DUEL-XXXX support
-  const initialRoomMatch =
-    typeof window !== 'undefined'
-      ? window.location.pathname.match(/^\/room\/(DUEL-[A-Z0-9]{4})$/i)
-      : null;
-  let pendingRoomCode = $state<string | null>(initialRoomMatch ? initialRoomMatch[1].toUpperCase() : null);
+  const view = $derived(director.view);
 
-  function wsBase(): string {
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${proto}//${window.location.host}`;
+  // A room link either resumes our own seat (page reload) or is an invitation
+  const linkedRoom = window.location.pathname.match(/^\/room\/(DUEL-[A-Z0-9]{4})$/i)?.[1].toUpperCase();
+  if (linkedRoom) {
+    const token = sessionStorage.getItem(seatKey(linkedRoom));
+    if (token) enterRoom(linkedRoom, token);
+    else invitedTo = linkedRoom;
   }
 
-  function showToast(msg: string) {
-    toastError = msg;
-    setTimeout(() => {
-      if (toastError === msg) toastError = '';
-    }, 3200);
-  }
-
-  function connectRoom(roomCode: string, token: string) {
-    roomSocket?.close();
-    shareUrl = `${window.location.origin}/room/${roomCode}`;
-    const ws = new WebSocket(`${wsBase()}/ws/room/${roomCode}?token=${encodeURIComponent(token)}`);
-    ws.onmessage = (evt) => {
-      try {
-        const msg = JSON.parse(evt.data) as ServerMessage;
-        if (msg.type === 'state') {
-          view = msg.view;
-          screen = 'duel';
-          pendingRoomCode = null;
-          if (window.location.pathname !== `/room/${roomCode}`) {
-            window.history.replaceState({}, '', `/room/${roomCode}`);
-          }
-        } else if (msg.type === 'error') {
-          showToast(msg.message);
-        }
-      } catch {
-        // Ignore malformed
+  function enterRoom(roomCode: string, token: string) {
+    leaveRoom();
+    sessionStorage.setItem(seatKey(roomCode), token);
+    window.history.replaceState({}, '', `/room/${roomCode}`);
+    invitedTo = null;
+    errorMsg = '';
+    inRoom = true;
+    connection = new RoomConnection(roomCode, token, handleMessage, (status) => {
+      connectionStatus = status;
+      if (status !== 'online') awaitingServer = false;
+      if (status === 'lost') {
+        sessionStorage.removeItem(seatKey(roomCode));
+        leaveRoom();
+        errorMsg = t.connection.lost;
       }
-    };
-    ws.onclose = () => {
-      if (roomSocket === ws) roomSocket = null;
-    };
-    roomSocket = ws;
+    });
   }
 
-  function sendMsg(msg: ClientMessage) {
-    if (roomSocket && roomSocket.readyState === WebSocket.OPEN) {
-      roomSocket.send(JSON.stringify(msg));
+  function leaveRoom() {
+    connection?.close();
+    connection = null;
+    director.stop();
+    director = new Director();
+    inRoom = false;
+    awaitingServer = false;
+    turnEndsAt = null;
+    connectionStatus = 'online';
+    window.history.replaceState({}, '', '/');
+  }
+
+  function handleMessage(msg: ServerMessage) {
+    if (msg.type === 'state') {
+      awaitingServer = false;
+      turnEndsAt = msg.view.turnMsLeft === null ? null : Date.now() + msg.view.turnMsLeft;
+      director.push(msg);
+    } else if (msg.type === 'error') {
+      awaitingServer = false;
+      console.warn('Action rejected:', msg.message);
+      playSound('error');
+      rejected = true;
+      clearTimeout(rejectedTimer);
+      rejectedTimer = setTimeout(() => (rejected = false), REJECTED_NOTICE_MS);
     }
   }
 
-  async function handlePlayAi(name: string, deckId: string, difficulty: AiDifficulty) {
+  function send(msg: ClientMessage) {
+    if (connection?.send(msg)) awaitingServer = true;
+  }
+
+  function quitDuel() {
+    if (view?.status === 'active') connection?.send({ type: 'surrender' });
+    if (view) sessionStorage.removeItem(seatKey(view.roomCode));
+    leaveRoom();
+  }
+
+  async function requestRoom(url: string, body: object) {
     errorMsg = '';
     busy = true;
     try {
-      const res = await fetch('/api/rooms', {
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'ai', name, deckId, aiDifficulty: difficulty }),
+        body: JSON.stringify(body),
       });
-      const data = (await res.json()) as CreateRoomResponse & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'No se pudo crear la sala');
-      connectRoom(data.roomCode, data.playerToken);
-    } catch (e) {
-      errorMsg = e instanceof Error ? e.message : 'Error de conexión';
+      const data = (await res.json()) as (CreateRoomResponse | JoinRoomResponse) & { error?: RoomErrorCode };
+      if (data.error) {
+        errorMsg = t.errors[data.error] ?? t.errors.bad_request;
+        if (data.error !== 'server_busy') declineInvite();
+      } else {
+        enterRoom(data.roomCode, data.playerToken);
+      }
+    } catch {
+      errorMsg = t.connection.offline;
     } finally {
       busy = false;
     }
   }
 
-  async function handleCreatePrivate(name: string, deckId: string) {
-    errorMsg = '';
-    busy = true;
-    try {
-      const res = await fetch('/api/rooms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'pvp', name, deckId }),
-      });
-      const data = (await res.json()) as CreateRoomResponse & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'No se pudo crear la sala');
-      connectRoom(data.roomCode, data.playerToken);
-    } catch (e) {
-      errorMsg = e instanceof Error ? e.message : 'Error de conexión';
-    } finally {
-      busy = false;
-    }
+  function createRoom(mode: GameMode, name: string, deckId: string, aiDifficulty?: AiDifficulty) {
+    return requestRoom('/api/rooms', { mode, name, deckId, aiDifficulty });
   }
 
-  async function handleJoinPrivate(roomCode: string, name: string, deckId: string) {
-    errorMsg = '';
-    busy = true;
-    try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/join`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, deckId }),
-      });
-      const data = (await res.json()) as JoinRoomResponse & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'No se pudo unir a la sala');
-      connectRoom(data.roomCode, data.playerToken);
-    } catch (e) {
-      errorMsg = e instanceof Error ? e.message : 'Error al unirse';
-    } finally {
-      busy = false;
-    }
+  function declineInvite() {
+    invitedTo = null;
+    window.history.replaceState({}, '', '/');
   }
 
-  function handleToggleQueue(name: string, deckId: string) {
+  function startSearch(name: string, deckId: string) {
     errorMsg = '';
-    if (queueSocket) {
-      queueSocket.close();
-      queueSocket = null;
-      queueWaiting = false;
-      queueCount = 0;
-      return;
-    }
-    queueWaiting = true;
-    const ws = new WebSocket(
-      `${wsBase()}/ws/matchmaking?name=${encodeURIComponent(name)}&deckId=${encodeURIComponent(deckId)}`
-    );
-    ws.onmessage = (evt) => {
-      try {
-        const msg = JSON.parse(evt.data) as ServerMessage;
-        if (msg.type === 'queue_status') {
-          queueCount = msg.waiting;
-        } else if (msg.type === 'matched') {
-          queueWaiting = false;
-          queueSocket = null;
-          connectRoom(msg.roomCode, msg.playerToken);
-        }
-      } catch {
-        // Ignore
-      }
-    };
-    ws.onclose = () => {
-      if (queueSocket === ws) {
-        queueSocket = null;
-        queueWaiting = false;
-      }
-    };
+    searching = true;
+    const params = new URLSearchParams({ name, deckId });
+    const ws = new WebSocket(`${wsBase()}/ws/matchmaking?${params}`);
     queueSocket = ws;
+    ws.onmessage = (evt) => {
+      const msg = JSON.parse(evt.data as string) as ServerMessage;
+      if (msg.type !== 'matched' || queueSocket !== ws) return;
+      cancelSearch();
+      enterRoom(msg.roomCode, msg.playerToken);
+    };
+    ws.onclose = () => {
+      if (queueSocket !== ws) return;
+      cancelSearch();
+      errorMsg = t.connection.offline;
+    };
   }
 
-  function handleLeave() {
-    roomSocket?.close();
-    roomSocket = null;
-    view = null;
-    screen = 'lobby';
-    if (window.location.pathname !== '/') {
-      window.history.replaceState({}, '', '/');
-    }
+  function cancelSearch() {
+    const ws = queueSocket;
+    queueSocket = null;
+    searching = false;
+    ws?.close();
   }
 </script>
 
-{#if screen === 'duel' && view}
-  <DuelArena
-    {view}
-    {shareUrl}
-    {toastError}
-    onSend={sendMsg}
-    onLeave={handleLeave}
-  />
-{:else}
+<svelte:window onpointerdown={unlockAudio} onkeydown={unlockAudio} />
+
+{#if !inRoom}
   <Lobby
     {decks}
-    {pendingRoomCode}
-    {queueWaiting}
-    {queueCount}
+    {invitedTo}
+    {searching}
     {errorMsg}
     {busy}
-    onPlayAi={handlePlayAi}
-    onCreatePrivate={handleCreatePrivate}
-    onJoinPrivate={handleJoinPrivate}
-    onToggleQueue={handleToggleQueue}
+    onPlayAi={(name, deckId, difficulty) => createRoom('ai', name, deckId, difficulty)}
+    onCreatePrivate={(name, deckId) => createRoom('pvp', name, deckId)}
+    onJoinPrivate={(roomCode, name, deckId) => requestRoom(`/api/rooms/${roomCode}/join`, { name, deckId })}
+    onSearch={startSearch}
+    onCancelSearch={cancelSearch}
+    onDeclineInvite={declineInvite}
   />
+{:else if !view}
+  <div class="connecting">{t.connection.entering}</div>
+{:else if view.status === 'waiting'}
+  <WaitingRoom roomCode={view.roomCode} onLeave={quitDuel} />
+{:else}
+  <DuelArena {director} {view} {turnEndsAt} {awaitingServer} onSend={send} onLeave={quitDuel} />
 {/if}
+
+{#if inRoom && connectionStatus === 'reconnecting'}
+  <div class="notice" role="status">{t.connection.reconnecting}</div>
+{:else if rejected}
+  <div class="notice" role="status">{t.connection.rejected}</div>
+{/if}
+
+<style>
+  .connecting {
+    height: 100dvh;
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    font-weight: 700;
+  }
+  .notice {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    z-index: 90;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 92vw;
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: #b91c3c;
+    font-weight: 700;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+</style>
