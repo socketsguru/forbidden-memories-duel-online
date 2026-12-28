@@ -36,7 +36,7 @@
 
   const savedDeck = localStorage.getItem('fm_deck');
   // 'Duelista' was the shared default before usernames were random
-  const savedName = localStorage.getItem('fm_name')?.replace(/^Duelista$/, '');
+  const savedName = localStorage.getItem('fm_name')?.replace(/^Duelista( \d+)?$/, '');
 
   let name = $state(savedName || randomName());
   let deckId = $state(decks.find((d) => d.id === savedDeck)?.id ?? decks[0].id);
@@ -67,10 +67,12 @@
   <header>
     <h1>Forbidden Memories <span>Online</span></h1>
     <div class="username">
-      <label for="username">{t.lobby.username}</label>
+      <label for="duelist">{t.lobby.username}</label>
       <div class="name-row">
         <input
-          id="username"
+          id="duelist"
+          data-1p-ignore
+          data-lpignore="true"
           type="text"
           maxlength="24"
           autocomplete="off"
