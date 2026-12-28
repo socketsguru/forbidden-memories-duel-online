@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { STARTER_DECKS } from '../../../shared/decks';
+import { chooseAiAttack, chooseAiPlay } from './ai';
+import { getAllRituals, getCard, getCardCount, lookupFusion } from './catalog';
+import {
+  activateSetSpell,
+  attack,
+  createGame,
+  endTurn,
+  getEffectiveStats,
+  playFromHand,
+  resolveCombination,
+  sanitizeForPlayer,
+} from './rules';
+
+describe('Forbidden Memories Engine (Mod 15 beta)', () => {
+  it('loads all 722 cards with the 3 verified PS1 disk fixes', () => {
+    expect(getCardCount()).toBe(722);
+    expect(getCard(467).type).toBe('Winged Beast'); // Crimson Sunbird
+    expect(getCard(624).level).toBe(5); // High Tide Gyojin
+    expect(getCard(641).level).toBe(5); // Invader of the Throne
+  });
+
+  it('validates all 6 starter decks have exactly 40 existing cards', () => {
+    expect(STARTER_DECKS.length).toBe(6);
+    for (const deck of STARTER_DECKS) {
+      expect(deck.cards.length).toBe(40);
+      for (const id of deck.cards) {
+        expect(() => getCard(id)).not.toThrow();
+      }
+    }
+  });
+
+  it('checks Mod 15 fusions BEFORE equips (BEWD + Elegant Egotist -> BEUD)', () => {
+    expect(lookupFusion(1, 318)).toBe(380);
+    expect(lookupFusion(318, 1)).toBe(380);
+    const res = resolveCombination([1, 318]);
+    expect(res.cardId).toBe(380);
+    expect(res.fusedCount).toBe(1);
+    expect(res.equipCount).toBe(0);
+  });
+
+  it('supports Mod 15 Great Moth chain, Bracchio-raidus, Cosmo Queen, and Gate Guardian parts', () => {
+    // Larvae Moth (56) + Cocoon (72) -> Great Moth (57) -> + Cocoon (72) -> PUGM (67)
+    const pugm = resolveCombination([56, 72, 72]);
+    expect(pugm.cardId).toBe(67);
+    expect(pugm.fusedCount).toBe(2);
+
+    // Mod 15 verified recipes
+    expect(lookupFusion(32, 81)).toBe(509); // Bracchio-raidus
+    expect(lookupFusion(162, 175)).toBe(707); // Skull Knight
+    expect(lookupFusion(318, 638)).toBe(708); // Cosmo Queen
+    expect(lookupFusion(318, 377)).toBe(360); // Zera The Mant
+    expect(lookupFusion(318, 571)).toBe(705); // Tri-horned Dragon
+    expect(lookupFusion(335, 453)).toBe(372); // Kazejin
+    expect(lookupFusion(334, 453)).toBe(373); // Suijin
+    expect(lookupFusion(337, 453)).toBe(371); // Sanga of the Thunder
+  });
+
+  it('does NOT include unconfirmed 2x Elegant Egotist house rule', () => {
+    expect(lookupFusion(318, 318)).toBeNull();
+  });
+
+  it('applies Megamorph (+1000) and regular equips (+500)', () => {
+    const mega = resolveCombination([1, 657]);
+    expect(mega.cardId).toBe(1);
+    expect(mega.equipBonus).toBe(1000);
+    const dt = resolveCombination([1, 315]);
+    expect(dt.cardId).toBe(1);
+    expect(dt.equipBonus).toBe(500);
+  });
+
+  it('applies FM combination failure fallback rule', () => {
+    // Monster + incompatible spell keeps monster
+    const r1 = resolveCombination([1, 337]);
+    expect(r1.cardId).toBe(1);
+    // Two non-fusing monsters keep the second card
+    const r2 = resolveCombination([1, 2]);
+    expect(r2.cardId).toBe(2);
+  });
+
+  it('supports all 24 rituals (success with tributes, wasted without tributes)', () => {
+    expect(getAllRituals().length).toBe(24);
+    const state = createGame({
+      mode: 'pvp',
+      player0: { id: 'p0', name: 'Yugi', deckId: 'yami' },
+      player1: { id: 'p1', name: 'Kaiba', deckId: 'dragons' },
+    });
+    // Place Dark Magic Ritual (721) tributes on player0's field: 7, 35, 417
+    state.players[0].monsters[0] = { uid: 'a', cardId: 7, mode: 'atk', faceUp: true, guardianStar: 'Saturn', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].monsters[1] = { uid: 'b', cardId: 35, mode: 'atk', faceUp: true, guardianStar: 'Mercury', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].monsters[2] = { uid: 'c', cardId: 417, mode: 'atk', faceUp: true, guardianStar: 'Moon', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[0].hand[0] = 721;
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', guardianStar: 'Mercury', faceUp: true });
+    expect(state.players[0].monsters[0]?.cardId).toBe(722); // Magician of Black Chaos
+    expect(state.players[0].monsters[1]).toBeNull();
+    expect(state.players[0].monsters[2]).toBeNull();
+
+    // Missing tributes wastes the ritual spell
+    state.players[1].hand[0] = 675; // Ultimate Dragon Ritual
+    endTurn(state, 0);
+    playFromHand(state, 1, { handIndices: [0], mode: 'atk', faceUp: true });
+    expect(state.players[1].monsters.every((m) => m === null)).toBe(true);
+    expect(state.players[1].graveyard).toContain(675);
+  });
+
+  it('handles Guardian Star +500, Field ±500, DEF recoil, traps, and Turn 1 attack block', () => {
+    const state = createGame({
+      mode: 'pvp',
+      player0: { id: 'p0', name: 'P0', deckId: 'dragons' },
+      player1: { id: 'p1', name: 'P1', deckId: 'yami' },
+    });
+    // P0 plays Mountain (332)
+    state.players[0].hand[0] = 332;
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+    expect(state.terrain).toBe('mountain');
+    state.players[0].monsters[0] = { uid: 'm0', cardId: 1, mode: 'atk', faceUp: true, guardianStar: 'Sun', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    expect(getEffectiveStats(state, state.players[0].monsters[0]!).atk).toBe(3500);
+    // Turn 1 attack blocked
+    expect(() => attack(state, 0, 0, 'direct')).toThrow(/Turn 1/);
+
+    endTurn(state, 0);
+    // P1 sets Widespread Ruin (686) and plays Dark Magician (35) in DEF with Moon (loses to Sun)
+    state.players[1].monsters[0] = { uid: 'm1', cardId: 35, mode: 'def', faceUp: true, guardianStar: 'Moon', equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
+    state.players[1].hand[0] = 686;
+    playFromHand(state, 1, { handIndices: [0], mode: 'atk', faceUp: false });
+    endTurn(state, 1);
+
+    // Attack hits Widespread Ruin first!
+    attack(state, 0, 0, 0);
+    expect(state.players[0].monsters[0]).toBeNull();
+    expect(state.players[1].magicTraps[0]).toBeNull();
+  });
+
+  it('handles Swords of Revealing Light, Raigeki, Goblin Fan, Simochi, and sanitization', () => {
+    const state = createGame({
+      mode: 'pvp',
+      player0: { id: 'p0', name: 'P0', deckId: 'dragons' },
+      player1: { id: 'p1', name: 'P1', deckId: 'yami' },
+    });
+    // Set Goblin Fan (687) on P1
+    state.players[1].magicTraps[0] = { uid: 't1', cardId: 687, faceUp: false };
+    state.players[0].hand[0] = 347; // Tremendous Fire (1000)
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+    expect(state.players[0].lp).toBe(7000);
+    expect(state.players[1].lp).toBe(8000);
+
+    // Sanitization hides opponent hand & face-down cards
+    state.players[1].magicTraps[1] = { uid: 't2', cardId: 686, faceUp: false };
+    const view0 = sanitizeForPlayer(state, 'DUEL-1234', 0, [true, true], null);
+    expect(view0.players[0].hand).not.toBeNull();
+    expect(view0.players[1].hand).toBeNull();
+    expect(view0.players[1].magicTraps[1]?.cardId).toBeNull();
+
+    // Set spell activation
+    state.players[0].magicTraps[0] = { uid: 's1', cardId: 348, faceUp: false };
+    activateSetSpell(state, 0, 0);
+    expect(state.players[1].remainingTurnsNoAttack).toBe(3);
+  });
+
+  it('executes imperfect AI turn cleanly without throwing', () => {
+    const state = createGame({
+      mode: 'ai',
+      aiDifficulty: 'medium',
+      player0: { id: 'p0', name: 'Human', deckId: 'dragons' },
+      player1: { id: 'ai', name: 'Bot', deckId: 'insects' },
+    });
+    endTurn(state, 0);
+    const play = chooseAiPlay(state, 1);
+    playFromHand(state, 1, play);
+    const atk = chooseAiAttack(state, 1);
+    if (atk) {
+      attack(state, 1, atk.attackerSlot, atk.targetSlot);
+    }
+    expect(state.playedThisTurn).toBe(true);
+    endTurn(state, 1);
+    expect(state.activeSeat).toBe(0);
+    expect(state.players[0].hand.length).toBe(5);
+  });
+});

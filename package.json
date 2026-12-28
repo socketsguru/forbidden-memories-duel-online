@@ -1,0 +1,32 @@
+{
+  "name": "forbidden-memories-duel-online",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "compile-data": "node scripts/compile-data.mjs",
+    "dev:web": "vite --config web/vite.config.ts",
+    "dev": "npm run build:web && wrangler dev",
+    "build:web": "vite build --config web/vite.config.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run compile-data && npm run build:web && npm run typecheck",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.5",
+    "svelte": "^5.15.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8",
+    "wrangler": "^4.0.0",
+    "yaml": "^2.6.1"
+  }
+}

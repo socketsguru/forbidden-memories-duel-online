@@ -1,0 +1,128 @@
+:root {
+  --bg-0: #0a080c;
+  --bg-1: #16111a;
+  --panel: rgba(16, 12, 20, 0.9);
+  --gold: #e4b552;
+  --gold-dim: rgba(228, 181, 82, 0.34);
+  --text: #f5efe4;
+  --muted: #b0a390;
+  --accent: #e4b552;
+  --terrain-glow: rgba(228, 181, 82, 0.14);
+  --mat-bg: radial-gradient(circle at 50% 50%, #241c1a 0%, #100d13 78%);
+  --slot-border: rgba(228, 181, 82, 0.32);
+  --slot-bg: rgba(12, 9, 14, 0.56);
+  --buff: #38d399;
+  --debuff: #fb7185;
+  --def-color: #60a5fa;
+}
+
+body[data-terrain='yami'] {
+  --bg-0: #07040e;
+  --bg-1: #1b0e2e;
+  --accent: #c084fc;
+  --terrain-glow: rgba(168, 85, 247, 0.32);
+  --mat-bg: radial-gradient(circle at 50% 50%, #2b1447 0%, #10071f 75%);
+  --slot-border: rgba(192, 132, 252, 0.44);
+}
+body[data-terrain='sogen'] {
+  --bg-0: #0f1208;
+  --bg-1: #2a2c10;
+  --accent: #d9f99d;
+  --terrain-glow: rgba(190, 242, 100, 0.24);
+  --mat-bg: radial-gradient(circle at 50% 50%, #4b491c 0%, #1f220d 78%);
+  --slot-border: rgba(217, 249, 157, 0.4);
+}
+body[data-terrain='wasteland'] {
+  --bg-0: #140d05;
+  --bg-1: #3b2410;
+  --accent: #f59e0b;
+  --terrain-glow: rgba(245, 158, 11, 0.28);
+  --mat-bg: radial-gradient(circle at 50% 50%, #6b4119 0%, #2b1908 78%);
+  --slot-border: rgba(251, 191, 36, 0.44);
+}
+body[data-terrain='mountain'] {
+  --bg-0: #0d0e12;
+  --bg-1: #29221d;
+  --accent: #fdba74;
+  --terrain-glow: rgba(249, 115, 22, 0.24);
+  --mat-bg: radial-gradient(circle at 50% 50%, #4a3931 0%, #1c191a 78%);
+  --slot-border: rgba(253, 186, 116, 0.42);
+}
+body[data-terrain='forest'] {
+  --bg-0: #041008;
+  --bg-1: #0c2b17;
+  --accent: #4ade80;
+  --terrain-glow: rgba(74, 222, 128, 0.26);
+  --mat-bg: radial-gradient(circle at 50% 50%, #144b27 0%, #071e10 78%);
+  --slot-border: rgba(74, 222, 128, 0.42);
+}
+body[data-terrain='umi'] {
+  --bg-0: #030b14;
+  --bg-1: #072642;
+  --accent: #38bdf8;
+  --terrain-glow: rgba(56, 189, 248, 0.28);
+  --mat-bg: radial-gradient(circle at 50% 50%, #0d4b75 0%, #051c33 78%);
+  --slot-border: rgba(56, 189, 248, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 50% 48%, var(--terrain-glow) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+  transition: background 0.35s ease;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.btn {
+  cursor: pointer;
+  border-radius: 7px;
+  border: 1px solid var(--gold-dim);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-weight: 700;
+  padding: 6px 12px;
+  transition: filter 0.14s, transform 0.1s, border-color 0.14s;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  border-color: var(--gold);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.btn-gold {
+  background: linear-gradient(180deg, #f3ce75 0%, #c8912d 100%);
+  color: #161005;
+  border-color: #fde9a9;
+}
+.btn-danger {
+  background: rgba(220, 38, 38, 0.18);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}

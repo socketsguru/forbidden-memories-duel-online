@@ -25,3 +25,11 @@ go.work.sum
 **/.DS_Store
 .env
 .aider*
+
+# Node / Vite / Wrangler
+node_modules/
+web/dist/
+.wrangler/
+.dev.vars
+coverage/
+
