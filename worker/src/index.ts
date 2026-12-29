@@ -6,9 +6,11 @@ import type {
   JoinRoomRequest,
   JoinRoomResponse,
   RoomErrorCode,
+  VisitRequest,
 } from '../../shared/protocol';
 import { DuelRoom } from './durable/duel-room';
 import { Matchmaker } from './durable/matchmaker';
+import { cleanVisitor, recordVisit } from './metrics';
 import { generateToken, openRoom } from './rooms';
 
 export { DuelRoom, Matchmaker };
@@ -60,12 +62,12 @@ async function createRoom(request: Request, env: Env, origin: string): Promise<R
 
   const mode = body.mode === 'pvp' ? 'pvp' : 'ai';
   const deckId = cleanDeck(body.deckId);
-  const aiDeckId = pickRandomAiDeck(deckId);
+  const aiDeckId = DECK_BY_ID.has(body.rivalDeckId ?? '') ? body.rivalDeckId! : pickRandomAiDeck(deckId);
   const playerToken = generateToken();
   const roomCode = await openRoom(env, {
     mode,
     aiDifficulty: 'medium',
-    player0: { id: crypto.randomUUID(), token: playerToken, name: cleanName(body.name), deckId },
+    player0: { id: crypto.randomUUID(), token: playerToken, name: cleanName(body.name), deckId, visitor: cleanVisitor(body.visitor) },
     player1:
       mode === 'ai'
         ? {
@@ -73,6 +75,7 @@ async function createRoom(request: Request, env: Env, origin: string): Promise<R
             token: generateToken(),
             name: DECK_BY_ID.get(aiDeckId)?.rivalName ?? 'Robot',
             deckId: aiDeckId,
+            visitor: null,
           }
         : undefined,
   });
@@ -98,6 +101,7 @@ async function joinRoom(request: Request, env: Env, roomCode: string): Promise<R
     token,
     name: cleanName(body.name),
     deckId: cleanDeck(body.deckId),
+    visitor: cleanVisitor(body.visitor),
   });
   if (!result.ok) return errorResponse(result.error, result.error === 'room_not_found' ? 404 : 409);
   const res: JoinRoomResponse = { roomCode, playerToken: token, seat: 1 };
@@ -105,7 +109,7 @@ async function joinRoom(request: Request, env: Env, roomCode: string): Promise<R
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -115,6 +119,13 @@ export default {
 
     if (pathname === '/api/decks' && request.method === 'GET') {
       return Response.json({ decks: getDeckSummaries() });
+    }
+
+    if (pathname === '/api/visit' && request.method === 'POST') {
+      const body = await readJson<VisitRequest>(request);
+      const visitor = cleanVisitor(body?.visitor);
+      if (visitor) ctx.waitUntil(recordVisit(env.DB, visitor, body?.mobile === true));
+      return new Response(null, { status: 204 });
     }
 
     if (pathname === '/api/rooms' && request.method === 'POST') {

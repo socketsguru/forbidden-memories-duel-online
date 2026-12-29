@@ -50,6 +50,10 @@ export interface CreateRoomRequest {
   mode: GameMode;
   name: string;
   deckId: string;
+  /** Deck of the machine; any other one when missing. */
+  rivalDeckId?: string;
+  /** Anonymous id for the usage metrics. */
+  visitor?: string | null;
 }
 
 export interface CreateRoomResponse {
@@ -60,9 +64,15 @@ export interface CreateRoomResponse {
   mode: GameMode;
 }
 
+export interface VisitRequest {
+  visitor: string;
+  mobile: boolean;
+}
+
 export interface JoinRoomRequest {
   name: string;
   deckId: string;
+  visitor?: string | null;
 }
 
 export interface JoinRoomResponse {

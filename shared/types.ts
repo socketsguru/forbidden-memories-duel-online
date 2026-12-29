@@ -89,11 +89,19 @@ export interface CombinationStep {
   outcome: 'fusion' | 'equip' | 'fail_keep_first' | 'fail_keep_second';
   resultId: number;
   bonusDelta: number;
+  /** Everything its equip cards add up to after this step. */
+  equipBonus: number;
 }
 
 export interface SlotRef {
   seat: 0 | 1;
   slot: number;
+}
+
+export type Zone = 'monsters' | 'magicTraps';
+
+export interface ZoneRef extends SlotRef {
+  zone: Zone;
 }
 
 /** A monster charges; a trap may still stop it before the clash. */
@@ -136,7 +144,7 @@ export type DuelEvent =
   | { kind: 'terrain'; terrain: Terrain }
   | { kind: 'reveal'; targets: SlotRef[] }
   | { kind: 'stats'; targets: SlotRef[]; delta: number }
-  | { kind: 'destroy'; zone: 'monsters' | 'magicTraps'; targets: SlotRef[] }
+  | { kind: 'destroy'; targets: ZoneRef[] }
   | { kind: 'seal'; seat: 0 | 1; turns: number }
   | ClashEvent
   | { kind: 'lp'; seat: 0 | 1; delta: number }
@@ -179,6 +187,8 @@ export interface SanitizedPlayerView {
   deckCount: number;
   handCount: number;
   hand: number[] | null;
+  /** Which cards of the hand are monsters: the one hint each player gets about the other's hand. */
+  handMonsters: boolean[];
   monsters: (SanitizedMonsterSlot | null)[];
   magicTraps: (SanitizedMagicTrapSlot | null)[];
   graveyardCount: number;
@@ -212,11 +222,11 @@ export interface DeckSummary {
   id: string;
   color: string;
   coverCardId: number;
+  /** Who plays this deck when it belongs to the machine. */
+  rivalName: string;
 }
 
 export interface DeckDefinition extends DeckSummary {
-  /** Who plays this deck when it belongs to the machine. */
-  rivalName: string;
   cards: number[];
 }
 

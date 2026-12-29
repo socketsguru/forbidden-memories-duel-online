@@ -3,12 +3,13 @@
   import { canJoin } from '@shared/combination';
   import { TURN_DURATION_MS } from '@shared/pacing';
   import type { ClientMessage } from '@shared/protocol';
-  import type { PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot } from '@shared/types';
+  import type { DeckSummary, PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot, Zone } from '@shared/types';
   import { type Director, slotKey } from '../lib/director.svelte';
   import { canActivateSet, findFusable, missingTributes, monsterStats } from '../lib/duel-helpers';
   import { cardName, describeEffect, describeTerrain, starName, terrainName, typeName } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import { playSound, soundSettings, toggleMuted } from '../lib/sound.svelte';
+  import CardSheet from './CardSheet.svelte';
   import CardView from './CardView.svelte';
   import FieldFx from './FieldFx.svelte';
   import EndScreen from './EndScreen.svelte';
@@ -22,15 +23,19 @@
     view,
     turnEndsAt,
     awaitingServer,
+    decks,
     onSend,
     onLeave,
+    onNextRival,
   }: {
     director: Director;
     view: PlayerView;
     turnEndsAt: number | null;
     awaitingServer: boolean;
+    decks: DeckSummary[];
     onSend: (msg: ClientMessage) => void;
     onLeave: () => void;
+    onNextRival: () => void;
   } = $props();
 
   const AUTO_END_MS = 700;
@@ -41,8 +46,11 @@
   const SPIN_MS = 1200;
   const RELIEF_LAYERS = [0, 1, 2, 3];
   const SWORDS_ID = 348;
+  /** What can be made out of a rival's hidden card: a horned head, or the sparkle of a spell. */
+  const BEAST_SHAPE =
+    'M3 3c.4 4 2 6 4.400 6.800C6.400 11.600 6.200 13.600 7 15.600L9.500 21h5l2.500-5.400c.8-2 .6-4-.4-5.800C19 9 20.600 7 21 3c-2 2.400-4.400 3.400-6.600 3.600a7 7 0 0 0-4.800 0C7.400 6.400 5 5.400 3 3zM8.600 12.200l2.700 1.300-1.900 1.100zM15.400 12.200l-2.700 1.300 1.900 1.100z';
+  const SPELL_SHAPE = 'M12 2l2.300 7.700L22 12l-7.700 2.300L12 22l-2.300-7.700L2 12l7.700-2.300z';
 
-  type Zone = 'monsters' | 'magicTraps';
 
   let selectedHand = $state<number[]>([]);
   /** The selected card is turned over: it will be placed hidden. */
@@ -64,6 +72,7 @@
   let hoveredId = $state<number | null>(null);
   let arenaEl = $state<HTMLElement>();
   let boardEl = $state<HTMLElement>();
+  let handEl = $state<HTMLElement>();
   let confirmingExit = $state(false);
   let now = $state(Date.now());
 
@@ -75,7 +84,7 @@
   const playStep = $derived(view.phase === 'play' && !view.playedThisTurn);
   const canPlay = $derived(canAct && playStep);
   const canBattle = $derived(view.turnNumber > 1 && me.remainingTurnsNoAttack === 0);
-    const oppIsOpen = $derived(opp.monsters.every((m) => m === null));
+  const oppIsOpen = $derived(opp.monsters.every((m) => m === null));
 
   $effect(() => {
     void view.gameId;
@@ -199,6 +208,19 @@
     selectedHand = selectedHand.filter((i) => i !== idx);
   }
 
+  /**
+   * Until a card is chosen the turn happens in the hand: the table lies back in the dark, like in the original,
+   * and touching it only makes the hand call for attention.
+   */
+  const handFirst = $derived(myTurn && playStep && selectedHand.length === 0);
+
+  function callHand() {
+    playSound('nudge');
+    handEl?.querySelectorAll('.hand-card').forEach((card, i) => {
+      card.animate({ transform: ['none', 'translateY(-30px)', 'none'] }, { duration: 380, delay: i * 55, easing: 'ease-out' });
+    });
+  }
+
   function pickHandCard(idx: number) {
     notice = null;
     equipping = null;
@@ -293,13 +315,12 @@
   function whyNotAttack(mon: SanitizedMonsterSlot): string | null {
     if (view.turnNumber === 1) return t.guide.firstTurn;
     if (me.remainingTurnsNoAttack > 0) return t.guide.sealed(me.remainingTurnsNoAttack);
-    if (playStep) return t.guide.playFirst;
     if (mon.attackedThisTurn) return t.guide.alreadyAttacked;
     return null;
   }
 
   function tapOwnMonster(slot: number) {
-    if (dragJustEnded) return;
+    if (dragJustEnded || handFirst) return;
     if (canPlace('monsters', slot)) return place('monsters', slot);
     const mon = me.monsters[slot];
     if (!mon || !canAct || hasSelection) return;
@@ -369,7 +390,7 @@
   // --- A hidden spell or trap opens big; tapping it there turns it over and activates it ---
   function tapSetCard(slot: number) {
     if (canPlace('magicTraps', slot)) return place('magicTraps', slot);
-    if (hasSelection) return;
+    if (hasSelection || handFirst) return;
     playSound('flip');
     viewedSlot = slot;
     viewedId = me.magicTraps[slot]?.cardId ?? null;
@@ -384,12 +405,10 @@
   }
 
   function activateViewed() {
-    if (canActivateViewed) {
-      if (getCard(viewedId!).category === 'equip') {
-        aiming = null;
-        equipping = viewedSlot;
-      } else onSend({ type: 'activate_set', mtSlot: viewedSlot! });
-    }
+    if (getCard(viewedId!).category === 'equip') {
+      aiming = null;
+      equipping = viewedSlot;
+    } else onSend({ type: 'activate_set', mtSlot: viewedSlot! });
     closeViewer();
   }
 
@@ -445,7 +464,9 @@
     clearTimeout(holdTimer);
     const id = cardUnder(event)?.card;
     if (id && event.button === 0) holdTimer = setTimeout(() => viewCard(id), HOLD_TO_VIEW_MS);
-    if (!(event.target as Element).closest('.field-card, .drop, .direct, .hand, .guide, .viewer, .star-pick')) {
+    const touched = event.target as Element;
+    if (handFirst && canPlay && touched.closest('main') && !touched.closest('.rival')) callHand();
+    if (!touched.closest('.field-card, .drop, .direct, .hand, .guide, .sheet, .star-pick')) {
       aiming = null;
       equipping = null;
       selectedHand = [];
@@ -507,10 +528,8 @@
     }
     if (!single) return { title: t.guide.placeCards(selectedIds.length), detail: t.guide.placeCardsHint };
     if (missing.length > 0) return { title: t.guide.placeCard, detail: t.guide.missingTributes(missing.join(', ')) };
-    if (!canTurnOver) return { title: t.guide.placeCard, detail: summarize(single.id) };
-    return turnedOver
-      ? { title: t.guide.placeHidden, detail: t.guide.turnUpHint }
-      : { title: t.guide.placeSeen, detail: summarize(single.id) };
+    const title = !canTurnOver ? t.guide.placeCard : turnedOver ? t.guide.placeHidden : t.guide.placeSeen;
+    return { title, detail: summarize(single.id) };
   }
 
   /** One line with everything the original showed under the hand. */
@@ -521,7 +540,10 @@
     return `${card.name} · ${typeName(card.type)} · ⚔ ${atk} 🛡 ${def} · ${card.stars.map(starName).join(' / ')}`;
   }
 
-  const viewed = $derived(viewedId === null ? null : getCard(viewedId));
+  const viewedHint = $derived.by(() => {
+    if (canActivateViewed) return t.guide.tapToActivate;
+    return viewedSlot !== null && viewedId !== null && getCard(viewedId).category === 'trap' ? t.guide.trapWaits : '';
+  });
 </script>
 
 {#snippet dropZone(zone: Zone, slot: number)}
@@ -604,6 +626,8 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="arena"
+  class:hand-first={handFirst}
+  style="--fx-force: {director.slotForce}"
   bind:this={arenaEl}
   onpointerdown={touchArena}
   onpointerover={hover}
@@ -617,7 +641,7 @@
       connected={view.connected[oppSeat]}
       hurt={director.lpHit?.seat === oppSeat && director.lpHit.delta < 0}
     />
-    <div class="rival-hand" title={t.duel.rivalHand}>
+    <div class="rival-hand" class:away={!myTurn} title={t.duel.rivalHand}>
       {#each { length: opp.handCount } as _, i (i)}<i></i>{/each}
     </div>
     <div class="tools">
@@ -721,34 +745,41 @@
       </div>
     </div>
 
-    <div class="hand" class:idle={!canPlay}>
-      {#each hand as { key, cardId }, idx (key)}
-        {@const card = getCard(cardId)}
-        {@const order = selectedHand.indexOf(idx)}
-        {@const stats = card.category === 'monster' ? computeStats(view.terrain, cardId) : null}
-        <button
-          class="hand-card"
-          class:selected={order >= 0}
-          class:fusable={canPlay && fusable[idx]}
-          class:hidden-face={order >= 0 && goesHidden}
-          class:dragging={drag?.moved && drag.from === 'hand' && drag.idx === idx}
-          style="--i: {idx}"
-          onpointerdown={(e) => startDrag(e, 'hand', idx)}
-          onclick={() => tapHandCard(idx)}
-          data-card={cardId}
-        >
-          <span class="turnable">
-            <span class="side"><CardView {cardId} /></span>
-            <span class="side reverse"><CardView cardId={null} /></span>
+    {#if turned}
+      <div class="hand shadow" aria-label={t.duel.rivalHand}>
+        {#each opp.handMonsters as isMonsterCard, i}
+          <span class="hand-card" class:beast={isMonsterCard} style="--i: {i}">
+            <CardView cardId={null} />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={isMonsterCard ? BEAST_SHAPE : SPELL_SHAPE} />
+            </svg>
           </span>
-          {#if order >= 0 && selectedHand.length > 1}<span class="order">{order + 1}</span>{/if}
-          <span class="hand-stat" class:up={stats && stats.delta > 0} class:down={stats && stats.delta < 0}>
-            {#if stats}{stats.atk}<small>/{stats.def}</small>
-            {:else if card.category !== 'monster'}{t.categories[card.category]}{/if}
-          </span>
-        </button>
-      {/each}
-    </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="hand" class:idle={!canPlay} class:resting={!playStep} bind:this={handEl}>
+        {#each hand as { key, cardId }, idx (key)}
+          {@const order = selectedHand.indexOf(idx)}
+          <button
+            class="hand-card"
+            class:selected={order >= 0}
+            class:fusable={canPlay && fusable[idx]}
+            class:hidden-face={order >= 0 && goesHidden}
+            class:dragging={drag?.moved && drag.from === 'hand' && drag.idx === idx}
+            style="--i: {idx}"
+            onpointerdown={(e) => startDrag(e, 'hand', idx)}
+            onclick={() => tapHandCard(idx)}
+            data-card={cardId}
+          >
+            <span class="turnable">
+              <span class="side"><CardView {cardId} /></span>
+              <span class="side reverse"><CardView cardId={null} /></span>
+            </span>
+            {#if order >= 0 && selectedHand.length > 1}<span class="order">{order + 1}</span>{/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
   </section>
 
   {#if arrows.length > 0}
@@ -781,29 +812,22 @@
     <div class="drag-ghost" style="left: {drag.x}px; top: {drag.y}px"><CardView cardId={hand[drag.idx].cardId} faceDown={goesHidden} /></div>
   {/if}
 
-  {#if viewed}
-    <button class="viewer" onclick={(e) => ((e.target as Element).closest('.view-card') ? activateViewed() : closeViewer())} aria-label={t.duel.closeCard}>
-      <span class="view-card" class:live={canActivateViewed}><CardView cardId={viewed.id} size="large" /></span>
-      <strong>{cardName(viewed.id)}</strong>
-      {#if viewed.category === 'monster'}
-        {@const stats = computeStats(view.terrain, viewed.id)}
-        <span>{typeName(viewed.type)} &nbsp; <b>⚔ {stats.atk} &nbsp; 🛡 {stats.def}</b></span>
-        <span class="view-stars">
-          {#each viewed.stars as star}<span><StarIcon {star} /> {starName(star)}</span>{/each}
-        </span>
-      {:else}
-        <span>{describeEffect(viewed.id)}</span>
-      {/if}
-      {#if canActivateViewed}<em>{t.guide.tapToActivate}</em>
-      {:else if viewedSlot !== null && viewed.category === 'trap'}<em>{t.guide.trapWaits}</em>{/if}
-    </button>
+  {#if viewedId !== null}
+    <CardSheet
+      cardId={viewedId}
+      terrain={view.terrain}
+      hint={viewedHint}
+      onActivate={canActivateViewed ? activateViewed : undefined}
+      onClose={closeViewer}
+    />
   {/if}
 
+  <div class="shade"></div>
   <FieldFx scene={director.fieldFx} />
   <Stage scene={director.scene} banner={director.banner} onSkip={() => director.skip()} />
 
   {#if view.status === 'finished'}
-    <EndScreen {view} onRematch={() => onSend({ type: 'rematch' })} {onLeave} />
+    <EndScreen {view} {decks} onRematch={() => onSend({ type: 'rematch' })} {onLeave} {onNextRival} />
   {/if}
 
   {#if confirmingExit}
@@ -829,47 +853,18 @@
     overflow: hidden;
   }
 
-  /* A card seen big, only when the player asks for it */
-  .viewer {
+  /* Light says where to play: while a card is being chosen, everything but the hand stays in the dark */
+  .shade {
     position: fixed;
     inset: 0;
-    z-index: 58;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    border: 0;
-    background: rgba(4, 3, 8, 0.88);
-    color: var(--text);
-    font-size: 17px;
-    cursor: pointer;
-    animation: appear 0.15s ease-out;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(180deg, rgba(2, 1, 6, 0.64), rgba(2, 1, 6, 0.5) 62%, rgba(2, 1, 6, 0.25));
+    transition: opacity 0.45s;
   }
-  .viewer strong {
-    font-size: 24px;
-    color: var(--gold);
-  }
-  .view-card {
-    --vh: min(66vh, 118vw);
-    height: var(--vh);
-    width: calc(var(--vh) * 0.686);
-    margin-bottom: 10px;
-    animation: turn-over 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
-  }
-  .view-card.live {
-    border-radius: 5% / 3.5%;
-    box-shadow: 0 0 0 4px var(--gold), 0 0 50px rgba(255, 200, 70, 0.7);
-  }
-  .viewer em {
-    color: #ffe08a;
-    font-style: normal;
-    font-weight: 800;
-  }
-  .view-stars {
-    display: flex;
-    gap: 16px;
-    color: #ffe08a;
+  .hand-first .shade {
+    opacity: 1;
   }
 
   header {
@@ -881,6 +876,9 @@
   }
   .rival-hand {
     display: flex;
+  }
+  .rival-hand.away {
+    visibility: hidden;
   }
   .rival-hand i {
     width: 22px;
@@ -933,12 +931,16 @@
     justify-content: space-evenly;
     transform-style: preserve-3d;
     transform: rotateX(var(--tilt));
+    transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
     /* The slab and the zones share one plane, where the browser cannot tell which is on top: only cards react */
     pointer-events: none;
   }
   .field-card,
   .drop {
     pointer-events: auto;
+  }
+  .hand-first .board {
+    --tilt: 50deg;
   }
   .turned {
     flex-direction: column-reverse;
@@ -1272,11 +1274,11 @@
   }
   .field-card.buff {
     --fx: #38d399;
-    animation: pulse-fx 0.75s ease-out;
+    animation: pulse-fx calc(0.6s + var(--fx-force) * 0.12s) ease-out;
   }
   .field-card.debuff {
     --fx: #fb3b5c;
-    animation: pulse-fx 0.75s ease-out;
+    animation: pulse-fx calc(0.6s + var(--fx-force) * 0.12s) ease-out;
   }
   .lp-number {
     position: absolute;
@@ -1310,6 +1312,7 @@
   .dock {
     grid-area: dock;
     position: relative;
+    z-index: 21;
     display: grid;
     grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
     gap: 8px 10px;
@@ -1431,10 +1434,41 @@
     gap: clamp(6px, 1.2vw, 16px);
     min-height: var(--hh);
     padding-top: 14px;
-    transition: filter 0.3s;
+    transform-origin: 50% 100%;
+    transition: filter 0.35s, transform 0.45s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  .hand-first .hand {
+    transform: scale(1.1);
+    filter: drop-shadow(0 -6px 34px rgba(255, 214, 120, 0.5));
   }
   .hand.idle {
     filter: brightness(0.6) saturate(0.7);
+  }
+  /* The hand has already played: it steps back and the light goes to the table */
+  .hand.resting {
+    transform: translateY(42%);
+    filter: brightness(0.45) saturate(0.6);
+  }
+  /* The rival's hand: backs in the dark, with just a hint of what hides behind each one */
+  .shadow .hand-card {
+    cursor: default;
+  }
+  .shadow :global(.card) {
+    filter: brightness(0.42);
+  }
+  .shadow svg {
+    --aura: #38e0c8;
+    position: absolute;
+    left: 20%;
+    top: 30%;
+    width: 60%;
+    fill: var(--aura);
+    opacity: 0.75;
+    filter: blur(0.7px) drop-shadow(0 0 10px var(--aura));
+    animation: haunt 3.4s calc(var(--i) * -0.7s) ease-in-out infinite;
+  }
+  .shadow .beast svg {
+    --aura: #ff9a3d;
   }
   .hand-card {
     position: relative;
@@ -1482,9 +1516,6 @@
   .hidden-face .turnable {
     transform: rotateY(180deg);
   }
-  .hidden-face .hand-stat {
-    opacity: 0;
-  }
   .hand-card.dragging {
     opacity: 0.35;
   }
@@ -1501,25 +1532,6 @@
     font-weight: 900;
     line-height: 26px;
   }
-  .hand-stat {
-    position: absolute;
-    left: 50%;
-    bottom: -3px;
-    transform: translateX(-50%);
-    padding: 2px 8px;
-    border-radius: 7px;
-    background: #0a0810;
-    border: 1px solid rgba(255, 255, 255, 0.26);
-    font-size: clamp(11px, 1.9vh, 15px);
-    font-weight: 900;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .hand-stat small {
-    font-size: 0.78em;
-    opacity: 0.7;
-  }
-
   @media (max-width: 1000px) {
     .arena {
       padding: 8px;
@@ -1543,6 +1555,12 @@
     }
     .pose.def {
       transform: rotate(90deg) scale(0.68);
+    }
+    .hand-first .board {
+      --tilt: 40deg;
+    }
+    .hand-first .hand {
+      transform: scale(1.03);
     }
     .dock {
       grid-template-columns: minmax(0, 1fr);
@@ -1582,12 +1600,6 @@
     .star-tag {
       font-size: 12px;
     }
-    .hand-stat {
-      padding: 2px 6px;
-    }
-    .hand-stat small {
-      display: none;
-    }
     .hand {
       --hh: min(21vh, calc((100vw - 48px) / 5 / 0.686));
     }
@@ -1597,11 +1609,8 @@
     from { opacity: 0; transform: translateZ(420px) rotateY(var(--spin, 180deg)) rotateX(-50deg); }
     72% { opacity: 1; transform: translateZ(0); }
   }
-  @keyframes appear {
-    from { opacity: 0; }
-  }
-  @keyframes turn-over {
-    from { transform: perspective(900px) rotateY(80deg) scale(0.8); }
+  @keyframes haunt {
+    50% { opacity: 0.3; transform: scale(0.93); }
   }
   @keyframes deal {
     from { opacity: 0; transform: translate(40vw, -20vh) rotate(24deg); }
@@ -1615,11 +1624,15 @@
     100% { opacity: 0; filter: brightness(2) blur(8px); transform: scale(1.4) rotate(9deg); }
   }
   @keyframes flip {
-    from { transform: translateZ(6px) rotateY(180deg); }
-    50% { transform: translateZ(90px) rotateY(80deg); }
+    from { transform: translateZ(6px) rotateY(-90deg); }
+    45% { transform: translateZ(90px) rotateY(-40deg); }
   }
   @keyframes pulse-fx {
-    30% { filter: brightness(1.9); transform: scale(1.14); box-shadow: 0 0 0 4px var(--fx), 0 0 44px var(--fx); }
+    30% {
+      filter: brightness(calc(1.4 + var(--fx-force) * 0.35));
+      transform: scale(calc(1.04 + var(--fx-force) * 0.07));
+      box-shadow: 0 0 0 calc(1px + var(--fx-force) * 2px) var(--fx), 0 0 calc(var(--fx-force) * 26px) calc(var(--fx-force) * 3px) var(--fx);
+    }
   }
   @keyframes lp-number {
     from { opacity: 0; transform: translate(-50%, -50%) scale(2.6); }

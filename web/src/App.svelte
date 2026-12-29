@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { getDeckSummaries } from '@shared/decks';
   import type {
     ClientMessage,
@@ -14,9 +15,13 @@
   import { Director } from './lib/director.svelte';
   import { t } from './lib/i18n';
   import { type ConnectionStatus, RoomConnection, wsBase } from './lib/room-connection';
-  import { playSound, unlockAudio } from './lib/sound.svelte';
+  import { type MusicSection, playMusic, resumeMusic } from './lib/music';
+  import { beatRival, meetRival, nextRival } from './lib/rivals.svelte';
+  import { playSound, soundSettings, unlockAudio } from './lib/sound.svelte';
+  import { justExcluded, reportVisit, visitorId } from './lib/visitor';
 
   const REJECTED_NOTICE_MS = 1800;
+  const EXCLUDED_NOTICE_MS = 5000;
 
   const decks = getDeckSummaries();
   const seatKey = (roomCode: string) => `fm_seat_${roomCode}`;
@@ -37,6 +42,37 @@
   let invitedTo = $state<string | null>(null);
 
   const view = $derived(director.view);
+
+  reportVisit();
+  let excludedNotice = $state(justExcluded);
+  setTimeout(() => (excludedNotice = false), EXCLUDED_NOTICE_MS);
+
+  // --- Every moment has its song ---
+  const song = $derived.by((): MusicSection => {
+    if (!inRoom || !view || view.status === 'waiting') return 'menu';
+    if (view.status === 'finished') return view.winnerSeat === view.yourSeat ? 'victory' : 'defeat';
+    return view.terrain;
+  });
+  $effect(() => playMusic(soundSettings.muted ? null : song));
+
+  function unlockSound() {
+    unlockAudio();
+    if (!soundSettings.muted) resumeMusic();
+  }
+
+  // --- Machine rivals met and beaten; reloading the page must not count the same duel twice ---
+  function onceForDuel(key: string, gameId: string): boolean {
+    if (sessionStorage.getItem(key) === gameId) return false;
+    sessionStorage.setItem(key, gameId);
+    return true;
+  }
+  $effect(() => {
+    if (view?.mode !== 'ai') return;
+    const { gameId, status, winnerSeat, yourSeat, players } = view;
+    const rival = players[yourSeat === 0 ? 1 : 0].deckId;
+    if (status === 'active' && onceForDuel('fm_met', gameId)) untrack(() => meetRival(rival));
+    if (status === 'finished' && winnerSeat === yourSeat && onceForDuel('fm_beaten', gameId)) untrack(() => beatRival(rival));
+  });
 
   // A room link either resumes our own seat (page reload) or is an invitation
   const linkedRoom = window.location.pathname.match(/^\/room\/(DUEL-[A-Z0-9]{4})$/i)?.[1].toUpperCase();
@@ -108,7 +144,7 @@
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, visitor: visitorId }),
       });
       const data = (await res.json()) as (CreateRoomResponse | JoinRoomResponse) & { error?: RoomErrorCode };
       if (data.error) {
@@ -125,7 +161,15 @@
   }
 
   function createRoom(mode: GameMode, name: string, deckId: string) {
-    return requestRoom('/api/rooms', { mode, name, deckId });
+    const rivalDeckId = mode === 'ai' ? nextRival(decks, deckId) : undefined;
+    return requestRoom('/api/rooms', { mode, name, deckId, rivalDeckId });
+  }
+
+  function challengeNextRival() {
+    if (!view) return;
+    const { name, deckId } = view.players[view.yourSeat];
+    quitDuel();
+    void createRoom('ai', name, deckId);
   }
 
   function declineInvite() {
@@ -136,7 +180,7 @@
   function startSearch(name: string, deckId: string) {
     errorMsg = '';
     searching = true;
-    const params = new URLSearchParams({ name, deckId });
+    const params = new URLSearchParams({ name, deckId, visitor: visitorId ?? '' });
     const ws = new WebSocket(`${wsBase()}/ws/matchmaking?${params}`);
     queueSocket = ws;
     ws.onmessage = (evt) => {
@@ -160,7 +204,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={unlockAudio} onkeydown={unlockAudio} />
+<svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
 {#if !inRoom}
   <Lobby
@@ -181,13 +225,15 @@
 {:else if view.status === 'waiting'}
   <WaitingRoom roomCode={view.roomCode} onLeave={quitDuel} />
 {:else}
-  <DuelArena {director} {view} {turnEndsAt} {awaitingServer} onSend={send} onLeave={quitDuel} />
+  <DuelArena {director} {view} {turnEndsAt} {awaitingServer} {decks} onSend={send} onLeave={quitDuel} onNextRival={challengeNextRival} />
 {/if}
 
 {#if inRoom && connectionStatus === 'reconnecting'}
   <div class="notice" role="status">{t.connection.reconnecting}</div>
 {:else if rejected}
   <div class="notice" role="status">{t.connection.rejected}</div>
+{:else if excludedNotice}
+  <div class="notice good" role="status">{t.lobby.notCounted}</div>
 {/if}
 
 <style>
@@ -212,5 +258,8 @@
     font-weight: 700;
     text-align: center;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+  .good {
+    background: #14794f;
   }
 </style>

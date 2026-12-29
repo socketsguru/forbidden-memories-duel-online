@@ -11,6 +11,7 @@ import {
   getCard,
   getRitual,
   hasStarAdvantage,
+  isMonster,
   pickGuardianStar,
 } from '../../../shared/catalog';
 import { canJoin, resolveCombination } from '../../../shared/combination';
@@ -33,6 +34,7 @@ import type {
   SlotRef,
   StateBeat,
   WinReason,
+  ZoneRef,
 } from '../../../shared/types';
 
 export const HAND_SIZE = 5;
@@ -198,15 +200,23 @@ function findFirstEmptySlot<T>(arr: (T | null)[]): number {
   return arr.findIndex((item) => item === null);
 }
 
-function destroyMonsters(state: GameState, targets: SlotRef[]): void {
+function destroyCards(state: GameState, targets: ZoneRef[]): void {
   if (targets.length === 0) return;
-  for (const { seat, slot } of targets) {
+  for (const { seat, slot, zone } of targets) {
     const player = state.players[seat];
-    const mon = player.monsters[slot];
-    if (mon) player.graveyard.push(mon.cardId);
-    player.monsters[slot] = null;
+    const card = player[zone][slot];
+    if (card) player.graveyard.push(card.cardId);
+    player[zone][slot] = null;
   }
-  emit(state, { kind: 'destroy', zone: 'monsters', targets });
+  emit(state, { kind: 'destroy', targets });
+}
+
+function destroyMonsters(state: GameState, targets: SlotRef[]): void {
+  destroyCards(state, targets.map((target) => ({ ...target, zone: 'monsters' })));
+}
+
+function magicTrapRefs(state: GameState, seat: Seat): ZoneRef[] {
+  return state.players[seat].magicTraps.flatMap((card, slot) => (card ? [{ seat, slot, zone: 'magicTraps' as const }] : []));
 }
 
 function monsterRefs(state: GameState, seat: Seat, matches: (m: MonsterSlot) => boolean = () => true): SlotRef[] {
@@ -353,21 +363,21 @@ function executeSpellEffect(
     case 337: // Raigeki
       destroyMonsters(state, monsterRefs(state, oppSeat));
       break;
-    case 336: // Dark Hole
-      destroyMonsters(state, [...monsterRefs(state, 0), ...monsterRefs(state, 1)]);
+    case 336: // Dark Hole swallows the whole board, spells and traps included
+      destroyCards(
+        state,
+        ([0, 1] as const).flatMap((side) => [
+          ...monsterRefs(state, side).map((ref) => ({ ...ref, zone: 'monsters' as const })),
+          ...magicTrapRefs(state, side),
+        ])
+      );
       break;
     case 661: // Crush Card
       destroyMonsters(state, monsterRefs(state, oppSeat, (m) => getEffectiveStats(state, m).atk >= 1500));
       break;
-    case 672: { // Harpie's Feather Duster
-      const targets = opp.magicTraps.flatMap((mt, slot) => (mt ? [{ seat: oppSeat, slot }] : []));
-      for (const { slot } of targets) {
-        opp.graveyard.push(opp.magicTraps[slot]!.cardId);
-        opp.magicTraps[slot] = null;
-      }
-      if (targets.length > 0) emit(state, { kind: 'destroy', zone: 'magicTraps', targets });
+    case 672: // Harpie's Feather Duster
+      destroyCards(state, magicTrapRefs(state, oppSeat));
       break;
-    }
     case 348: // Swords of Revealing Light
       revealMonsters(state, monsterRefs(state, oppSeat));
       opp.remainingTurnsNoAttack = SWORDS_SEAL_TURNS;
@@ -511,7 +521,6 @@ export function activateSetSpell(
   if (slot === undefined || !usable.includes(slot)) throw new Error('That monster cannot use this card');
 
   player.magicTraps[mtSlot] = null;
-  emit(state, { kind: 'spell', seat, cardId: card.cardId });
   joinMonster(state, seat, slot, card.cardId);
 }
 
@@ -521,14 +530,15 @@ function joinMonster(state: GameState, seat: Seat, slot: number, cardId: number)
   const target = player.monsters[slot]!;
   const result = resolveCombination([target.cardId, cardId], target.equipBonus, target.debuffPenalty);
   player.graveyard.push(cardId);
+  target.faceUp = true;
+  if (result.fusedCount > 0) player.monsters[slot] = null;
+  emit(state, { kind: 'combine', seat, steps: result.steps });
   if (result.fusedCount === 0) {
     const delta = result.equipBonus - target.equipBonus;
     target.equipBonus = result.equipBonus;
     emit(state, { kind: 'stats', targets: [{ seat, slot }], delta });
     return;
   }
-  player.monsters[slot] = null;
-  emit(state, { kind: 'combine', seat, steps: result.steps });
   summonMonster(state, seat, slot, {
     cardId: result.cardId,
     mode: target.mode,
@@ -735,6 +745,7 @@ export function sanitizeForPlayer(state: GameState, viewerSeat: Seat, room: Room
       deckCount: p.deck.length,
       handCount: p.hand.length,
       hand: isOwner ? p.hand.slice() : null,
+      handMonsters: p.hand.map(isMonster),
       monsters: sanitizeMonsters(p.monsters, isOwner),
       magicTraps: sanitizeMagicTraps(p.magicTraps, isOwner),
       graveyardCount: p.graveyard.length,

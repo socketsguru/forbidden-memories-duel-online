@@ -4,7 +4,17 @@ import {
   MAGIC_DESTROY_BY_TYPE,
   MAGIC_HEAL_AMOUNTS,
 } from '@shared/catalog';
-import type { AttackEvent, ClashEvent, CombinationStep, DuelEvent, PlayerView, SlotRef, ViewBeat } from '@shared/types';
+import type {
+  AttackEvent,
+  ClashEvent,
+  CombinationStep,
+  DuelEvent,
+  PlayerView,
+  SlotRef,
+  Terrain,
+  ViewBeat,
+  Zone,
+} from '@shared/types';
 import { FX, type FxKind, totalTime } from './field-fx';
 import { describeEffect, describeTerrain, getArtUrl, terrainName } from './game-data';
 import { t } from './i18n';
@@ -13,7 +23,15 @@ import { type SoundName, playSound } from './sound.svelte';
 export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip' | 'awaken';
 
 export type Scene =
-  | { kind: 'combine'; id: number; cards: LineCard[]; step: CombinationStep | null; phase: 'line' | 'merge' | 'result' }
+  | {
+      kind: 'combine';
+      id: number;
+      cards: LineCard[];
+      step: CombinationStep | null;
+      phase: 'line' | 'merge' | 'result';
+      terrain: Terrain;
+      force: number;
+    }
   | { kind: 'spell' | 'trap'; id: number; cardId: number; mine: boolean; text: string }
   | { kind: 'clash'; id: number; clash: ClashEvent; mine: boolean; phase: 'face' | 'star' | 'strike' | 'end'; force: number };
 
@@ -28,6 +46,7 @@ export interface FieldFxScene {
   id: number;
   kind: FxKind;
   cells: string[];
+  force: number;
 }
 
 export interface Banner {
@@ -51,6 +70,19 @@ function forceOf(damage: number): number {
   return Math.min(4, 1 + Math.floor(Math.abs(damage) / 1000));
 }
 
+/** An equip card that gives thousands must not look like one that gives hundreds. */
+function forceOfBoost(bonus: number): number {
+  return Math.max(1, Math.min(4, Math.round(Math.abs(bonus) / 350)));
+}
+
+/** Volume of a sound for each force. */
+const STRENGTH = [0, 0.45, 0.7, 1, 1.35];
+
+interface PendingFx {
+  kind: FxKind;
+  force: number;
+}
+
 interface Update {
   view: PlayerView;
   beats: ViewBeat[];
@@ -59,6 +91,7 @@ interface Update {
 const ART_WAIT_MS = 800;
 const ORBIT_MS = 1300;
 const REJECT_MS = 900;
+const EQUIP_MS = 1000;
 
 const FX_BY_CARD: Record<number, FxKind> = {
   336: 'vortex', // Dark Hole
@@ -77,16 +110,19 @@ const FX_SOUNDS: Record<FxKind, { cast?: SoundName; hit?: SoundName }> = {
   burst: { hit: 'explosion' },
 };
 
-function fxForCard(cardId: number): FxKind | null {
-  if (FX_BY_CARD[cardId]) return FX_BY_CARD[cardId];
-  if (MAGIC_BURN_AMOUNTS[cardId]) return 'fire';
-  if (MAGIC_HEAL_AMOUNTS[cardId]) return 'heal';
-  if (MAGIC_DEBUFF_AMOUNTS[cardId]) return 'curse';
-  if (MAGIC_DESTROY_BY_TYPE[cardId]) return 'burst';
+/** The card itself says how big its effect looks: Sparks is a spark, Dian Keto a flood of light. */
+function fxForCard(cardId: number): PendingFx | null {
+  const burn = MAGIC_BURN_AMOUNTS[cardId];
+  const heal = MAGIC_HEAL_AMOUNTS[cardId];
+  if (FX_BY_CARD[cardId]) return { kind: FX_BY_CARD[cardId], force: 3 };
+  if (burn) return { kind: 'fire', force: burn >= 1000 ? 4 : burn >= 500 ? 3 : burn >= 200 ? 2 : 1 };
+  if (heal) return { kind: 'heal', force: heal >= 5000 ? 4 : heal >= 2000 ? 3 : heal >= 1000 ? 2 : 1 };
+  if (MAGIC_DEBUFF_AMOUNTS[cardId]) return { kind: 'curse', force: forceOfBoost(MAGIC_DEBUFF_AMOUNTS[cardId]) };
+  if (MAGIC_DESTROY_BY_TYPE[cardId]) return { kind: 'burst', force: 2 };
   return null;
 }
 
-export function slotKey({ seat, slot }: SlotRef, zone: 'monsters' | 'magicTraps' = 'monsters'): string {
+export function slotKey({ seat, slot }: SlotRef, zone: Zone = 'monsters'): string {
   return `${zone}-${seat}-${slot}`;
 }
 
@@ -113,6 +149,8 @@ export class Director {
   banner = $state.raw<Banner | null>(null);
   lpHit = $state.raw<LpHit | null>(null);
   slotFx = $state.raw<Record<string, SlotFx>>({});
+  /** How big the mark on those slots is. */
+  slotForce = $state(1);
   fieldFx = $state.raw<FieldFxScene | null>(null);
   /** The monster on its way to the battle zone, until its attack is resolved. */
   charge = $state.raw<AttackEvent | null>(null);
@@ -125,7 +163,7 @@ export class Director {
   private nextId = 1;
   private stopped = false;
   /** Effect of the card just revealed; it plays when its first consequence arrives. */
-  private pendingFx: FxKind | null = null;
+  private pendingFx: PendingFx | null = null;
   private finishWait: (() => void) | null = null;
 
   push(update: Update): void {
@@ -201,23 +239,23 @@ export class Director {
    * Returns after the last hit, or false right away when no effect was pending.
    */
   private async castPendingFx(cells: string[], mark?: SlotFx): Promise<boolean> {
-    const kind = this.pendingFx;
+    if (!this.pendingFx) return false;
+    const { kind, force } = this.pendingFx;
     this.pendingFx = null;
-    if (!kind) return false;
     const id = this.nextId++;
     const { cast, hit } = FX_SOUNDS[kind];
-    this.fieldFx = { id, kind, cells };
+    this.fieldFx = { id, kind, cells, force };
     setTimeout(() => {
       if (this.fieldFx?.id === id) this.fieldFx = null;
     }, totalTime(kind, cells.length));
 
-    if (cast) playSound(cast);
+    if (cast) playSound(cast, STRENGTH[force]);
     await this.wait(FX[kind].impactMs);
     for (const [i, cell] of cells.entries()) {
       if (i > 0) await this.wait(FX[kind].stepMs);
-      if (hit) playSound(hit);
+      if (hit) playSound(hit, STRENGTH[force]);
       if (mark) this.slotFx = { ...this.slotFx, [cell]: mark };
-      if (kind !== 'heal') this.shake(1);
+      if (kind !== 'heal') this.shake(kind === 'fire' ? force : 1);
     }
     return true;
   }
@@ -268,7 +306,7 @@ export class Director {
         break;
       case 'combine':
         this.view = view;
-        await this.playCombination(event.steps);
+        await this.playCombination(event.steps, view.terrain);
         this.scene = null;
         break;
       case 'summon':
@@ -317,7 +355,7 @@ export class Director {
         this.scene = null;
         this.slotFx = {};
         this.view = view;
-        this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? 'burst') : fxForCard(event.cardId);
+        this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? { kind: 'burst', force: 2 }) : fxForCard(event.cardId);
         break;
       case 'fizzle':
         this.view = view;
@@ -339,6 +377,7 @@ export class Director {
         break;
       case 'stats': {
         const fx = event.delta < 0 ? 'debuff' : 'buff';
+        this.slotForce = forceOfBoost(event.delta);
         // Without a spell to show, the new numbers change together with the glow
         if (!this.pendingFx) this.view = view;
         await this.strikeSlots(event.targets.map((target) => slotKey(target)), fx, fx, 750);
@@ -346,10 +385,10 @@ export class Director {
         break;
       }
       case 'destroy': {
-        const cells = event.targets.map((target) => slotKey(target, event.zone));
+        const cells = event.targets.map((target) => slotKey(target, target.zone));
         // Raigeki sweeps the whole row: five bolts, one per zone
         const row = [0, 1, 2, 3, 4].map((slot) => slotKey({ seat: event.targets[0].seat, slot }));
-        await this.strikeSlots(this.pendingFx === 'lightning' ? row : cells, 'dying', 'shatter', 560);
+        await this.strikeSlots(this.pendingFx?.kind === 'lightning' ? row : cells, 'dying', 'shatter', 560);
         this.charge = null;
         this.view = view;
         break;
@@ -376,7 +415,7 @@ export class Director {
         if (event.delta !== 0) await this.castPendingFx([`side-${event.seat}`]);
         this.view = view;
         if (event.delta === 0) break;
-        playSound(event.delta < 0 ? 'damage' : 'heal');
+        playSound(event.delta < 0 ? 'damage' : 'count');
         this.lpHit = { id: this.nextId++, seat: event.seat, delta: event.delta, force: forceOf(event.delta) };
         if (event.delta < 0) this.shake(forceOf(event.delta));
         if (event.delta <= -3000) playSound('explosion');
@@ -385,19 +424,18 @@ export class Director {
         break;
       case 'end':
         await this.wait(450);
-        playSound(view.winnerSeat === view.yourSeat ? 'win' : 'lose');
         this.view = view;
         break;
     }
   }
 
   /** All the cards line up first; then they merge one by one from the left, like in the original game. */
-  private async playCombination(steps: CombinationStep[]): Promise<void> {
+  private async playCombination(steps: CombinationStep[], terrain: Terrain): Promise<void> {
     let cards: LineCard[] = [steps[0].a, ...steps.map((step) => step.b)].map((cardId, key) => ({ key, cardId }));
     await preloadArt([...cards.map((card) => card.cardId), ...steps.map((step) => step.resultId)]);
     const id = this.nextId++;
     const show = (phase: 'line' | 'merge' | 'result', step: CombinationStep | null = null) => {
-      this.scene = { kind: 'combine', id, cards, step, phase };
+      this.scene = { kind: 'combine', id, cards, step, phase, terrain, force: forceOfBoost(step?.bonusDelta ?? 0) };
     };
 
     show('line');
@@ -410,16 +448,22 @@ export class Director {
     for (const [i, step] of steps.entries()) {
       const failed = step.outcome.startsWith('fail');
       show('merge', step);
-      playSound(failed ? 'reject' : 'swirl');
-      await this.wait(step.outcome === 'fusion' ? ORBIT_MS : failed ? REJECT_MS : 520);
+      playSound(failed ? 'reject' : step.outcome === 'equip' ? 'equip' : 'swirl');
+      await this.wait(step.outcome === 'fusion' ? ORBIT_MS : failed ? REJECT_MS : EQUIP_MS);
 
       const [first, second, ...waiting] = cards;
       const survivor = step.outcome === 'fail_keep_second' || step.resultId === second.cardId ? second : first;
       const merged = step.outcome === 'fusion' ? { key: steps.length + 1 + i, cardId: step.resultId } : survivor;
       cards = [merged, ...waiting];
       show('result', step);
-      if (!failed) playSound(step.outcome === 'fusion' ? 'fusion' : 'buff');
-      await this.wait(failed ? 550 : i < steps.length - 1 ? 1150 : 1450);
+      if (step.outcome === 'fusion') playSound('fusion');
+      if (step.outcome === 'equip') {
+        const { force } = this.scene as Extract<Scene, { kind: 'combine' }>;
+        playSound('empower', STRENGTH[force]);
+        playSound('count');
+        this.shake(force);
+      }
+      await this.wait(failed ? 550 : i < steps.length - 1 ? 1250 : 1550);
     }
   }
 

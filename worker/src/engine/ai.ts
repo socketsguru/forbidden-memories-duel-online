@@ -1,5 +1,6 @@
 import {
   FIELD_SPELL_TO_TERRAIN,
+  MAGIC_DEBUFF_AMOUNTS,
   MAGIC_BURN_AMOUNTS,
   MAGIC_HEAL_AMOUNTS,
   SLOT_FILL_ORDER,
@@ -74,6 +75,10 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
   const oppHasMonsters = opp.monsters.some((m) => m !== null);
   const hasDefenders = me.monsters.filter((m) => m !== null).length >= 2;
   const oppMaxAtk = oppVisible.reduce((mx, m) => Math.max(mx, getEffectiveStats(state, m).atk), 0);
+  const boardPower = (monsters: (MonsterSlot | null)[]) =>
+    monsters.reduce((sum, m) => sum + (m ? visiblePower(state, m) : 0), 0);
+  const powerGap = boardPower(opp.monsters) - boardPower(me.monsters);
+  const crushable = oppVisible.filter((m) => getEffectiveStats(state, m).atk >= 1500).length;
   const myEmptySlot = SLOT_FILL_ORDER.find((slot) => me.monsters[slot] === null) ?? -1;
   const myMtEmpty = me.magicTraps.findIndex((m) => m === null);
 
@@ -110,6 +115,12 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
     } else if (tpl.category === 'magic') {
       if (cid === 337 && oppHasMonsters) {
         candidates.push({ score: 2600 + oppMaxAtk * 0.4, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
+      } else if (cid === 336 && powerGap >= 2000) {
+        candidates.push({ score: 1500 + powerGap * 0.4, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
+      } else if (cid === 661 && crushable > 0) {
+        candidates.push({ score: 2000 + crushable * 500, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
+      } else if (MAGIC_DEBUFF_AMOUNTS[cid] && oppVisible.length >= 2) {
+        candidates.push({ score: 1500 + MAGIC_DEBUFF_AMOUNTS[cid] * 0.5, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
       } else if (cid === 348 && oppHasMonsters && opp.remainingTurnsNoAttack === 0) {
         candidates.push({ score: 1750, payload: { handIndices: [i], mode: 'atk', faceUp: true } });
       } else if (FIELD_SPELL_TO_TERRAIN[cid] && state.terrain !== FIELD_SPELL_TO_TERRAIN[cid]) {

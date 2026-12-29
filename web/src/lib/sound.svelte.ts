@@ -50,7 +50,16 @@ export function unlockAudio(): void {
   if (context.state === 'suspended') void context.resume();
 }
 
-function envelope(start: number, duration: number, peak: number, hold = 0): GainNode {
+/** Lets the music share the same output; null until the first tap. */
+export function audioOutput(): AudioContext | null {
+  return context;
+}
+
+/** How strong the effect being played sounds. */
+let level = 1;
+
+function envelope(start: number, duration: number, volume: number, hold = 0): GainNode {
+  const peak = volume * level;
   const gain = context!.createGain();
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
@@ -215,13 +224,29 @@ const EFFECTS = {
     tone({ freq: 65, to: 130, duration: 0.7, type: 'sawtooth', gain: 0.18 });
     chord([262, 392, 523, 784], 0.11, { duration: 0.8, type: 'triangle', gain: 0.22 });
   },
-  win: () => chord([523, 659, 784, 1047, 784, 1047, 1319], 0.13, { duration: 0.5, type: 'triangle', gain: 0.24 }),
-  lose: () => chord([392, 349, 311, 233], 0.22, { duration: 0.6, type: 'triangle', gain: 0.22 }),
+  // The equip card slides over the monster and both turn around
+  equip: () => {
+    noise({ from: 500, to: 2600, duration: 0.42, gain: 0.35, hold: 0.2 });
+    noise({ from: 2600, to: 700, duration: 0.3, gain: 0.4, delay: 0.5 });
+    chord([1568, 2093, 1760, 2349], 0.045, { duration: 0.35, gain: 0.1 });
+  },
+  empower: () => {
+    boom(0.45, 0.6);
+    tone({ freq: 220, to: 1320, duration: 0.9, type: 'sawtooth', gain: 0.12, hold: 0.5 });
+    chord([440, 554, 659, 880, 1109], 0.07, { duration: 0.7, type: 'triangle', gain: 0.2 });
+  },
+  /** The numbers of a card or a player climbing. */
+  count: () => {
+    for (let i = 0; i < 12; i++) tone({ freq: 700 + i * 70, duration: 0.05, type: 'square', gain: 0.05, delay: i * 0.055 });
+  },
+  nudge: () => chord([740, 988], 0.07, { duration: 0.16, type: 'triangle', gain: 0.16 }),
 } as const;
 
 export type SoundName = keyof typeof EFFECTS;
 
-export function playSound(name: SoundName): void {
+/** `strength` tells a spark from an inferno. */
+export function playSound(name: SoundName, strength = 1): void {
   if (soundSettings.muted || context?.state !== 'running' || document.hidden) return;
+  level = strength;
   EFFECTS[name]();
 }

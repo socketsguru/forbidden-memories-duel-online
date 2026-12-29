@@ -13,7 +13,9 @@
     "build": "npm run compile-data && npm run build:web && npm run typecheck",
     "test": "vitest run",
     "cf-typegen": "wrangler types",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "stats": "node scripts/stats.mjs",
+    "build:music": "node scripts/build-music.mjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4"

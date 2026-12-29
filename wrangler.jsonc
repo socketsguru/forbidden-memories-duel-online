@@ -33,6 +33,14 @@
       }
     ]
   },
+  // Anonymous usage metrics: read them with `npm run stats`
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "yugi-metrics",
+      "database_id": "97a22720-4f9d-47a7-a8a4-90b0d1d60b53"
+    }
+  ],
   "migrations": [
     {
       "tag": "v1",

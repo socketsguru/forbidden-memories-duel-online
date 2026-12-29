@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { DeckSummary } from '@shared/types';
   import { t } from '../lib/i18n';
+  import { soundSettings, toggleMuted } from '../lib/sound.svelte';
   import CardView from './CardView.svelte';
+  import RivalStrip from './RivalStrip.svelte';
 
   let {
     decks,
@@ -90,6 +92,9 @@
         <button class="btn" onclick={() => (name = randomName())} aria-label={t.lobby.rerollName} title={t.lobby.rerollName}>
           🎲
         </button>
+        <button class="btn" onclick={toggleMuted} aria-label={soundSettings.muted ? t.duel.unmute : t.duel.mute}>
+          {soundSettings.muted ? '🔇' : '🔊'}
+        </button>
       </div>
     </div>
   </header>
@@ -156,6 +161,7 @@
         {/if}
       </div>
     </section>
+    <RivalStrip {decks} />
   {/if}
 </div>
 
@@ -316,7 +322,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
     gap: 14px;
-    min-height: 140px;
+    min-height: 118px;
   }
   .modes.single {
     grid-template-columns: minmax(0, 460px);

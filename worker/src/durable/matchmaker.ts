@@ -1,11 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ServerMessage } from '../../../shared/protocol';
+import { cleanVisitor } from '../metrics';
 import { generateToken, openRoom } from '../rooms';
 
 interface QueueAttachment {
   id: string;
   name: string;
   deckId: string;
+  visitor: string | null;
   joinedAt: number;
   matched?: boolean;
 }
@@ -22,6 +24,7 @@ export class Matchmaker extends DurableObject<Env> {
       id: crypto.randomUUID(),
       name: url.searchParams.get('name') ?? '',
       deckId: url.searchParams.get('deckId') ?? '',
+      visitor: cleanVisitor(url.searchParams.get('visitor')),
       joinedAt: Date.now(),
     };
     this.ctx.acceptWebSocket(server);

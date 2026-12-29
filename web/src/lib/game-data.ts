@@ -35,6 +35,32 @@ export function typeName(type: string): string {
   return t.monsterTypes[type] ?? type;
 }
 
+const TYPE_ICONS: Record<string, string> = {
+  Dragon: '🐲', Spellcaster: '🧙', 'Beast-Warrior': '🐗', Fiend: '😈', Plant: '🌿', Zombie: '💀', Dinosaur: '🦖', Warrior: '⚔️',
+  'Winged Beast': '🦅', Beast: '🐺', Rock: '🪨', Pyro: '🔥', Thunder: '⚡', Insect: '🪲', Reptile: '🦎', Fish: '🐟', Aqua: '💧',
+  'Sea Serpent': '🐍', Fairy: '👼', Machine: '⚙️',
+};
+const CATEGORY_ICONS = { magic: '🔮', trap: '🪤', equip: '🗡️', ritual: '🕯️' };
+
+export function cardIcon(cardId: number): string {
+  const { category, type } = getCard(cardId);
+  return category === 'monster' ? TYPE_ICONS[type] : CATEGORY_ICONS[category];
+}
+
+/** 'Dragón' for a monster, 'Trampa' for a trap. */
+export function cardKind(cardId: number): string {
+  const { category, type } = getCard(cardId);
+  return category === 'monster' ? typeName(type) : t.categories[category];
+}
+
+/** Names of the terrains that strengthen a type of monster. */
+export function terrainsThatHelp(type: string): string {
+  return Object.values(FIELD_RULES)
+    .filter((rule) => rule.plus.includes(type))
+    .map((rule) => terrainName(rule.terrain))
+    .join(', ');
+}
+
 export function terrainName(terrain: Terrain): string {
   return t.terrains[terrain];
 }

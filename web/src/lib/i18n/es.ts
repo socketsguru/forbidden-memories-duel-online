@@ -61,6 +61,20 @@ export const es = {
     searching: 'Buscando rival…',
     searchingTime: (seconds: number) => `${seconds} s · El duelo empieza solo`,
     nobodyOnline: 'No hay nadie: jugar contra la máquina',
+    notCounted: 'Listo: este navegador ya no cuenta en las métricas',
+  },
+
+  rivals: {
+    title: 'Rivales vencidos',
+    unknown: 'Aún no lo enfrentas',
+    record: (wins: number, duels: number) => `${wins} de ${duels} ganados`,
+    progress: (beaten: number, total: number) => `Rivales vencidos: ${beaten} de ${total}`,
+    allBeaten: '¡Venciste a todos los rivales!',
+  },
+
+  sheet: {
+    guardianStar: 'ESTRELLA GUARDIANA',
+    strongerIn: (terrains: string) => `+500 en ${terrains}`,
   },
 
   waitingRoom: {
@@ -108,7 +122,6 @@ export const es = {
     chooseReceiver: 'Toca al monstruo que la recibirá',
     cannotUse: 'Ese monstruo no puede usarla',
     alreadyAttacked: 'Ese monstruo ya atacó',
-    playFirst: 'Primero coloca una carta',
     endingTurn: 'Terminando tu turno',
     endTurn: 'Termina tu turno',
     endTurnHint: 'O toca una carta tuya para usarla',
@@ -122,9 +135,8 @@ export const es = {
     placeCard: 'Colócala en tu campo',
     placeCards: (count: number) => `Coloca tus ${count} cartas en el campo`,
     placeCardsHint: '¿Qué saldrá?',
-    placeHidden: 'Colócala boca abajo',
-    placeSeen: 'Colócala boca arriba',
-    turnUpHint: 'Tócala otra vez para ponerla boca arriba',
+    placeHidden: 'Va boca abajo · tócala otra vez para voltearla',
+    placeSeen: 'Va boca arriba',
     tapToActivate: 'Toca la carta para activarla',
     trapWaits: 'Se activa sola cuando la provoquen',
     chooseStar: 'Elige su estrella guardiana',
@@ -163,6 +175,7 @@ export const es = {
     rivalWantsRematch: (rival: string) => `${rival} quiere la revancha`,
     waitingRival: (rival: string) => `Esperando a ${rival}…`,
     rematch: 'Revancha',
+    nextRival: 'Siguiente rival',
     backHome: 'Volver al inicio',
     won: {
       lp: (rival) => `Dejaste a ${rival} sin puntos de vida`,
@@ -202,7 +215,7 @@ export const es = {
   /** Effects that do not follow a common pattern, by card id. */
   cardEffects: {
     320: 'Pone en ataque a un enemigo que se defiende',
-    336: 'Destruye TODOS los monstruos, también los tuyos',
+    336: 'Destruye TODAS las cartas del campo, también las tuyas',
     337: 'Destruye todos los monstruos rivales',
     348: 'El rival no puede atacar por 3 turnos',
     350: 'Voltea las cartas ocultas del rival',
@@ -232,6 +245,7 @@ export const es = {
     rocks: 'Rocas',
     wings: 'Aladas',
     spellcasters: 'Magos',
+    fiends: 'Demonios',
   } as Record<string, string>,
 
   terrains: {

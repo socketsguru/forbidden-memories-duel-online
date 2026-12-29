@@ -11,6 +11,8 @@ export interface Point {
 
 interface Frame {
   ctx: CanvasRenderingContext2D;
+  /** From 1, a spark, to 4, a catastrophe. */
+  force: number;
   /** Milliseconds since the effect started. */
   time: number;
   /** Milliseconds from start to end. */
@@ -34,7 +36,7 @@ interface FxTiming {
 
 export const FX: Record<FxKind, FxTiming & { draw: (frame: Frame) => void }> = {
   lightning: { impactMs: 320, stepMs: 230, tailMs: 950, draw: drawLightning },
-  vortex: { impactMs: 850, stepMs: 130, tailMs: 850, draw: drawVortex },
+  vortex: { impactMs: 850, stepMs: 90, tailMs: 850, draw: drawVortex },
   fire: { impactMs: 640, stepMs: 0, tailMs: 1250, draw: drawFire },
   heal: { impactMs: 500, stepMs: 0, tailMs: 1000, draw: drawHeal },
   wind: { impactMs: 450, stepMs: 190, tailMs: 600, draw: drawWind },
@@ -195,24 +197,29 @@ function drawVortex({ ctx, time, total, targets, sinceHit, board, width, height 
 const FIREBALL_GAP_MS = 75;
 const FIREBALL_FLIGHT_MS = 560;
 
+/** Fireballs by force: how many, and how big each one is. */
+const FIREBALLS = [[0, 0], [1, 0.45], [2, 0.7], [4, 1], [7, 1.3]] as const;
+
 /** Fireballs cross the whole table, from the caster's edge to the other player's side. */
 function drawFire(frame: Frame): void {
-  const { ctx, time, targets, sinceHit, board, width, height } = frame;
+  const { ctx, force, time, targets, sinceHit, board, width, height } = frame;
+  const [balls, scale] = FIREBALLS[force];
+  const landing = (ball: number) => (ball - (balls - 1) / 2) * Math.min(0.19, 0.8 / balls);
   const [target] = targets;
   const [since] = sinceHit;
   const fromY = board.y + (board.y - target.y) * 2.4;
   const goesAway = target.y < board.y;
-  const unit = board.h * 0.2;
+  const unit = board.h * 0.2 * scale;
   const heat = since < 0 ? clamp01(time / 500) * 0.2 : 0.42 * clamp01(1 - since / 900);
-  ctx.fillStyle = `rgba(150,20,0,${heat})`;
+  ctx.fillStyle = `rgba(150,20,0,${heat * Math.min(1.5, force * 0.38)})`;
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (let ball = 0; ball < 5; ball++) {
+  for (let ball = 0; ball < balls; ball++) {
     const rand = seeded(ball + 11);
     const delay = ball * FIREBALL_GAP_MS;
-    const landX = target.x + (ball - 2) * target.w * 0.19;
+    const landX = target.x + landing(ball) * target.w;
     const startX = board.x + (rand() - 0.5) * target.w * 0.5;
     for (let tail = 0; tail < 12; tail++) {
       const k = clamp01((time - delay - tail * 17) / FIREBALL_FLIGHT_MS);
@@ -225,23 +232,43 @@ function drawFire(frame: Frame): void {
     }
   }
   ctx.restore();
-  for (let ball = 0; ball < 5; ball++) {
-    const zone = { x: target.x + (ball - 2) * target.w * 0.19, y: target.y, w: unit * 1.4, h: unit * 1.4 };
+  for (let ball = 0; ball < balls; ball++) {
+    const zone = { x: target.x + landing(ball) * target.w, y: target.y, w: unit * 1.4, h: unit * 1.4 };
     explosion(frame, zone, time - ball * FIREBALL_GAP_MS - FIREBALL_FLIGHT_MS, ball + 41);
   }
 }
 
-function drawHeal({ ctx, time, total, targets, board, width, height }: Frame): void {
+/** From a few drops of light to a pillar that floods the whole side. */
+function drawHeal({ ctx, force, time, total, targets, board, width, height }: Frame): void {
   const fade = clamp01(time / 200) * clamp01((total - time) / 500);
-  ctx.fillStyle = `rgba(215,255,225,${0.3 * clamp01(1 - Math.abs(time - 500) / 380)})`;
+  ctx.fillStyle = `rgba(215,255,225,${0.13 * force * clamp01(1 - Math.abs(time - 500) / 380)})`;
   ctx.fillRect(0, 0, width, height);
   for (const target of targets) {
     const rand = seeded(5);
-    const climb = board.h * 0.75;
-    for (let p = 0; p < 90; p++) {
-      const x = target.x + (rand() - 0.5) * target.w * 1.15;
+    const climb = board.h * (0.3 + force * 0.16);
+    const spread = target.w * (0.2 + force * 0.24);
+    if (force >= 3) {
+      const beam = spread * 0.5 * clamp01(time / 450) * fade;
+      const light = ctx.createLinearGradient(target.x - beam, 0, target.x + beam, 0);
+      light.addColorStop(0, 'rgba(120,255,190,0)');
+      light.addColorStop(0.5, `rgba(255,255,225,${0.3 * (force - 2)})`);
+      light.addColorStop(1, 'rgba(120,255,190,0)');
+      ctx.fillStyle = light;
+      ctx.fillRect(target.x - beam, 0, beam * 2, height);
+    }
+    for (let ring = 0; ring < force; ring++) {
+      const k = clamp01((time - 250 - ring * 160) / 800);
+      if (k <= 0 || k >= 1) continue;
+      ctx.strokeStyle = `rgba(200,255,205,${(1 - k) * 0.9})`;
+      ctx.lineWidth = 2 + force * 2 * (1 - k);
+      ctx.beginPath();
+      ctx.ellipse(target.x, target.y, spread * k * 0.75, spread * k * 0.24, 0, 0, TAU);
+      ctx.stroke();
+    }
+    for (let p = 0; p < 12 + force * force * 13; p++) {
+      const x = target.x + (rand() - 0.5) * spread;
       const rise = (time * (0.16 + rand() * 0.3) + rand() * climb) % climb;
-      const size = 3 + rand() * 8;
+      const size = (2 + rand() * 5) * (0.6 + force * 0.32);
       ctx.fillStyle = `rgba(${rand() > 0.5 ? '255,240,170' : '150,255,200'},${fade * (1 - rise / climb)})`;
       const y = target.y + target.h / 2 - rise;
       ctx.fillRect(x - size / 6, y - size, size / 3, size * 2);

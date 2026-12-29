@@ -234,7 +234,7 @@ describe('Equip cards waiting on the field', () => {
     activateSetSpell(state, 0, 0, { targetSlot: 0 });
     expect(state.players[0].monsters[0]).toMatchObject({ cardId: 63, attackedThisTurn: true });
     expect(state.players[0].magicTraps[0]).toBeNull();
-    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['spell', 'combine', 'summon']);
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['combine', 'summon']);
   });
 
   it('strengthens the monster the player chose, not the strongest one', () => {
@@ -281,7 +281,7 @@ describe('Presentation beats', () => {
     expect(events).toEqual([
       { kind: 'attack', seat: 0, attackerSlot: 1, targetSlot: 'direct' },
       { kind: 'trap', seat: 1, slot: 3, cardId: 686 },
-      { kind: 'destroy', zone: 'monsters', targets: [{ seat: 0, slot: 1 }] },
+      { kind: 'destroy', targets: [{ seat: 0, slot: 1, zone: 'monsters' }] },
     ]);
   });
 
@@ -435,5 +435,38 @@ describe('Rejected and edge-case plays', () => {
     const fusion = animationMs(drainBeats(state));
     endTurn(state, 0);
     expect(fusion).toBeGreaterThan(animationMs(drainBeats(state)));
+  });
+});
+
+describe('Dark Hole', () => {
+  it('swallows every card on the board, spells and traps included, in a single sweep', () => {
+    const state = makeDuel();
+    state.players[0].hand[0] = 336;
+    state.players[0].monsters[1] = makeMonster(1);
+    state.players[1].monsters[2] = makeMonster(4);
+    state.players[0].magicTraps[0] = { uid: 'a', cardId: 686, faceUp: false };
+    state.players[1].magicTraps[3] = { uid: 'b', cardId: 337, faceUp: false };
+    drainBeats(state);
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+    for (const player of state.players) {
+      expect([...player.monsters, ...player.magicTraps].every((card) => card === null)).toBe(true);
+    }
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['spell', 'destroy']);
+  });
+});
+
+describe('Hints about the rival hand', () => {
+  it('tells monsters from the rest, and nothing else', () => {
+    const state = makeDuel();
+    state.players[1].hand = [1, 337, 686, 4, 657];
+    const rival = sanitizeForPlayer(state, 0, ROOM).players[1];
+    expect(rival.hand).toBeNull();
+    expect(rival.handMonsters).toEqual([true, false, false, true, false]);
+  });
+});
+
+describe('Two Dian Keto', () => {
+  it('become a Megamorph', () => {
+    expect(resolveCombination([342, 342]).cardId).toBe(657);
   });
 });

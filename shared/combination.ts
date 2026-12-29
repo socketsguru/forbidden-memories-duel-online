@@ -34,7 +34,7 @@ export function resolveCombination(
     const next = cardIds[i];
     const fusionResult = lookupFusion(current, next);
     if (fusionResult !== null) {
-      steps.push({ a: current, b: next, outcome: 'fusion', resultId: fusionResult, bonusDelta: 0 });
+      steps.push({ a: current, b: next, outcome: 'fusion', resultId: fusionResult, bonusDelta: 0, equipBonus: 0 });
       current = fusionResult;
       equipBonus = 0;
       debuffPenalty = 0;
@@ -46,14 +46,14 @@ export function resolveCombination(
     const nextIsMon = isMonster(next);
     if (curIsMon && !nextIsMon && canEquip(next, current)) {
       const delta = getEquipBonus(next);
-      steps.push({ a: current, b: next, outcome: 'equip', resultId: current, bonusDelta: delta });
       equipBonus += delta;
+      steps.push({ a: current, b: next, outcome: 'equip', resultId: current, bonusDelta: delta, equipBonus });
       equipCount++;
       continue;
     }
     if (!curIsMon && nextIsMon && canEquip(current, next)) {
       const delta = getEquipBonus(current);
-      steps.push({ a: current, b: next, outcome: 'equip', resultId: next, bonusDelta: delta });
+      steps.push({ a: current, b: next, outcome: 'equip', resultId: next, bonusDelta: delta, equipBonus: delta });
       current = next;
       equipBonus = delta;
       debuffPenalty = 0;
@@ -63,9 +63,9 @@ export function resolveCombination(
 
     // Failure rule
     if (curIsMon && !nextIsMon) {
-      steps.push({ a: current, b: next, outcome: 'fail_keep_first', resultId: current, bonusDelta: 0 });
+      steps.push({ a: current, b: next, outcome: 'fail_keep_first', resultId: current, bonusDelta: 0, equipBonus });
     } else {
-      steps.push({ a: current, b: next, outcome: 'fail_keep_second', resultId: next, bonusDelta: 0 });
+      steps.push({ a: current, b: next, outcome: 'fail_keep_second', resultId: next, bonusDelta: 0, equipBonus: 0 });
       current = next;
       equipBonus = 0;
       debuffPenalty = 0;

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { computeStats } from '@shared/catalog';
   import type { Banner, Scene } from '../lib/director.svelte';
   import { cardName, starName } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import CardView from './CardView.svelte';
+  import Climb from './Climb.svelte';
   import StarIcon from './StarIcon.svelte';
 
   let {
@@ -19,6 +21,16 @@
   const FLAMES = 26;
 
   const STAR_BONUS = 500;
+
+  /** Power of a monster before and after the equip card it is receiving. */
+  const boost = $derived.by(() => {
+    if (scene?.kind !== 'combine' || scene.step?.outcome !== 'equip') return null;
+    const { resultId, equipBonus, bonusDelta } = scene.step;
+    return {
+      before: computeStats(scene.terrain, resultId, equipBonus - bonusDelta),
+      after: computeStats(scene.terrain, resultId, equipBonus),
+    };
+  });
 
   /** My card is always on the left, whoever attacks. */
   const fighters = $derived.by(() => {
@@ -53,19 +65,25 @@
         {@const { cards, step, phase } = scene}
         {@const failed = step?.outcome.startsWith('fail') ?? false}
         {@const fused = step?.outcome === 'fusion'}
-        <div class="combine" style="--count: {cards.length + (phase === 'result' ? 1 : 0)}">
+        {@const equips = step?.outcome === 'equip'}
+        {@const receiver = step && step.resultId !== step.a ? 1 : 0}
+        <div class="combine" style="--force: {scene.force}; --count: {cards.length + (phase === 'result' ? 1 : 0)}">
           <div class="line {phase} {step?.outcome ?? ''}" class:into-next={step && step.resultId !== step.a} style="--n: {cards.length}">
             {#each cards as card, i (card.key)}
               <div class="line-card" class:front={i === 0} class:next={i === 1} style="--x: {i}; --i: {i}">
                 <div class="line-pose"><CardView cardId={card.cardId} size="large" /></div>
+                {#if phase === 'merge' && equips && i === receiver}
+                  {#each ['0% 0%', '100% 0%', '0% 100%', '100% 100%'] as corner}<i class="glint" style="--at: {corner}"></i>{/each}
+                {/if}
               </div>
             {/each}
             {#if phase === 'merge' && fused}<div class="light"></div>{/if}
           </div>
-          {#if phase === 'result' && fused && step}
-            <div class="reveal"><CardView cardId={step.resultId} size="large" /></div>
-            <div class="flash"></div>
-            {#each { length: SPARKS } as _, i}
+          {#if phase === 'result' && step && (fused || equips)}
+            {#if equips}{#each { length: scene.force } as _, i}<i class="halo" style="--i: {i}"></i>{/each}{/if}
+            <div class="reveal" class:empowered={equips}><CardView cardId={step.resultId} size="large" /></div>
+            {#if fused}<div class="flash"></div>{/if}
+            {#each { length: fused ? SPARKS : scene.force * 12 } as _, i}
               <i class="spark" style="--sx: {((i * 61) % 100) - 50}vw; --sy: {((i * 37) % 80) - 40}vh; --sd: {(i % 6) * 60}ms"></i>
             {/each}
           {/if}
@@ -75,8 +93,12 @@
             &nbsp;
           {:else if failed}
             {t.scene.noMatch}
-          {:else if step.outcome === 'equip'}
-            {cardName(step.resultId)} <b>+{step.bonusDelta}</b>
+          {:else if boost}
+            <b class="gained" style="--force: {scene.force}">+{step.bonusDelta}</b>
+            <span class="climbing">
+              ⚔ <Climb from={boost.before.atk} to={boost.after.atk} delay={350} />
+              &nbsp; 🛡 <Climb from={boost.before.def} to={boost.after.def} delay={350} />
+            </span>
           {:else}
             {t.scene.fusion} <b>{cardName(step.resultId)}</b>
           {/if}
@@ -257,10 +279,12 @@
     filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.85));
     animation: turn-in 0.55s 0.12s cubic-bezier(0.2, 0.8, 0.3, 1) both;
   }
-  .result.fusion .front .line-pose {
+  .result.fusion .front .line-pose,
+  .result.equip .front .line-pose {
     visibility: hidden;
   }
-  .result.fusion .line-card {
+  .result.fusion .line-card,
+  .result.equip .line-card {
     opacity: 0.4;
   }
   .spark {
@@ -275,13 +299,57 @@
     pointer-events: none;
     animation: spark 1.1s var(--sd) ease-out both;
   }
+  /* The equip card slides over the monster, both turn around as one, and only the monster comes back */
+  .merge.equip:not(.into-next) .next,
+  .merge.equip.into-next .front {
+    z-index: 2;
+  }
   .merge.equip:not(.into-next) .next .line-pose {
     --to: -110%;
-    animation: attach 0.52s ease-in both;
+    animation: slide-over 1s both;
   }
   .merge.equip.into-next .front .line-pose {
     --to: 110%;
-    animation: attach 0.52s ease-in both;
+    animation: slide-over 1s both;
+  }
+  .merge.equip:not(.into-next) .front .line-pose,
+  .merge.equip.into-next .next .line-pose {
+    animation: turn-around 1s both;
+  }
+  .glint {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    background: radial-gradient(circle at var(--at), #fff 0 3%, rgba(255, 190, 255, 0.85) 7%, transparent 17%);
+    scale: 1.12;
+    animation: glint 0.3s 0.72s ease-out both;
+  }
+  .halo {
+    position: absolute;
+    width: calc(40vmin + var(--i) * 17vmin);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: calc(3px + var(--force) * 2px) solid rgba(255, 205, 255, 0.9);
+    background: radial-gradient(circle, rgba(255, 120, 255, 0.5), rgba(190, 40, 255, 0.24) 45%, transparent 70%);
+    box-shadow: 0 0 calc(var(--force) * 22px) rgba(225, 80, 255, 0.95);
+    animation: halo 0.95s calc(var(--i) * 110ms) ease-out both;
+  }
+  .reveal.empowered {
+    --h: min(calc(40vh + var(--force) * 4.5vh), 104vw);
+    animation: turn-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both, charged 1.1s 0.35s ease-out both;
+  }
+  .gained {
+    font-size: calc(26px + var(--force) * 11px);
+    line-height: 1;
+    animation: pop 0.45s 0.15s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+  .caption .climbing {
+    font-size: clamp(22px, 4vw, 38px);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
   }
   .merge.fail_keep_first .next .line-pose,
   .merge.fail_keep_second .front .line-pose {
@@ -304,9 +372,6 @@
   }
   .cast {
     animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
-  }
-  .result.equip .front .line-pose {
-    animation: empower 0.6s ease-out both;
   }
   .burst {
     position: absolute;
@@ -570,8 +635,28 @@
     from { opacity: 1; transform: translate(0, 0); }
     to { opacity: 0; transform: translate(var(--sx), calc(var(--sy) + 14vh)) scale(0.3); }
   }
-  @keyframes attach {
-    100% { opacity: 0; transform: translateX(var(--to)) scale(0.5); filter: brightness(4); }
+  @keyframes slide-over {
+    42%, 48% { opacity: 1; transform: translateX(var(--to)); animation-timing-function: ease-in; }
+    60% { opacity: 1; transform: translateX(var(--to)) perspective(700px) rotateY(90deg); }
+    60.1%, 100% { opacity: 0; transform: translateX(var(--to)) perspective(700px) rotateY(90deg); }
+  }
+  @keyframes turn-around {
+    0%, 48% { transform: none; animation-timing-function: ease-in; }
+    60% { transform: perspective(700px) rotateY(90deg); }
+    60.1% { transform: perspective(700px) rotateY(-90deg); animation-timing-function: ease-out; }
+    74%, 100% { transform: perspective(700px) rotateY(0); }
+  }
+  @keyframes glint {
+    from { opacity: 0; scale: 0.7; }
+    50% { opacity: 1; scale: 1.2; }
+  }
+  @keyframes halo {
+    from { opacity: 1; transform: scale(0.1); }
+    to { opacity: 0; transform: scale(2.1); }
+  }
+  @keyframes charged {
+    30% { filter: brightness(1.5) drop-shadow(0 0 calc(var(--force) * 16px) #f3a6ff); }
+    to { filter: drop-shadow(0 0 calc(var(--force) * 9px) #d97bff); }
   }
   @keyframes discard {
     30% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(1); }
@@ -583,9 +668,6 @@
     30% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(1); }
     34% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(2.2); }
     48% { transform: translateX(calc(var(--away) * 6%)); filter: brightness(1); }
-  }
-  @keyframes empower {
-    35% { transform: scale(1.12); filter: brightness(2.2); }
   }
   @keyframes pop {
     from { opacity: 0; transform: scale(0.2); filter: brightness(6); }

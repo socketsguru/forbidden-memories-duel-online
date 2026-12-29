@@ -1,15 +1,20 @@
 <script lang="ts">
-  import type { PlayerView } from '@shared/types';
+  import type { DeckSummary, PlayerView } from '@shared/types';
   import { t } from '../lib/i18n';
+  import { isBeaten } from '../lib/rivals.svelte';
 
   let {
     view,
+    decks,
     onRematch,
     onLeave,
+    onNextRival,
   }: {
     view: PlayerView;
+    decks: DeckSummary[];
     onRematch: () => void;
     onLeave: () => void;
+    onNextRival: () => void;
   } = $props();
 
   const oppSeat = $derived<0 | 1>(view.yourSeat === 0 ? 1 : 0);
@@ -18,6 +23,9 @@
   const rivalLeft = $derived(!view.connected[oppSeat]);
   const waiting = $derived(view.rematchVotes[view.yourSeat]);
 
+  const vsMachine = $derived(view.mode === 'ai');
+  const beaten = $derived(decks.filter((deck) => isBeaten(deck.id)).length);
+
   const reason = $derived(view.winReason ? (won ? t.end.won : t.end.lost)[view.winReason](rival) : '');
 </script>
 
@@ -25,11 +33,15 @@
   <div class="modal-card end" class:won>
     <h2>{won ? t.end.victory : t.end.defeat}</h2>
     <p>{reason}</p>
+    {#if vsMachine && won}
+      <p class="note"><b>{beaten === decks.length ? t.rivals.allBeaten : t.rivals.progress(beaten, decks.length)}</b></p>
+      <button class="btn btn-gold" onclick={onNextRival}>{t.end.nextRival}</button>
+    {/if}
     {#if rivalLeft}
       <p class="note">{t.end.rivalLeft(rival)}</p>
     {:else}
       {#if view.rematchVotes[oppSeat] && !waiting}<p class="note">{t.end.rivalWantsRematch(rival)}</p>{/if}
-      <button class="btn btn-gold" disabled={waiting} onclick={onRematch}>
+      <button class="btn" class:btn-gold={!(vsMachine && won)} disabled={waiting} onclick={onRematch}>
         {waiting ? t.end.waitingRival(rival) : t.end.rematch}
       </button>
     {/if}

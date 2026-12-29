@@ -11,8 +11,10 @@ export const STARTER_DECKS: DeckDefinition[] = [
     color: '#38bdf8',
     coverCardId: 555,
     cards: [
-      ...repeat(1, 2),   // Blue-eyes White Dragon
-      ...repeat(318, 2), // Elegant Egotist (BEWD + Egotist -> BEUD in Mod 15!)
+      ...repeat(1, 1), // Blue-eyes White Dragon
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon (+ Red-eyes -> Meteor B. Dragon)
+      ...repeat(318, 1), // Elegant Egotist (+ Blue-eyes White Dragon -> Blue-eyes Ultimate Dragon)
       ...repeat(4, 2),   // Baby Dragon
       ...repeat(7, 2),   // Winged Dragon #1
       ...repeat(10, 2),  // Blackland Fire Dragon
@@ -21,7 +23,6 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(555, 2), // Tyhone #2
       ...repeat(571, 1), // B. Dragon Jungle King (with Egotist -> Tri-horned Dragon!)
       ...repeat(315, 2), // Dragon Treasure
-      ...repeat(657, 1), // Megamorph
       ...repeat(332, 2), // Mountain
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
@@ -37,6 +38,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(101, 1), // Wings of Wicked Flame
       ...repeat(666, 1), // Yamadron Ritual
       ...repeat(344, 1), // Hinotama
+      ...repeat(345, 1), // Final Flame
     ],
   },
   {
@@ -71,13 +73,14 @@ export const STARTER_DECKS: DeckDefinition[] = [
     id: 'dinosaurs',
     rivalName: 'Rex Raptor',
     color: '#f59e0b',
-    coverCardId: 79, // Megazowler
+    coverCardId: 509, // Bracchio-raidus
     cards: [
       ...repeat(32, 3),  // Two-headed King Rex
       ...repeat(81, 3),  // Crawling Dragon #2
       ...repeat(11, 3),  // Sword Arm of Dragon
       ...repeat(79, 3),  // Megazowler
-      ...repeat(80, 3),  // Uraby
+      ...repeat(80, 2), // Uraby
+      ...repeat(509, 1), // Bracchio-raidus
       ...repeat(94, 3),  // Crawling Dragon
       ...repeat(9, 2),   // Shadow Specter
       ...repeat(3, 2),   // Hitotsu-me Giant
@@ -100,8 +103,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
     color: '#c084fc',
     coverCardId: 83, // Castle of Dark Illusions: the sign on it reads "yami"
     cards: [
-      ...repeat(35, 2),  // Dark Magician
-      ...repeat(22, 2),  // Summoned Skull
+      ...repeat(35, 1),  // Dark Magician
+      ...repeat(22, 1),  // Summoned Skull
       ...repeat(162, 3), // Tainted Wisdom
       ...repeat(175, 3), // Ancient Brain
       ...repeat(85, 2),  // King of Yamimakai
@@ -123,7 +126,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(686, 1), // Widespread Ruin
       ...repeat(685, 1), // Acid Trap Hole
       ...repeat(689, 1), // Reverse Trap
-      ...repeat(661, 1), // Crush Card
+      ...repeat(526, 1), // Neck Hunter
+      ...repeat(281, 1), // Mystic Clown
+      ...repeat(102, 1), // Mask of Darkness
     ],
   },
   {
@@ -159,11 +164,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
     id: 'warriors',
     rivalName: 'Joey Wheeler',
     color: '#facc15',
-    coverCardId: 15, // Flame Swordsman
+    coverCardId: 364, // Black Luster Soldier
     cards: [
       ...repeat(378, 2), // Swordstalker
       ...repeat(15, 2),  // Flame Swordsman
-      ...repeat(12, 2),  // Swamp Battleguard
+      ...repeat(12, 1), // Swamp Battleguard
+      ...repeat(38, 1), // Gaia the Fierce Knight
       ...repeat(78, 3),  // Axe Raider
       ...repeat(127, 2), // Ansatsu
       ...repeat(41, 3),  // Celtic Guardian
@@ -182,9 +188,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(340, 1), // Goblin's Secret Remedy
       ...repeat(686, 1), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
-      ...repeat(697, 1), // Garma Sword Oath
-      ...repeat(239, 1), // Vishwar Randi
-      ...repeat(621, 1), // Succubus Knight
+      ...repeat(670, 1), // Black Luster Ritual
+      ...repeat(27, 1), // Beaver Warrior
+      ...repeat(58, 1), // Kuriboh
     ],
   },
   {
@@ -200,19 +206,18 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(111, 2), // Doma The Angel of Silence
       ...repeat(633, 2), // Winged Egg of New Life
       ...repeat(608, 3), // Shining Friendship
-      ...repeat(198, 1), // Happy Lover
-      ...repeat(91, 2),  // Mystic Horseman
-      ...repeat(607, 1), // Great Bill
+      ...repeat(91, 1),  // Mystic Horseman
       ...repeat(312, 3), // Silver Bow and Arrow
       ...repeat(659, 2), // Winged Trumpeter
-      ...repeat(657, 2), // Megamorph
+      ...repeat(657, 3), // Megamorph
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(341, 2), // Soul of the Pure
-      ...repeat(342, 1), // Dian Keto the Cure Master
+      ...repeat(342, 2), // Dian Keto the Cure Master (two of them -> Megamorph)
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
       ...repeat(63, 1),  // Harpie Lady Sisters
+      ...repeat(198, 1), // Happy Lover
     ],
   },
   {
@@ -242,9 +247,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(340, 1), // Goblin's Secret Remedy
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(685, 1), // Acid Trap Hole
-      ...repeat(658, 1), // Metalmorph
+      ...repeat(658, 2), // Metalmorph (+ Zoa -> Metalzoa)
       ...repeat(391, 1), // Zoa
-      ...repeat(343, 1), // Sparks
     ],
   },
   {
@@ -317,14 +321,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
     coverCardId: 489, // Barrel Lily
     cards: [
       ...repeat(594, 3), // Rose Spectre of Dunn
-      ...repeat(638, 2), // Queen of Autumn Leaves
-      ...repeat(637, 3), // Trent
+      ...repeat(638, 3), // Queen of Autumn Leaves
+      ...repeat(637, 2), // Trent
       ...repeat(511, 3), // Bean Soldier
       ...repeat(567, 2), // Darkworld Thorns
       ...repeat(489, 1), // Barrel Lily
-      ...repeat(158, 1), // Man Eater
       ...repeat(180, 3), // Arlownay
-      ...repeat(4, 1),   // Baby Dragon
       ...repeat(310, 3), // Vile Germs
       ...repeat(657, 2), // Megamorph
       ...repeat(330, 3), // Forest
@@ -337,7 +339,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(698, 1), // Cosmo Queen's Prayer
       ...repeat(266, 1), // Princess of Tsurugi
       ...repeat(635, 1), // Queen's Double
-      ...repeat(318, 1), // Elegant Egotist
+      ...repeat(318, 2), // Elegant Egotist (+ Queen of Autumn Leaves -> Cosmo Queen)
+      ...repeat(158, 1), // Man Eater
     ],
   },
   {
@@ -355,8 +358,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(517, 1), // Sand Stone
       ...repeat(623, 2), // The Thing That Hides In the Mud
       ...repeat(2, 1),   // Mystical Elf
-      ...repeat(62, 2),  // Harpie Lady
-      ...repeat(324, 2), // Invigoration
+      ...repeat(62, 1), // Harpie Lady
+      ...repeat(33, 2), // Judge Man (+ Millennium Golem -> Sengenjin)
+      ...repeat(324, 3), // Invigoration
       ...repeat(657, 1), // Megamorph
       ...repeat(668, 1), // Bright Castle
       ...repeat(331, 3), // Wasteland
@@ -366,9 +370,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(342, 1), // Dian Keto the Cure Master
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(685, 2), // Acid Trap Hole
-      ...repeat(678, 1), // Revival of Sennen Genjin
       ...repeat(3, 1), // Hitotsu-me Giant
-      ...repeat(64, 1), // Tiger Axe
     ],
   },
   {
@@ -377,17 +379,17 @@ export const STARTER_DECKS: DeckDefinition[] = [
     color: '#a78bfa',
     coverCardId: 636, // Blue-winged Crown
     cards: [
-      ...repeat(521, 2), // Skullbird
+      ...repeat(521, 3), // Skullbird
       ...repeat(577, 3), // Crow Goblin
-      ...repeat(464, 2), // Wing Eagle
+      ...repeat(464, 3), // Wing Eagle
       ...repeat(491, 2), // Peacock
       ...repeat(636, 3), // Blue-winged Crown
-      ...repeat(466, 1), // Skull Red Bird
       ...repeat(522, 3), // Monstrous Bird
+      ...repeat(467, 1), // Crimson Sunbird
       ...repeat(63, 1),  // Harpie Lady Sisters
       ...repeat(62, 2),  // Harpie Lady
       ...repeat(272, 3), // Mavelus
-      ...repeat(318, 2), // Elegant Egotist
+      ...repeat(318, 3), // Elegant Egotist
       ...repeat(657, 1), // Megamorph
       ...repeat(332, 3), // Mountain
       ...repeat(337, 1), // Raigeki
@@ -396,10 +398,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(340, 1), // Goblin's Secret Remedy
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
-      ...repeat(674, 1), // Beastry Mirror Ritual
-      ...repeat(186, 1), // Fiend Refrection #2
-      ...repeat(261, 1), // Wicked Mirror
-      ...repeat(595, 1), // Fiend Refrection #1
+      ...repeat(465, 1), // Punished Eagle
     ],
   },
   {
@@ -417,7 +416,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(551, 2), // Dark Elf
       ...repeat(532, 3), // Gemini Elf
       ...repeat(495, 1), // Musician King
-      ...repeat(106, 2), // Spirit of the Winds
+      ...repeat(106, 1), // Spirit of the Winds
+      ...repeat(707, 1), // Skull Knight
       ...repeat(44, 3), // Rogue Doll
       ...repeat(622, 2), // Ill Witch
       ...repeat(42, 1), // Illusionist Faceless Mage
@@ -436,6 +436,38 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(661, 1), // Crush Card
     ],
   },
+  {
+    id: 'fiends',
+    rivalName: 'Yami Bakura',
+    color: '#ef4444',
+    coverCardId: 360, // Zera The Mant
+    cards: [
+      ...repeat(22, 1), // Summoned Skull
+      ...repeat(377, 3), // Ryu-kishin Powered
+      ...repeat(318, 2), // Elegant Egotist (+ Ryu-kishin Powered -> Zera The Mant)
+      ...repeat(671, 1), // Zera Ritual
+      ...repeat(85, 2), // King of Yamimakai
+      ...repeat(298, 1), // Wicked Dragon with the Ersatz Head
+      ...repeat(379, 2), // La Jinn the Mystical Genie
+      ...repeat(523, 2), // The Bistro Butcher
+      ...repeat(204, 2), // Mabarrel
+      ...repeat(526, 2), // Neck Hunter
+      ...repeat(281, 2), // Mystic Clown
+      ...repeat(401, 1), // Ushi Oni
+      ...repeat(6, 2), // Feral Imp
+      ...repeat(25, 2), // Horn Imp
+      ...repeat(303, 3), // Dark Energy
+      ...repeat(657, 1), // Megamorph
+      ...repeat(335, 3), // Yami
+      ...repeat(337, 1), // Raigeki
+      ...repeat(336, 1), // Dark Hole
+      ...repeat(348, 1), // Swords of Revealing Light
+      ...repeat(669, 1), // Shadow Spell
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(684, 1), // Invisible Wire
+      ...repeat(5, 1), // Ryu-kishin
+    ],
+  },
 ];
 
 export const DECK_BY_ID = new Map<string, DeckDefinition>(
@@ -443,5 +475,5 @@ export const DECK_BY_ID = new Map<string, DeckDefinition>(
 );
 
 export function getDeckSummaries(): DeckSummary[] {
-  return STARTER_DECKS.map(({ id, color, coverCardId }) => ({ id, color, coverCardId }));
+  return STARTER_DECKS.map(({ id, color, coverCardId, rivalName }) => ({ id, color, coverCardId, rivalName }));
 }

@@ -3,6 +3,7 @@ import type { ClientMessage, RoomErrorCode, ServerMessage } from '../../../share
 import { TURN_DURATION_MS, animationMs } from '../../../shared/pacing';
 import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle, chooseForcedPlay } from '../engine/ai';
+import { type Visitors, recordDuelEnd, recordDuelStart } from '../metrics';
 import {
   activateSetSpell,
   chooseGuardianStar,
@@ -28,6 +29,8 @@ interface SeatConfig {
   token: string;
   name: string;
   deckId: string;
+  /** Anonymous id for the usage metrics; null when this player is not counted. */
+  visitor: string | null;
 }
 
 export interface RoomInitConfig {
@@ -48,6 +51,9 @@ interface StoredRoom {
   /** When each seat lost its last socket; null while connected. */
   awaySince: [number | null, number | null];
   rematchVotes: [boolean, boolean];
+  visitors: Visitors;
+  /** What the metrics already know about the duel being played. */
+  recorded: { gameId: string; ended: boolean } | null;
   alarm: { kind: 'ai' | 'turn' | 'cleanup'; at: number } | null;
 }
 
@@ -87,7 +93,9 @@ export class DuelRoom extends DurableObject<Env> {
     if (rows.length > 0) {
       const stored = JSON.parse(rows[0].v) as StoredRoom;
       // Rooms saved by an older version cannot be resumed
-      if (stored.awaySince && stored.state.gameId) this.room = { ...stored, animationEndsAt: stored.animationEndsAt ?? 0 };
+      if (stored.awaySince && stored.state.gameId) {
+        this.room = { ...stored, visitors: stored.visitors ?? [null, null], recorded: stored.recorded ?? null };
+      }
     }
     return this.room;
   }
@@ -118,6 +126,8 @@ export class DuelRoom extends DurableObject<Env> {
       animationEndsAt: 0,
       awaySince: [null, null],
       rematchVotes: [false, false],
+      visitors: [config.player0.visitor, config.player1?.visitor ?? null],
+      recorded: null,
       alarm: null,
     });
     return { ok: true };
@@ -129,6 +139,7 @@ export class DuelRoom extends DurableObject<Env> {
     if (room.state.mode !== 'pvp' || room.tokens[1] !== null) return { ok: false, error: 'room_full' };
 
     room.tokens[1] = player1.token;
+    room.visitors[1] = player1.visitor;
     room.state = createGame({ mode: 'pvp', firstSeat: randomSeat(), player0: room.state.players[0], player1 });
     room.turnStartedAt = Date.now();
     await this.commit(room);
@@ -166,9 +177,20 @@ export class DuelRoom extends DurableObject<Env> {
     const beats = drainBeats(room.state);
     room.animationEndsAt = Math.max(Date.now(), room.animationEndsAt) + animationMs(beats);
     room.alarm = this.nextAlarm(room);
+    this.recordMetrics(room);
     this.saveRoom(room);
     await this.ctx.storage.setAlarm(room.alarm.at);
     this.broadcast(room, beats);
+  }
+
+  private recordMetrics(room: StoredRoom): void {
+    const { state, visitors, recorded } = room;
+    if (state.status === 'waiting' || visitors.every((visitor) => visitor === null)) return;
+    const duelId = `${room.roomCode}-${state.gameId}`;
+    const ended = state.status === 'finished';
+    if (recorded?.gameId !== state.gameId) this.ctx.waitUntil(recordDuelStart(this.env.DB, duelId, state, visitors));
+    else if (ended && !recorded.ended) this.ctx.waitUntil(recordDuelEnd(this.env.DB, duelId, state));
+    room.recorded = { gameId: state.gameId, ended };
   }
 
   private nextAlarm(room: StoredRoom): NonNullable<StoredRoom['alarm']> {

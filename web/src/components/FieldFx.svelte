@@ -49,7 +49,7 @@
       if (time > total) return;
       ctx.save();
       const sinceHit = targets.map((_, i) => time - hitTime(kind, i));
-      FX[kind].draw({ ctx, time, total, targets, sinceHit, board, width, height });
+      FX[kind].draw({ ctx, force: scene.force, time, total, targets, sinceHit, board, width, height });
       ctx.restore();
       frame = requestAnimationFrame(render);
     };
