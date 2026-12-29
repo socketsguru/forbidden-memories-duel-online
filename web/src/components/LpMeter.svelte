@@ -29,11 +29,8 @@
 <div data-cell={cell} class="meter" class:mine class:active class:hurt={hit !== null && hit.delta < 0}>
   <div class="top">
     <span class="name">{player.name}</span>
-    {#if !connected}<span class="tag off">{t.duel.disconnected}</span>{/if}
-    {#if player.remainingTurnsNoAttack > 0}
-      <span class="tag" title={t.duel.cannotAttack}>🔒 {player.remainingTurnsNoAttack}</span>
-    {/if}
-    <span class="deck" title={t.duel.deckCount}>🂠 {player.deckCount}</span>
+    {#if !connected}<span class="off">{t.duel.disconnected}</span>{/if}
+    <span class="deck" title={t.duel.deckCount}><img src="/card-back.webp" alt="" /> {player.deckCount}</span>
   </div>
   <div class="row">
     <div class="bar"><div class="fill" style="width: {(lp.current / STARTING_LP) * 100}%"></div></div>
@@ -81,18 +78,19 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .deck img {
+    height: 15px;
+    vertical-align: -2px;
+  }
   .deck {
     color: var(--muted);
     font-weight: 600;
   }
-  .tag {
+  .off {
     flex-shrink: 0;
     padding: 0 6px;
     border-radius: 6px;
-    background: rgba(250, 204, 21, 0.22);
     font-size: 11px;
-  }
-  .tag.off {
     background: rgba(248, 113, 113, 0.3);
   }
   .row {

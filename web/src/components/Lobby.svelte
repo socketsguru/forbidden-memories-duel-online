@@ -32,14 +32,20 @@
   const pick = (words: string[]) => words[Math.floor(Math.random() * words.length)];
   const randomName = () => t.randomName.join(pick(t.randomName.adjectives), pick(t.randomName.nouns));
   const fallbackName = randomName();
+  const DECKS_OFFERED = 5;
   const ROOM_CODE = /^DUEL-[A-Z0-9]{4}$/;
 
-  const savedDeck = localStorage.getItem('fm_deck');
   // 'Duelista' was the shared default before usernames were random
   const savedName = localStorage.getItem('fm_name')?.replace(/^Duelista( \d+)?$/, '');
 
   let name = $state(savedName || randomName());
-  let deckId = $state(decks.find((d) => d.id === savedDeck)?.id ?? decks[0].id);
+  /** Every visit deals a different handful of decks: you play with what luck gives you. */
+  const offered = decks
+    .map((deck) => ({ deck, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .slice(0, DECKS_OFFERED)
+    .map(({ deck }) => deck);
+  let deckId = $state(offered[0].id);
   let friendOpen = $state(false);
   let typedCode = $state('');
   let searchSeconds = $state(0);
@@ -52,7 +58,6 @@
 
   $effect(() => {
     localStorage.setItem('fm_name', player);
-    localStorage.setItem('fm_deck', deckId);
   });
 
   $effect(() => {
@@ -92,17 +97,16 @@
 
   <h2>{t.lobby.chooseDeck}</h2>
   <div class="decks">
-    {#each decks as deck (deck.id)}
+    {#each offered as deck, i (deck.id)}
       <button
         class="deck"
         class:selected={deckId === deck.id}
-        style="--tone: {deck.color}"
+        style="--tone: {deck.color}; --i: {i}"
         aria-pressed={deckId === deck.id}
         onclick={() => (deckId = deck.id)}
       >
         <span class="art"><CardView cardId={deck.coverCardId} size="large" /></span>
         <strong>{t.decks[deck.id]}</strong>
-        <small>{deck.character}</small>
       </button>
     {/each}
   </div>
@@ -242,7 +246,7 @@
 
   .decks {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
   }
   .deck {
@@ -255,14 +259,11 @@
     overflow: hidden;
     cursor: pointer;
     transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+    animation: deal 0.45s calc(var(--i) * 80ms) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
   }
-  .deck strong,
-  .deck small {
+  .deck strong {
     display: block;
-  }
-  .deck small {
-    font-size: 13px;
-    color: var(--tone);
+    font-size: 17px;
   }
   .deck:hover {
     transform: translateY(-4px);
@@ -366,6 +367,9 @@
     border: 4px solid var(--gold-dim);
     border-top-color: var(--gold);
     animation: spin 0.9s linear infinite;
+  }
+  @keyframes deal {
+    from { opacity: 0; transform: translateY(40px) rotateY(90deg); }
   }
   @keyframes spin {
     to { transform: rotate(360deg); }

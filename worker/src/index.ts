@@ -71,7 +71,7 @@ async function createRoom(request: Request, env: Env, origin: string): Promise<R
         ? {
             id: 'ai-bot',
             token: generateToken(),
-            name: DECK_BY_ID.get(aiDeckId)?.character ?? 'Robot',
+            name: DECK_BY_ID.get(aiDeckId)?.rivalName ?? 'Robot',
             deckId: aiDeckId,
           }
         : undefined,

@@ -15,6 +15,8 @@ import { BOARD_SLOTS, getEffectiveStats } from './rules';
 
 /** The AI does not peek: it assumes this power for monsters it cannot see. */
 const HIDDEN_POWER_GUESS = 1500;
+/** With a couple of monsters on the board, a trap is worth more than one more average monster. */
+const TRAP_SCORE_WITH_DEFENDERS = 1850;
 
 interface CandidatePlay {
   score: number;
@@ -59,6 +61,7 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload | null 
 
   const oppVisible = opp.monsters.filter((m): m is MonsterSlot => m !== null && m.faceUp);
   const oppHasMonsters = opp.monsters.some((m) => m !== null);
+  const hasDefenders = me.monsters.filter((m) => m !== null).length >= 2;
   const oppMaxAtk = oppVisible.reduce((mx, m) => Math.max(mx, getEffectiveStats(state, m).atk), 0);
   const myEmptySlot = SLOT_FILL_ORDER.find((slot) => me.monsters[slot] === null) ?? -1;
   const myMtEmpty = me.magicTraps.findIndex((m) => m === null);
@@ -84,12 +87,13 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload | null 
           targetSlot: myEmptySlot,
           mode: ev.mode,
           guardianStar: ev.star,
-          faceUp: ev.mode === 'atk',
+          // Like every rival in the original game, it hides whatever it has not fused
+          faceUp: false,
         },
       });
     } else if (tpl.category === 'trap' && myMtEmpty !== -1) {
       candidates.push({
-        score: oppHasMonsters ? 1550 : 1200,
+        score: hasDefenders ? TRAP_SCORE_WITH_DEFENDERS : 1200,
         payload: { handIndices: [i], mode: 'atk', faceUp: false },
       });
     } else if (tpl.category === 'magic') {

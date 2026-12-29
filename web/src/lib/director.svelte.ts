@@ -49,12 +49,11 @@ interface Update {
 }
 
 const ART_WAIT_MS = 800;
-const BOARD_SLOTS = [0, 1, 2, 3, 4];
+const ORBIT_MS = 1300;
 
 const FX_BY_CARD: Record<number, FxKind> = {
   336: 'vortex', // Dark Hole
   337: 'lightning', // Raigeki
-  348: 'swords', // Swords of Revealing Light
   661: 'curse', // Crush Card
   672: 'wind', // Harpie's Feather Duster
 };
@@ -64,7 +63,6 @@ const FX_SOUNDS: Record<FxKind, SoundName> = {
   fire: 'fire',
   heal: 'heal',
   wind: 'wind',
-  swords: 'swords',
   beam: 'beam',
   curse: 'debuff',
   blast: 'strike',
@@ -302,8 +300,9 @@ export class Director {
         this.view = view;
         break;
       case 'seal':
-        await this.castPendingFx(BOARD_SLOTS.map((slot) => slotKey({ seat: event.seat, slot })));
         this.view = view;
+        playSound('swords');
+        await this.wait(1100);
         await this.showBanner(
           {
             title: isMine(event.seat) ? t.banner.youAreSealed : t.banner.rivalIsSealed(view.players[event.seat].name),
@@ -356,7 +355,7 @@ export class Director {
       const failed = step.outcome.startsWith('fail');
       show('merge', step);
       playSound(failed ? 'set' : 'swirl');
-      await this.wait(step.outcome === 'fusion' ? 750 : 520);
+      await this.wait(step.outcome === 'fusion' ? ORBIT_MS : 520);
 
       const [first, second, ...waiting] = cards;
       const survivor = step.outcome === 'fail_keep_second' || step.resultId === second.cardId ? second : first;
@@ -365,7 +364,7 @@ export class Director {
       show('result', step);
       const sound = { fusion: 'fusion', equip: 'buff', fail_keep_first: 'fail', fail_keep_second: 'fail' } as const;
       playSound(sound[step.outcome]);
-      await this.wait(i < steps.length - 1 ? 850 : failed ? 900 : 1350);
+      await this.wait(failed ? 850 : i < steps.length - 1 ? 1150 : 1450);
     }
   }
 
@@ -384,8 +383,8 @@ export class Director {
     playSound('strike');
     await this.wait(260);
     this.scene = { kind: 'clash', id, clash, mine, phase: 'end' };
-    if (clash.destroyed !== 'none') playSound('shatter');
-    await this.wait(650);
+    if (clash.destroyed !== 'none') playSound('fire');
+    await this.wait(clash.destroyed === 'none' ? 650 : 1050);
     this.scene = null;
   }
 }

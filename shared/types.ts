@@ -198,26 +198,17 @@ export interface PlayerView {
   rematchVotes: [boolean, boolean];
 }
 
-export interface DeckDefinition {
-  id: string;
-  name: string;
-  character: string;
-  theme: string;
-  description: string;
-  color: string;
-  coverCardId: number;
-  cards: number[];
-}
-
+/** What the lobby needs to show a deck; its name comes from the language catalog. */
 export interface DeckSummary {
   id: string;
-  name: string;
-  character: string;
-  theme: string;
-  description: string;
   color: string;
   coverCardId: number;
-  cardCount: number;
+}
+
+export interface DeckDefinition extends DeckSummary {
+  /** Who plays this deck when it belongs to the machine. */
+  rivalName: string;
+  cards: number[];
 }
 
 export interface PlayPayload {

@@ -7,24 +7,21 @@ function repeat(id: number, count: number): number[] {
 export const STARTER_DECKS: DeckDefinition[] = [
   {
     id: 'dragons',
-    name: 'Dragones',
-    character: 'Kaiba',
-    theme: 'Dragon / Thunder',
-    description: 'Fusión de Twin-Headed Thunder Dragon y Blue-Eyes + Elegant Egotist (Mod 15).',
+    rivalName: 'Kaiba',
     color: '#38bdf8',
     coverCardId: 555,
     cards: [
-      ...repeat(1, 3),   // Blue-eyes White Dragon
-      ...repeat(318, 2), // Elegant Egotist (BEWD + Egotist -> BEUD in Mod 15!)
-      ...repeat(4, 3),   // Baby Dragon
+      ...repeat(1, 1),   // Blue-eyes White Dragon
+      ...repeat(318, 1), // Elegant Egotist (BEWD + Egotist -> BEUD in Mod 15!)
+      ...repeat(4, 2),   // Baby Dragon
       ...repeat(7, 3),   // Winged Dragon #1
       ...repeat(10, 2),  // Blackland Fire Dragon
-      ...repeat(39, 3),  // Curse of Dragon
-      ...repeat(425, 3), // Thunder Dragon
+      ...repeat(39, 2),  // Curse of Dragon
+      ...repeat(425, 1), // Thunder Dragon
       ...repeat(555, 2), // Tyhone #2
-      ...repeat(571, 2), // B. Dragon Jungle King (with Egotist -> Tri-horned Dragon!)
+      ...repeat(571, 1), // B. Dragon Jungle King (with Egotist -> Tri-horned Dragon!)
       ...repeat(315, 2), // Dragon Treasure
-      ...repeat(657, 2), // Megamorph
+      ...repeat(657, 1), // Megamorph
       ...repeat(332, 2), // Mountain
       ...repeat(337, 2), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
@@ -33,47 +30,45 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(685, 2), // Acid Trap Hole
       ...repeat(684, 1), // Invisible Wire
+      ...repeat(31, 2),  // Koumori Dragon
+      ...repeat(561, 2), // Lesser Dragon
+      ...repeat(200, 3), // Petit Dragon
+      ...repeat(603, 2), // Fairy Dragon
     ],
   },
   {
     id: 'insects',
-    name: 'Insectos',
-    character: 'Weevil',
-    theme: 'Insect / Forest',
-    description: 'Evolución Mod 15: Larvae Moth + Cocoon → Great Moth → Perfectly Ultimate.',
+    rivalName: 'Weevil',
     color: '#4ade80',
-    coverCardId: 57,
+    coverCardId: 278, // Petit Moth
     cards: [
       ...repeat(56, 3),  // Larvae Moth
       ...repeat(72, 3),  // Cocoon of Evolution
-      ...repeat(278, 3), // Petit Moth
+      ...repeat(278, 2), // Petit Moth
       ...repeat(50, 3),  // Basic Insect
       ...repeat(52, 2),  // Hercules Beetle
       ...repeat(480, 2), // Kuwagata α
-      ...repeat(533, 2), // Kwagar Hercules
+      ...repeat(533, 3), // Kwagar Hercules
       ...repeat(696, 2), // Javelin Beetle Pact (Ritual)
-      ...repeat(57, 1),  // Great Moth
-      ...repeat(8, 2),   // Mushroom Man
-      ...repeat(75, 2),  // Man-eating Plant
+      ...repeat(57, 2),  // Great Moth
+      ...repeat(75, 1),  // Man-eating Plant
       ...repeat(305, 2), // Laser Cannon Armor
       ...repeat(657, 1), // Megamorph
       ...repeat(330, 3), // Forest
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
-      ...repeat(349, 1), // Spellbinding Circle
       ...repeat(341, 1), // Soul of the Pure
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(683, 2), // Bear Trap
+      ...repeat(614, 2), // Hunter Spider
+      ...repeat(55, 1),  // Giant Flea
     ],
   },
   {
     id: 'dinosaurs',
-    name: 'Dinosaurios',
-    character: 'Rex',
-    theme: 'Dinosaur / Wasteland',
-    description: 'Two-Headed King Rex + Crawling Dragon #2 → Bracchio-raidus (Mod 15).',
+    rivalName: 'Rex',
     color: '#f59e0b',
-    coverCardId: 32,
+    coverCardId: 509, // Bracchio-raidus
     cards: [
       ...repeat(32, 3),  // Two-headed King Rex
       ...repeat(81, 3),  // Crawling Dragon #2
@@ -97,19 +92,17 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'yami',
-    name: 'Oscuridad',
-    character: 'Yugi',
-    theme: 'Spellcaster / Fiend',
-    description: 'Dark Magician, Summoned Skull, Ritual de Chaos y Skull Knight (Mod 15).',
+    rivalName: 'Yugi',
     color: '#c084fc',
-    coverCardId: 85,
+    coverCardId: 111, // Doma The Angel of Silence: one wing of each side
     cards: [
-      ...repeat(35, 3),  // Dark Magician
-      ...repeat(22, 3),  // Summoned Skull
+      ...repeat(35, 2),  // Dark Magician
+      ...repeat(22, 2),  // Summoned Skull
       ...repeat(162, 3), // Tainted Wisdom
       ...repeat(175, 3), // Ancient Brain
       ...repeat(85, 2),  // King of Yamimakai
       ...repeat(6, 2),   // Feral Imp
+      ...repeat(111, 1), // Doma The Angel of Silence
       ...repeat(16, 2),  // Time Wizard
       ...repeat(7, 2),   // Winged Dragon #1 (ritual tribute)
       ...repeat(417, 2), // Blast Juggler (ritual tribute)
@@ -126,14 +119,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(686, 1), // Widespread Ruin
       ...repeat(685, 1), // Acid Trap Hole
       ...repeat(689, 1), // Reverse Trap
+      ...repeat(136, 1), // Witty Phantom
     ],
   },
   {
     id: 'aqua',
-    name: 'Océano',
-    character: 'Mako',
-    theme: 'Aqua / Fish / Umi',
-    description: 'Monstruos marinos, Thunder con Umi y Ritual de Fortress Whale.',
+    rivalName: 'Mako',
     color: '#22d3ee',
     coverCardId: 73,
     cards: [
@@ -146,7 +137,6 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(700, 2), // Fortress Whale's Oath (Ritual)
       ...repeat(89, 2),  // Catapult Turtle
       ...repeat(449, 2), // 30,000-Year White Turtle
-      ...repeat(451, 2), // Kanikabuto
       ...repeat(425, 2), // Thunder Dragon
       ...repeat(328, 2), // Power of Kaishin
       ...repeat(657, 1), // Megamorph
@@ -157,14 +147,13 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(346, 1), // Ookazi
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(684, 2), // Invisible Wire
+      ...repeat(442, 1), // Aqua Dragon
+      ...repeat(710, 1), // Crab Turtle
     ],
   },
   {
     id: 'warriors',
-    name: 'Guerreros',
-    character: 'Joey',
-    theme: 'Warrior / Sogen',
-    description: 'Espadachines con Sogen, y el Thunder Dragon de Joey con Baby Dragon.',
+    rivalName: 'Joey',
     color: '#facc15',
     coverCardId: 378,
     cards: [
@@ -192,6 +181,177 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(684, 1), // Invisible Wire
     ],
   },
+  {
+    id: 'fairies',
+    rivalName: 'Téa',
+    color: '#f9a8d4',
+    coverCardId: 608,
+    cards: [
+      ...repeat(90, 3),  // Gyakutenno Megami
+      ...repeat(126, 3), // Orion the Battle King
+      ...repeat(582, 3), // Dark Witch
+      ...repeat(396, 3), // Ocubeam
+      ...repeat(111, 2), // Doma The Angel of Silence
+      ...repeat(633, 2), // Winged Egg of New Life
+      ...repeat(608, 3), // Shining Friendship
+      ...repeat(198, 1), // Happy Lover
+      ...repeat(91, 2),  // Mystic Horseman
+      ...repeat(607, 1), // Great Bill
+      ...repeat(312, 3), // Silver Bow and Arrow
+      ...repeat(659, 2), // Winged Trumpeter
+      ...repeat(657, 2), // Megamorph
+      ...repeat(337, 1), // Raigeki
+      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(341, 2), // Soul of the Pure
+      ...repeat(342, 1), // Dian Keto the Cure Master
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(684, 1), // Invisible Wire
+      ...repeat(63, 1),  // Harpie Lady Sisters
+    ],
+  },
+  {
+    id: 'machines',
+    rivalName: 'Keith',
+    color: '#94a3b8',
+    coverCardId: 407,
+    cards: [
+      ...repeat(407, 2), // Machine King
+      ...repeat(645, 3), // Royal Guard
+      ...repeat(409, 2), // Metal Dragon
+      ...repeat(415, 3), // Mechanicalchacer
+      ...repeat(441, 2), // Mech Bass
+      ...repeat(388, 2), // Pendulum Machine
+      ...repeat(423, 2), // Dice Armadillo
+      ...repeat(405, 2), // Saber Slasher
+      ...repeat(124, 2), // Ancient Tool
+      ...repeat(512, 2), // Cannon Soldier
+      ...repeat(413, 2), // Cyber Soldier
+      ...repeat(325, 3), // Machine Conversion Factory
+      ...repeat(305, 2), // Laser Cannon Armor
+      ...repeat(657, 1), // Megamorph
+      ...repeat(337, 1), // Raigeki
+      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(347, 2), // Tremendous Fire
+      ...repeat(340, 1), // Goblin's Secret Remedy
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(685, 1), // Acid Trap Hole
+      ...repeat(683, 1), // Bear Trap
+    ],
+  },
+  {
+    id: 'zombies',
+    rivalName: 'Bonz',
+    color: '#a3e635',
+    coverCardId: 97,
+    cards: [
+      ...repeat(99, 3),  // Pumpking the King of Ghosts
+      ...repeat(97, 3),  // Dragon Zombie
+      ...repeat(368, 2), // Shadow Ghoul
+      ...repeat(96, 2),  // Armored Zombie
+      ...repeat(98, 2),  // Clown Zombie
+      ...repeat(30, 2),  // Zombie Warrior
+      ...repeat(59, 2),  // Mammoth Graveyard
+      ...repeat(10, 2),  // Blackland Fire Dragon
+      ...repeat(36, 2),  // The Snake Hair
+      ...repeat(241, 2), // Dark Assailant
+      ...repeat(322, 2), // Violet Crystal
+      ...repeat(303, 2), // Dark Energy
+      ...repeat(657, 2), // Megamorph
+      ...repeat(331, 3), // Wasteland
+      ...repeat(337, 1), // Raigeki
+      ...repeat(336, 1), // Dark Hole
+      ...repeat(348, 1), // Swords of Revealing Light
+      ...repeat(340, 1), // Goblin's Secret Remedy
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(684, 2), // Invisible Wire
+      ...repeat(564, 1), // Great Mammoth of Goldfine
+    ],
+  },
+  {
+    id: 'beasts',
+    rivalName: 'Tristan',
+    color: '#fb923c',
+    coverCardId: 403,
+    cards: [
+      ...repeat(403, 3), // Leogun
+      ...repeat(575, 2), // Ancient One of the Deep Forest
+      ...repeat(487, 2), // Flower Wolf
+      ...repeat(597, 2), // Pale Beast
+      ...repeat(528, 2), // Togex
+      ...repeat(68, 2),  // Garoozis
+      ...repeat(26, 2),  // Battle Ox
+      ...repeat(91, 2),  // Mystic Horseman
+      ...repeat(65, 1),  // Silver Fang
+      ...repeat(198, 2), // Happy Lover
+      ...repeat(607, 2), // Great Bill
+      ...repeat(308, 2), // Beast Fangs
+      ...repeat(319, 2), // Mystical Moon
+      ...repeat(657, 1), // Megamorph
+      ...repeat(330, 3), // Forest
+      ...repeat(337, 1), // Raigeki
+      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(341, 1), // Soul of the Pure
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(683, 2), // Bear Trap
+      ...repeat(714, 1), // Firewing Pegasus
+      ...repeat(483, 1), // Garvas
+    ],
+  },
+  {
+    id: 'plants',
+    rivalName: 'Mai',
+    color: '#34d399',
+    coverCardId: 158,
+    cards: [
+      ...repeat(594, 3), // Rose Spectre of Dunn
+      ...repeat(638, 2), // Queen of Autumn Leaves
+      ...repeat(637, 3), // Trent
+      ...repeat(511, 3), // Bean Soldier
+      ...repeat(567, 2), // Darkworld Thorns
+      ...repeat(489, 1), // Barrel Lily
+      ...repeat(158, 2), // Man Eater
+      ...repeat(180, 3), // Arlownay
+      ...repeat(7, 2),   // Winged Dragon #1
+      ...repeat(4, 2),   // Baby Dragon
+      ...repeat(310, 3), // Vile Germs
+      ...repeat(657, 2), // Megamorph
+      ...repeat(330, 3), // Forest
+      ...repeat(337, 1), // Raigeki
+      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(342, 1), // Dian Keto the Cure Master
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(684, 2), // Invisible Wire
+      ...repeat(571, 1), // B. Dragon Jungle King
+    ],
+  },
+  {
+    id: 'rocks',
+    rivalName: 'Shadi',
+    color: '#d6a77a',
+    coverCardId: 453,
+    cards: [
+      ...repeat(453, 3), // Millennium Golem
+      ...repeat(426, 2), // Stone D.
+      ...repeat(632, 3), // Stone Ogre Grotto
+      ...repeat(454, 3), // Destroyer Golem
+      ...repeat(74, 3),  // Giant Soldier of Stone
+      ...repeat(456, 2), // Minomushi Warrior
+      ...repeat(517, 2), // Sand Stone
+      ...repeat(623, 2), // The Thing That Hides In the Mud
+      ...repeat(2, 2),   // Mystical Elf
+      ...repeat(62, 2),  // Harpie Lady
+      ...repeat(324, 2), // Invigoration
+      ...repeat(657, 1), // Megamorph
+      ...repeat(668, 1), // Bright Castle
+      ...repeat(331, 3), // Wasteland
+      ...repeat(337, 1), // Raigeki
+      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(347, 1), // Tremendous Fire
+      ...repeat(342, 1), // Dian Keto the Cure Master
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(685, 2), // Acid Trap Hole
+    ],
+  },
 ];
 
 export const DECK_BY_ID = new Map<string, DeckDefinition>(
@@ -199,14 +359,5 @@ export const DECK_BY_ID = new Map<string, DeckDefinition>(
 );
 
 export function getDeckSummaries(): DeckSummary[] {
-  return STARTER_DECKS.map((d) => ({
-    id: d.id,
-    name: d.name,
-    character: d.character,
-    theme: d.theme,
-    description: d.description,
-    color: d.color,
-    coverCardId: d.coverCardId,
-    cardCount: d.cards.length,
-  }));
+  return STARTER_DECKS.map(({ id, color, coverCardId }) => ({ id, color, coverCardId }));
 }

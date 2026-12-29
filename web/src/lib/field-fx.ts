@@ -1,6 +1,6 @@
 /** Canvas drawings for spells and traps that strike the board. */
 
-export type FxKind = 'lightning' | 'vortex' | 'fire' | 'heal' | 'wind' | 'swords' | 'beam' | 'curse' | 'blast';
+export type FxKind = 'lightning' | 'vortex' | 'fire' | 'heal' | 'wind' | 'beam' | 'curse' | 'blast';
 
 export interface Point {
   x: number;
@@ -26,7 +26,6 @@ export const FX: Record<FxKind, { impactMs: number; totalMs: number; draw: (fram
   fire: { impactMs: 750, totalMs: 1400, draw: drawFire },
   heal: { impactMs: 350, totalMs: 1300, draw: drawHeal },
   wind: { impactMs: 600, totalMs: 1200, draw: drawWind },
-  swords: { impactMs: 1000, totalMs: 1700, draw: drawSwords },
   beam: { impactMs: 600, totalMs: 1250, draw: drawBeam },
   curse: { impactMs: 550, totalMs: 1200, draw: drawCurse },
   blast: { impactMs: 180, totalMs: 850, draw: drawBlast },
@@ -203,36 +202,6 @@ function drawWind({ ctx, time, targets, width }: Frame): void {
     ctx.quadraticCurveTo(x - 24, y - 9, x - (isFeather ? 46 : 130), y + (isFeather ? 7 : 0));
     ctx.stroke();
   }
-}
-
-function drawSwords({ ctx, time, targets }: Frame): void {
-  const fade = clamp01((1700 - time) / 350);
-  targets.forEach((target, i) => {
-    const k = clamp01((time - 100 - i * 130) / 300);
-    if (k <= 0) return;
-    const length = target.h * 1.25;
-    const tip = target.y + target.h * 0.42;
-    const y = tip - length - (1 - k * k) * (tip + 80);
-    ctx.save();
-    ctx.globalAlpha = fade;
-    ctx.translate(target.x, y);
-    ctx.shadowColor = '#8fe3ff';
-    ctx.shadowBlur = 26;
-    ctx.fillStyle = '#f0fdff';
-    const w = target.w * 0.1;
-    ctx.beginPath();
-    ctx.moveTo(-w, length * 0.26);
-    ctx.lineTo(w, length * 0.26);
-    ctx.lineTo(w * 0.8, length * 0.88);
-    ctx.lineTo(0, length);
-    ctx.lineTo(-w * 0.8, length * 0.88);
-    ctx.fill();
-    ctx.fillStyle = '#ffd96b';
-    ctx.fillRect(-w * 3.4, length * 0.2, w * 6.8, length * 0.06);
-    ctx.fillRect(-w * 0.6, 0, w * 1.2, length * 0.2);
-    ctx.restore();
-    if (k === 1) glow(ctx, target.x, tip, target.w * 0.7, '143,227,255', fade * 0.6);
-  });
 }
 
 function drawBeam({ ctx, time, targets }: Frame): void {

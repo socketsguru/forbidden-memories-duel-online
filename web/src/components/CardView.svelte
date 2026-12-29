@@ -18,7 +18,7 @@
 </script>
 
 {#if faceDown || !card}
-  <div class="card back"></div>
+  <img class="card" src="/card-back.webp" alt="" draggable="false" />
 {:else if artUrl && artUrl !== failedUrl}
   <img class="card" src={artUrl} alt={card.name} draggable="false" onerror={() => (failedUrl = artUrl)} />
 {:else}
@@ -40,12 +40,6 @@
   img.card {
     object-fit: cover;
     background: #2b2017;
-  }
-  .back {
-    border: 2px solid #c59b43;
-    background:
-      radial-gradient(ellipse 34% 38% at 50% 50%, #0a060b 0 62%, #d9a441 66% 74%, transparent 78%),
-      repeating-conic-gradient(from 0deg at 50% 50%, #5d3115 0 12deg, #7c4720 12deg 24deg);
   }
   .plain {
     display: flex;

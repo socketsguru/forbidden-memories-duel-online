@@ -15,6 +15,9 @@
     onSkip: () => void;
   } = $props();
 
+  const SPARKS = 26;
+  const FLAMES = 26;
+
   /** My card is always on the left, whoever attacks. */
   const fighters = $derived.by(() => {
     if (scene?.kind !== 'clash') return null;
@@ -45,14 +48,23 @@
       {#if scene.kind === 'combine'}
         {@const { cards, step, phase } = scene}
         {@const failed = step?.outcome.startsWith('fail') ?? false}
-        {@const isLast = phase === 'result' && cards.length === 1}
-        {#if phase === 'result' && !failed}<div class="burst"></div>{/if}
-        <div class="line {phase} {step?.outcome ?? ''}" class:last={isLast} class:into-next={step && step.resultId !== step.a} style="--n: {cards.length}">
-          {#each cards as card, i (card.key)}
-            <div class="line-card" class:front={i === 0} class:next={i === 1} style="--x: {i}; --i: {i}">
-              <div class="line-pose"><CardView cardId={card.cardId} size="large" /></div>
-            </div>
-          {/each}
+        {@const fused = step?.outcome === 'fusion'}
+        <div class="combine" style="--count: {cards.length + (phase === 'result' ? 1 : 0)}">
+          <div class="line {phase} {step?.outcome ?? ''}" class:into-next={step && step.resultId !== step.a} style="--n: {cards.length}">
+            {#each cards as card, i (card.key)}
+              <div class="line-card" class:front={i === 0} class:next={i === 1} style="--x: {i}; --i: {i}">
+                <div class="line-pose"><CardView cardId={card.cardId} size="large" /></div>
+              </div>
+            {/each}
+            {#if phase === 'merge' && fused}<div class="light"></div>{/if}
+          </div>
+          {#if phase === 'result' && fused && step}
+            <div class="reveal"><CardView cardId={step.resultId} size="large" /></div>
+            <div class="flash"></div>
+            {#each { length: SPARKS } as _, i}
+              <i class="spark" style="--sx: {((i * 61) % 100) - 50}vw; --sy: {((i * 37) % 80) - 40}vh; --sd: {(i % 6) * 60}ms"></i>
+            {/each}
+          {/if}
         </div>
         <p class="caption" class:bad={failed}>
           {#if phase !== 'result' || !step}
@@ -70,7 +82,12 @@
           {#each fighters as f, side}
             <div class="fighter" class:leftside={side === 0} class:attacks={f.attacks} class:dies={f.dies}>
               {#if f.cardId !== null}
-                <div class="big" class:defending={f.defending}><CardView cardId={f.cardId} size="large" /></div>
+                <div class="big" class:defending={f.defending}>
+                  <div class="paper"><CardView cardId={f.cardId} size="large" /></div>
+                  {#if f.dies && scene.phase === 'end'}
+                    <div class="flames">{#each { length: FLAMES } as _, i}<i style="--fx: {(i * 100) / FLAMES}%; --fd: {-((i * 97) % 420)}ms; --fs: {0.75 + ((i * 53) % 60) / 100}"></i>{/each}</div>
+                  {/if}
+                </div>
                 <div class="power">
                   <small>{f.defending ? t.scene.defensePower : t.scene.attackPower}</small>{f.power}
                   {#if f.star}<span class="star"><StarIcon star={f.star} /> {starName(f.star)} +500</span>{/if}
@@ -119,7 +136,7 @@
     font: inherit;
     overflow: hidden;
     cursor: pointer;
-    background: radial-gradient(circle, rgba(30, 14, 46, 0.86), rgba(3, 2, 8, 0.95));
+    background: radial-gradient(circle, rgba(16, 8, 28, 0.66), rgba(3, 2, 8, 0.92));
     animation: fade 0.16s ease-out;
   }
   .stage.dark {
@@ -157,16 +174,19 @@
     color: #fda4af;
   }
 
-  /* Fusion line: cards wait side by side and the two on the left merge */
+  /* Fusion line: cards wait side by side; the two on the left orbit each other until they become one */
+  .combine {
+    --w: min(24vh, calc(84vw / max(var(--count, 3), 3.4)));
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: min(62vh, 120vw);
+  }
   .line {
-    --w: min(26vh, calc(86vw / max(var(--n), 2.4)));
     position: relative;
     width: 100%;
     height: calc(var(--w) / 0.686);
-    transition: height 0.3s;
-  }
-  .line.last {
-    --w: min(34vh, 56vw);
   }
   .line-card {
     position: absolute;
@@ -174,12 +194,12 @@
     top: 0;
     width: var(--w);
     height: 100%;
-    filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.8));
     transform: translateX(calc(-50% + (var(--x) - (var(--n) - 1) / 2) * var(--w) * 1.1));
-    transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.3, 1), width 0.3s;
+    transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.3, 1);
   }
   .line-pose {
     height: 100%;
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.7));
   }
   .line.line .line-pose {
     animation: line-up 0.4s calc(var(--i) * 170ms) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
@@ -187,13 +207,61 @@
   .line.merge .front {
     z-index: 1;
   }
+  /* Both turn clockwise around the point halfway between them, always upright */
   .merge.fusion .front .line-pose {
-    --to: 55%;
-    animation: merge 0.75s ease-in both;
+    --side: -1;
+    animation: orbit 1.3s linear both;
   }
   .merge.fusion .next .line-pose {
-    --to: -55%;
-    animation: merge 0.75s ease-in both;
+    --side: 1;
+    animation: orbit 1.3s linear both;
+  }
+  .light {
+    position: absolute;
+    left: calc(50% + (0.5 - (var(--n) - 1) / 2) * var(--w) * 1.1);
+    top: 50%;
+    z-index: 2;
+    width: calc(var(--w) * 3.6);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, #fff 0 9%, rgba(205, 185, 255, 0.85) 20%, rgba(130, 90, 255, 0.3) 38%, transparent 60%),
+      repeating-conic-gradient(from 8deg, rgba(235, 225, 255, 0.85) 0 2deg, transparent 2deg 31deg);
+    mask: radial-gradient(circle, #000 20%, transparent 68%);
+    animation: ignite 1.3s ease-in both;
+  }
+  .flash {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    pointer-events: none;
+    animation: flash 0.6s ease-out both;
+  }
+  .reveal {
+    --h: min(58vh, 112vw);
+    position: absolute;
+    height: var(--h);
+    width: calc(var(--h) * 0.686);
+    filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.85));
+    animation: turn-in 0.55s 0.12s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .result.fusion .front .line-pose {
+    visibility: hidden;
+  }
+  .result.fusion .line-card {
+    opacity: 0.4;
+  }
+  .spark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 10px 3px #c9a8ff;
+    pointer-events: none;
+    animation: spark 1.1s var(--sd) ease-out both;
   }
   .merge.equip:not(.into-next) .next .line-pose {
     --to: -110%;
@@ -207,7 +275,6 @@
   .merge.fail_keep_second .front .line-pose {
     animation: discard 0.52s ease-in both;
   }
-  .result.fusion .front .line-pose,
   .cast {
     animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   }
@@ -302,8 +369,32 @@
   .end .fighter:not(.dies):not(.attacks) {
     animation: recoil 0.4s ease-out both;
   }
-  .end .dies {
-    animation: shatter 0.6s ease-in both;
+  /* The loser burns from the bottom up, like in the original */
+  .end .dies .paper {
+    mask: linear-gradient(to top, transparent calc(var(--burnt) - 12%), #000 var(--burnt));
+    animation: burn 0.95s ease-in both;
+  }
+  .paper {
+    height: 100%;
+  }
+  /* A row of flames that climbs with the burning edge */
+  .flames {
+    position: absolute;
+    inset: 0;
+    animation: climb 0.95s ease-in both;
+  }
+  .flames i {
+    position: absolute;
+    left: var(--fx);
+    bottom: -9%;
+    width: 30%;
+    height: 34%;
+    margin-left: -13%;
+    border-radius: 50% 50% 42% 42% / 75% 75% 25% 25%;
+    background: radial-gradient(ellipse at 50% 78%, #fffbe0 0 12%, #ffd24a 30%, rgba(255, 105, 15, 0.9) 52%, rgba(190, 30, 0, 0.35) 66%, transparent 74%);
+    mix-blend-mode: screen;
+    transform-origin: 50% 100%;
+    animation: flame 0.42s var(--fd) ease-out infinite;
   }
   .impact {
     position: absolute;
@@ -367,9 +458,44 @@
   @keyframes line-up {
     from { opacity: 0; transform: translateY(70vh) rotate(16deg); }
   }
-  @keyframes merge {
-    35% { transform: translateY(-9%) scale(1.05); filter: brightness(1.5); }
-    100% { transform: translateX(var(--to)) rotate(360deg) scale(0.25); filter: brightness(6); }
+  @keyframes orbit {
+    0% {
+      transform: translateX(calc(var(--side) * -55%)) rotate(0deg) translateX(calc(var(--side) * 55%)) rotate(0deg) rotateY(80deg);
+      filter: brightness(1);
+    }
+    12% {
+      transform: translateX(calc(var(--side) * -55%)) rotate(0deg) translateX(calc(var(--side) * 55%)) rotate(0deg) rotateY(0deg);
+      filter: brightness(1);
+    }
+    45% {
+      transform: translateX(calc(var(--side) * -55%)) rotate(200deg) translateX(calc(var(--side) * 50%)) rotate(-200deg) rotateY(0deg);
+      filter: brightness(1.1);
+    }
+    72% {
+      transform: translateX(calc(var(--side) * -55%)) rotate(540deg) translateX(calc(var(--side) * 36%)) rotate(-540deg) rotateY(0deg);
+      filter: brightness(1.5);
+    }
+    100% {
+      transform: translateX(calc(var(--side) * -55%)) rotate(1080deg) translateX(calc(var(--side) * 5%)) rotate(-1080deg) rotateY(0deg);
+      filter: brightness(3);
+    }
+  }
+  @keyframes ignite {
+    0%, 30% { opacity: 0; transform: translate(-50%, -50%) scale(0.05); }
+    70% { opacity: 1; transform: translate(-50%, -50%) scale(0.5) rotate(40deg); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) rotate(90deg); }
+  }
+  @keyframes flash {
+    20% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes turn-in {
+    from { transform: perspective(900px) rotateY(-88deg) scale(0.75); }
+    to { transform: perspective(900px) rotateY(0) scale(1); }
+  }
+  @keyframes spark {
+    from { opacity: 1; transform: translate(0, 0); }
+    to { opacity: 0; transform: translate(var(--sx), calc(var(--sy) + 14vh)) scale(0.3); }
   }
   @keyframes attach {
     100% { opacity: 0; transform: translateX(var(--to)) scale(0.5); filter: brightness(4); }
@@ -395,9 +521,23 @@
   @keyframes recoil {
     30% { transform: translateX(calc(var(--side) * 34px)); }
   }
-  @keyframes shatter {
-    20% { filter: brightness(4); transform: scale(1.06); }
-    100% { opacity: 0; filter: brightness(2) blur(10px); transform: scale(1.35) rotate(calc(var(--side) * 14deg)); }
+  @property --burnt {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 0%;
+  }
+  @keyframes burn {
+    from { --burnt: 0%; filter: brightness(1.6); }
+    to { --burnt: 115%; filter: brightness(0.7) sepia(1); }
+  }
+  @keyframes climb {
+    85% { opacity: 1; }
+    to { opacity: 0; transform: translateY(-104%); }
+  }
+  @keyframes flame {
+    from { opacity: 0.9; transform: scale(calc(var(--fs) * 0.8), calc(var(--fs) * 0.55)); }
+    60% { opacity: 1; transform: translateY(-14%) scale(var(--fs), calc(var(--fs) * 1.25)); }
+    to { opacity: 0; transform: translateY(-48%) scale(calc(var(--fs) * 0.35), var(--fs)); }
   }
   @keyframes impact {
     from { opacity: 1; transform: scale(0.1); }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getAllRituals, getCard, getCardCount, lookupFusion } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
 import { STARTER_DECKS } from '../../../shared/decks';
+import { animationMs } from '../../../shared/pacing';
 import type { GameState, MonsterSlot } from '../../../shared/types';
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from './ai';
 import {
@@ -55,10 +56,10 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     expect(getCard(641).level).toBe(5); // Invader of the Throne
   });
 
-  it('validates all 6 starter decks have exactly 40 existing cards', () => {
-    expect(STARTER_DECKS.length).toBe(6);
+  it('validates every starter deck: 40 existing cards, 3 copies at most', () => {
     for (const deck of STARTER_DECKS) {
-      expect(deck.cards.length).toBe(40);
+      expect(deck.cards.length, deck.id).toBe(40);
+      for (const id of new Set(deck.cards)) expect(deck.cards.filter((c) => c === id).length).toBeLessThanOrEqual(3);
       for (const id of deck.cards) {
         expect(() => getCard(id)).not.toThrow();
       }
@@ -343,5 +344,21 @@ describe('Rejected and edge-case plays', () => {
         expect(state.winnerSeat).not.toBeNull();
       }
     }
+  });
+
+  it('AI hides the monsters it plays on their own, like the original rivals', () => {
+    const state = makeDuel();
+    state.players[0].hand = [3, 26, 14, 27, 64]; // Beast-Warriors that do not fuse with each other
+    const play = chooseAiPlay(state, 0)!;
+    expect(play.handIndices).toHaveLength(1);
+    expect(play.faceUp).toBe(false);
+  });
+
+  it('gives the turn clock more time the more there is to watch', () => {
+    const state = makeDuel();
+    playFromHand(state, 0, { handIndices: [0, 1, 2], targetSlot: 2, mode: 'atk' });
+    const fusion = animationMs(drainBeats(state));
+    endTurn(state, 0);
+    expect(fusion).toBeGreaterThan(animationMs(drainBeats(state)));
   });
 });

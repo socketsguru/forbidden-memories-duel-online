@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMessage, RoomErrorCode, ServerMessage } from '../../../shared/protocol';
+import { TURN_DURATION_MS, animationMs } from '../../../shared/pacing';
 import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from '../engine/ai';
 import {
@@ -17,7 +18,6 @@ import {
 
 type Seat = 0 | 1;
 
-const TURN_DURATION_MS = 90_000;
 const RECONNECT_GRACE_MS = 30_000;
 const AI_STEP_DELAY_MS = 700;
 const FINISHED_ROOM_TTL_MS = 60 * 60_000;
@@ -43,6 +43,8 @@ interface StoredRoom {
   tokens: [string, string | null];
   state: GameState;
   turnStartedAt: number;
+  /** When the clients finish showing everything sent so far; a turn's clock waits for it. */
+  animationEndsAt: number;
   /** When each seat lost its last socket; null while connected. */
   awaySince: [number | null, number | null];
   rematchVotes: [boolean, boolean];
@@ -85,7 +87,7 @@ export class DuelRoom extends DurableObject<Env> {
     if (rows.length > 0) {
       const stored = JSON.parse(rows[0].v) as StoredRoom;
       // Rooms saved by an older version cannot be resumed
-      if (stored.awaySince && stored.state.gameId) this.room = stored;
+      if (stored.awaySince && stored.state.gameId) this.room = { ...stored, animationEndsAt: stored.animationEndsAt ?? 0 };
     }
     return this.room;
   }
@@ -113,6 +115,7 @@ export class DuelRoom extends DurableObject<Env> {
       tokens: [config.player0.token, config.player1?.token ?? null],
       state,
       turnStartedAt: Date.now(),
+      animationEndsAt: 0,
       awaySince: [null, null],
       rematchVotes: [false, false],
       alarm: null,
@@ -151,6 +154,8 @@ export class DuelRoom extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ seat } as WsAttachment);
 
+    // Against the machine nobody is waiting, so the clock stops while the player is away
+    if (room.state.mode === 'ai' && room.awaySince[seat] !== null) room.turnStartedAt = Date.now();
     room.awaySince[seat] = null;
     await this.commit(room);
     return new Response(null, { status: 101, webSocket: client });
@@ -159,6 +164,7 @@ export class DuelRoom extends DurableObject<Env> {
   /** Persists the room, schedules whatever must happen next and tells every client about it. */
   private async commit(room: StoredRoom): Promise<void> {
     const beats = drainBeats(room.state);
+    room.animationEndsAt = Math.max(Date.now(), room.animationEndsAt) + animationMs(beats);
     room.alarm = this.nextAlarm(room);
     this.saveRoom(room);
     await this.ctx.storage.setAlarm(room.alarm.at);
@@ -172,7 +178,7 @@ export class DuelRoom extends DurableObject<Env> {
     if (state.status === 'active' && state.players[state.activeSeat].isAi) {
       return { kind: 'ai', at: now + AI_STEP_DELAY_MS };
     }
-    if (state.status === 'active' && state.mode === 'pvp') {
+    if (state.status === 'active' && (state.mode === 'pvp' || room.awaySince[state.activeSeat] === null)) {
       return { kind: 'turn', at: this.turnDeadline(room) };
     }
     return { kind: 'cleanup', at: now + IDLE_ROOM_TTL_MS };
@@ -270,7 +276,7 @@ export class DuelRoom extends DurableObject<Env> {
 
   private passTurn(room: StoredRoom, seat: Seat): void {
     endTurn(room.state, seat);
-    room.turnStartedAt = Date.now();
+    room.turnStartedAt = Math.max(Date.now(), room.animationEndsAt);
   }
 
   /** The rematch starts once both players want it; whoever lost goes first. */

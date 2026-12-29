@@ -1,0 +1,35 @@
+import type { DuelEvent, StateBeat } from './types';
+
+/** Time each player has to finish a turn. */
+export const TURN_DURATION_MS = 60_000;
+
+/** Roughly how long the client takes to show each event; the client's Director owns the exact timing. */
+const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
+  turn: 1000,
+  draw: 800,
+  summon: 600,
+  set: 450,
+  position: 350,
+  star: 0,
+  spell: 1500,
+  trap: 1500,
+  fizzle: 800,
+  terrain: 1400,
+  reveal: 500,
+  stats: 1200,
+  destroy: 1200,
+  seal: 2600,
+  clash: 2700,
+  lp: 1000,
+  end: 500,
+};
+const LINE_UP_MS = 1200;
+const COMBINATION_STEP_MS = 2700;
+
+export function animationMs(beats: Pick<StateBeat, 'event'>[]): number {
+  return beats.reduce(
+    (total, { event }) =>
+      total + (event.kind === 'combine' ? LINE_UP_MS + event.steps.length * COMBINATION_STEP_MS : EVENT_MS[event.kind]),
+    0
+  );
+}

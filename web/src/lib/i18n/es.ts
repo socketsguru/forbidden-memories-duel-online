@@ -74,7 +74,6 @@ export const es = {
 
   duel: {
     disconnected: 'Sin conexión',
-    cannotAttack: 'No puede atacar',
     deckCount: 'Cartas en el mazo',
     rivalHand: 'Cartas en la mano del rival',
     unmute: 'Activar sonido',
@@ -82,7 +81,6 @@ export const es = {
     leave: 'Salir del duelo',
     closeCard: 'Cerrar carta',
     skip: 'Saltar animación',
-    hidden: 'Oculta',
   },
 
   actions: {
@@ -96,8 +94,9 @@ export const es = {
     pass: 'Pasar',
     endTurn: 'Terminar turno',
     directAttack: 'ATAQUE DIRECTO',
-    switchToDefense: 'Cambiar a defensa',
-    switchToAttack: 'Cambiar a ataque',
+    defend: 'Defender',
+    attack: 'Atacar',
+    look: 'Ver',
     placeHere: 'Colocar aquí',
     starBeats: (star: string) => `Vence a ${star}`,
   },
@@ -112,11 +111,14 @@ export const es = {
     yourTurn: 'Tu turno',
     openField: '¡Campo libre! Ataca directo',
     chooseAttacker: 'Elige con quién atacar',
-    chooseAttackerHint: 'O toca ⚔ 🛡 para cambiar su posición',
+    chooseAttackerHint: 'Toca un monstruo tuyo',
     chooseTarget: 'Toca al enemigo que quieres atacar',
     attacksWith: (card: string) => `Ataca ${card}`,
     endingTurn: 'Terminando tu turno',
-    endingTurnHint: 'Toca una carta tuya si aún quieres usarla',
+    endingTurnHint: 'Toca una carta tuya si quieres usarla',
+    sealed: (turns: number) => (turns === 1 ? 'No puedes atacar este turno' : `No puedes atacar por ${turns} turnos`),
+    sealedHint: 'Las espadas de luz detienen a tus monstruos',
+    timeLeft: 'Segundos para terminar el turno',
     firstTurn: 'En el primer turno nadie ataca',
     chooseCard: 'Elige tus cartas',
     chooseCardHint: 'Una, o varias para intentar unirlas',
@@ -226,9 +228,15 @@ export const es = {
     dragons: 'Dragones',
     insects: 'Insectos',
     dinosaurs: 'Dinosaurios',
-    yami: 'Oscuridad',
+    yami: 'Yami',
     aqua: 'Océano',
     warriors: 'Guerreros',
+    fairies: 'Hadas',
+    machines: 'Máquinas',
+    zombies: 'Zombis',
+    beasts: 'Bestias',
+    plants: 'Plantas',
+    rocks: 'Rocas',
   } as Record<string, string>,
 
   terrains: {
@@ -238,7 +246,7 @@ export const es = {
     mountain: 'Montaña',
     sogen: 'Pradera',
     umi: 'Mar',
-    yami: 'Oscuridad',
+    yami: 'Yami',
   } as Record<Terrain, string>,
 
   stars: {

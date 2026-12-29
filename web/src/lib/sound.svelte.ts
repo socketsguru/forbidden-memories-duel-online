@@ -97,8 +97,11 @@ const EFFECTS = {
   },
   set: () => noise({ from: 900, to: 260, duration: 0.14, gain: 0.35 }),
   swirl: () => {
-    tone({ freq: 180, to: 1100, duration: 0.5, type: 'sawtooth', gain: 0.07 });
-    noise({ from: 400, to: 4200, duration: 0.5, gain: 0.16 });
+    // Each lap of the two cards is faster and higher than the last one
+    [0, 0.42, 0.74, 0.98, 1.14].forEach((delay, lap) => {
+      noise({ from: 500 + lap * 300, to: 1800 + lap * 700, duration: 0.3, gain: 0.12 + lap * 0.03, delay });
+    });
+    tone({ freq: 140, to: 1250, duration: 1.3, type: 'sawtooth', gain: 0.07 });
   },
   fusion: () => {
     noise({ from: 6000, to: 700, duration: 0.5, gain: 0.28 });
