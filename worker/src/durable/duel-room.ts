@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ClientMessage, RoomErrorCode, ServerMessage } from '../../../shared/protocol';
 import { TURN_DURATION_MS, animationMs } from '../../../shared/pacing';
 import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
-import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from '../engine/ai';
+import { chooseAiAttack, chooseAiPlay, chooseAiToggle, chooseForcedPlay } from '../engine/ai';
 import {
   activateSetSpell,
   chooseGuardianStar,
@@ -320,7 +320,7 @@ export class DuelRoom extends DurableObject<Env> {
     } else {
       const seat = room.state.activeSeat;
       if (this.openSockets(seat).length === 0) forfeit(room.state, seat, 'disconnect');
-      else this.passTurn(room, seat);
+      else this.expireTurn(room, seat);
     }
     await this.commit(room);
   }
@@ -330,12 +330,9 @@ export class DuelRoom extends DurableObject<Env> {
     const { state } = room;
     const seat = state.activeSeat;
     try {
-      if (!state.playedThisTurn && state.phase === 'play') {
-        const play = chooseAiPlay(state, seat);
-        if (play) {
-          playFromHand(state, seat, play);
-          return;
-        }
+      if (!state.playedThisTurn) {
+        playFromHand(state, seat, chooseAiPlay(state, seat));
+        return;
       }
       const toggleSlot = chooseAiToggle(state, seat);
       if (toggleSlot !== null) {
@@ -351,7 +348,14 @@ export class DuelRoom extends DurableObject<Env> {
       // A bad AI decision must never freeze the duel
       console.error('AI step failed, ending its turn', err);
     }
-    this.passTurn(room, seat);
+    this.expireTurn(room, seat);
+  }
+
+  /** Ends a turn from the outside, playing the mandatory card if its owner never did. */
+  private expireTurn(room: StoredRoom, seat: Seat): void {
+    const { state } = room;
+    if (!state.playedThisTurn) playFromHand(state, seat, chooseForcedPlay(state, seat));
+    if (state.status === 'active') this.passTurn(room, seat);
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {

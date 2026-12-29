@@ -114,7 +114,7 @@
 
 {#if banner}
   {#key banner.id}
-    <button class="banner {banner.tone}" onclick={onSkip} aria-live="polite">
+    <button class="banner {banner.tone}" class:low={banner.low} onclick={onSkip} aria-live="polite">
       <strong>{banner.title}</strong>
       {#if banner.subtitle}<span>{banner.subtitle}</span>{/if}
     </button>
@@ -430,6 +430,9 @@
     background: linear-gradient(90deg, transparent, rgba(8, 5, 14, 0.96) 22% 78%, transparent);
     animation: banner 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
     --tone: #c4b5fd;
+  }
+  .banner.low {
+    top: 82%;
   }
   .banner.me {
     --tone: var(--gold);

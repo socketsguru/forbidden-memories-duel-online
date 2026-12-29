@@ -3,7 +3,6 @@
   import type { SanitizedPlayerView } from '@shared/types';
   import { cubicOut } from 'svelte/easing';
   import { Tween } from 'svelte/motion';
-  import type { LpHit } from '../lib/director.svelte';
   import { t } from '../lib/i18n';
 
   let {
@@ -11,22 +10,19 @@
     mine,
     active,
     connected,
-    hit,
-    cell,
+    hurt,
   }: {
     player: SanitizedPlayerView;
     mine: boolean;
     active: boolean;
     connected: boolean;
-    hit: LpHit | null;
-    /** Lets board effects find this meter on screen. */
-    cell: string;
+    hurt: boolean;
   } = $props();
 
   const lp = Tween.of(() => player.lp, { duration: 700, easing: cubicOut });
 </script>
 
-<div data-cell={cell} class="meter" class:mine class:active class:hurt={hit !== null && hit.delta < 0}>
+<div class="meter" class:mine class:active class:hurt>
   <div class="top">
     <span class="name">{player.name}</span>
     {#if !connected}<span class="off">{t.duel.disconnected}</span>{/if}
@@ -36,11 +32,6 @@
     <div class="bar"><div class="fill" style="width: {(lp.current / STARTING_LP) * 100}%"></div></div>
     <strong>{Math.round(lp.current)}</strong>
   </div>
-  {#if hit}
-    {#key hit.id}
-      <span class="float" class:heal={hit.delta > 0}>{hit.delta > 0 ? '+' : '−'}{Math.abs(hit.delta)}</span>
-    {/key}
-  {/if}
 </div>
 
 <style>
@@ -117,26 +108,5 @@
     line-height: 1.1;
     text-align: right;
     font-variant-numeric: tabular-nums;
-  }
-  .float {
-    position: absolute;
-    right: 8px;
-    top: 0;
-    z-index: 70;
-    font-size: 34px;
-    font-weight: 900;
-    color: #ff5d73;
-    text-shadow: 0 2px 0 #000, 0 0 18px #000;
-    pointer-events: none;
-    animation: float 0.85s ease-out both;
-  }
-  .float.heal {
-    color: #4ade80;
-  }
-  @keyframes float {
-    0% { opacity: 0; transform: translateY(16px) scale(0.6); }
-    25% { opacity: 1; transform: translateY(0) scale(1.25); }
-    70% { opacity: 1; transform: translateY(-4px) scale(1); }
-    100% { opacity: 0; transform: translateY(-16px); }
   }
 </style>

@@ -40,7 +40,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     id: 'insects',
     rivalName: 'Weevil',
     color: '#4ade80',
-    coverCardId: 278, // Petit Moth
+    coverCardId: 56, // Larvae Moth
     cards: [
       ...repeat(56, 3),  // Larvae Moth
       ...repeat(72, 3),  // Cocoon of Evolution
@@ -94,7 +94,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     id: 'yami',
     rivalName: 'Yugi',
     color: '#c084fc',
-    coverCardId: 111, // Doma The Angel of Silence: one wing of each side
+    coverCardId: 83, // Castle of Dark Illusions: the sign on it reads "yami"
     cards: [
       ...repeat(35, 2),  // Dark Magician
       ...repeat(22, 2),  // Summoned Skull
@@ -102,7 +102,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(175, 3), // Ancient Brain
       ...repeat(85, 2),  // King of Yamimakai
       ...repeat(6, 2),   // Feral Imp
-      ...repeat(111, 1), // Doma The Angel of Silence
+      ...repeat(83, 1),  // Castle of Dark Illusions
       ...repeat(16, 2),  // Time Wizard
       ...repeat(7, 2),   // Winged Dragon #1 (ritual tribute)
       ...repeat(417, 2), // Blast Juggler (ritual tribute)
@@ -301,7 +301,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     id: 'plants',
     rivalName: 'Mai',
     color: '#34d399',
-    coverCardId: 158,
+    coverCardId: 489, // Barrel Lily
     cards: [
       ...repeat(594, 3), // Rose Spectre of Dunn
       ...repeat(638, 2), // Queen of Autumn Leaves

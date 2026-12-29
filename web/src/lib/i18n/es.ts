@@ -81,6 +81,7 @@ export const es = {
     leave: 'Salir del duelo',
     closeCard: 'Cerrar carta',
     skip: 'Saltar animación',
+    turnsLeft: (turns: number) => (turns === 1 ? 'último turno' : `${turns} turnos`),
   },
 
   actions: {
@@ -91,7 +92,6 @@ export const es = {
     rivalSees: 'Tu rival la ve',
     rivalDoesNotSee: 'Tu rival no la ve',
     activate: 'Activar',
-    pass: 'Pasar',
     endTurn: 'Terminar turno',
     directAttack: 'ATAQUE DIRECTO',
     defend: 'Defender',
@@ -122,6 +122,7 @@ export const es = {
     firstTurn: 'En el primer turno nadie ataca',
     chooseCard: 'Elige tus cartas',
     chooseCardHint: 'Una, o varias para intentar unirlas',
+    chooseCardHurry: 'Si no eliges, se coloca una por ti',
     placeCard: 'Colócala en tu campo',
     placeCards: (count: number) => `Coloca tus ${count} cartas en el campo`,
     placeCardsHint: '¿Qué saldrá?',

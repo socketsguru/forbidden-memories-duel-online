@@ -10,6 +10,8 @@ interface ToneOptions {
   type?: OscillatorType;
   gain?: number;
   delay?: number;
+  /** Seconds at full volume before fading out; without it a sound is just a short hit. */
+  hold?: number;
 }
 
 interface NoiseOptions {
@@ -18,6 +20,7 @@ interface NoiseOptions {
   duration: number;
   gain?: number;
   delay?: number;
+  hold?: number;
   filter?: BiquadFilterType;
 }
 
@@ -47,27 +50,28 @@ export function unlockAudio(): void {
   if (context.state === 'suspended') void context.resume();
 }
 
-function envelope(start: number, duration: number, peak: number): GainNode {
+function envelope(start: number, duration: number, peak: number, hold = 0): GainNode {
   const gain = context!.createGain();
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+  if (hold > 0) gain.gain.setValueAtTime(peak, start + hold);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   gain.connect(master!);
   return gain;
 }
 
-function tone({ freq, to = freq, duration, type = 'sine', gain = 0.3, delay = 0 }: ToneOptions): void {
+function tone({ freq, to = freq, duration, type = 'sine', gain = 0.3, delay = 0, hold }: ToneOptions): void {
   const start = context!.currentTime + delay;
   const osc = context!.createOscillator();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, start);
   osc.frequency.exponentialRampToValueAtTime(to, start + duration);
-  osc.connect(envelope(start, duration, gain));
+  osc.connect(envelope(start, duration, gain, hold));
   osc.start(start);
   osc.stop(start + duration);
 }
 
-function noise({ from, to, duration, gain = 0.3, delay = 0, filter = 'bandpass' }: NoiseOptions): void {
+function noise({ from, to, duration, gain = 0.3, delay = 0, hold, filter = 'bandpass' }: NoiseOptions): void {
   const start = context!.currentTime + delay;
   const source = context!.createBufferSource();
   source.buffer = noiseBuffer;
@@ -76,13 +80,20 @@ function noise({ from, to, duration, gain = 0.3, delay = 0, filter = 'bandpass' 
   biquad.type = filter;
   biquad.frequency.setValueAtTime(from, start);
   biquad.frequency.exponentialRampToValueAtTime(to, start + duration);
-  source.connect(biquad).connect(envelope(start, duration, gain));
+  source.connect(biquad).connect(envelope(start, duration, gain, hold));
   source.start(start);
   source.stop(start + duration);
 }
 
 function chord(freqs: number[], spacing: number, options: Omit<ToneOptions, 'freq' | 'delay'>): void {
   freqs.forEach((freq, i) => tone({ ...options, freq, delay: i * spacing }));
+}
+
+/** A blast with body: the roar stays in the range small speakers can play. */
+function boom(gain: number, duration: number): void {
+  noise({ from: 2600, to: 260, duration, gain, hold: duration * 0.25, filter: 'lowpass' });
+  noise({ from: 700, to: 180, duration: duration * 1.3, gain: gain * 1.1, hold: duration * 0.35 });
+  tone({ freq: 170, to: 55, duration: duration * 0.8, type: 'triangle', gain: gain * 0.7, hold: 0.08 });
 }
 
 const EFFECTS = {
@@ -113,23 +124,47 @@ const EFFECTS = {
     chord([311, 294, 220], 0.09, { duration: 0.4, type: 'sawtooth', gain: 0.12 });
     noise({ from: 200, to: 2600, duration: 0.32, gain: 0.22 });
   },
+  // One bolt: the crack first, then the roar that overlaps with the next one
   thunder: () => {
-    for (let i = 0; i < 3; i++) {
-      noise({ from: 7000, to: 900, duration: 0.16, gain: 0.55, delay: 0.46 + i * 0.13, filter: 'highpass' });
-      noise({ from: 700, to: 50, duration: 0.8, gain: 0.7, delay: 0.5 + i * 0.13, filter: 'lowpass' });
+    noise({ from: 2400, to: 700, duration: 0.24, gain: 0.8, hold: 0.05 });
+    tone({ freq: 1500, to: 90, duration: 0.2, type: 'sawtooth', gain: 0.3 });
+    boom(0.85, 1.05);
+  },
+  explosion: () => boom(0.9, 1.1),
+  vortex: () => {
+    noise({ from: 200, to: 1100, duration: 2.4, gain: 1, hold: 1.5 });
+    tone({ freq: 95, to: 260, duration: 2.4, type: 'sawtooth', gain: 0.2, hold: 1.4 });
+    tone({ freq: 99, to: 275, duration: 2.4, type: 'sawtooth', gain: 0.2, hold: 1.4 });
+  },
+  swallow: () => {
+    tone({ freq: 760, to: 110, duration: 0.4, type: 'triangle', gain: 0.4 });
+    noise({ from: 2200, to: 300, duration: 0.36, gain: 0.5 });
+  },
+  // Rises while the fireballs cross the table
+  fire: () => {
+    noise({ from: 240, to: 1300, duration: 1.05, gain: 1.1, hold: 0.75 });
+    noise({ from: 300, to: 800, duration: 1, gain: 0.8, hold: 0.6, filter: 'lowpass' });
+    tone({ freq: 70, to: 210, duration: 0.95, type: 'sawtooth', gain: 0.16, hold: 0.6 });
+  },
+  wind: () => {
+    noise({ from: 350, to: 2400, duration: 1.1, gain: 0.8, hold: 0.5 });
+    noise({ from: 1800, to: 500, duration: 1.2, gain: 0.6, delay: 0.5, hold: 0.3 });
+  },
+  // Five blades: each one whistles down and rings as it hits the table
+  swords: () => {
+    for (let blade = 0; blade < 5; blade++) {
+      const lands = 0.4 + blade * 0.16;
+      tone({ freq: 2600, to: 900, duration: 0.24, gain: 0.12, delay: lands - 0.22 });
+      noise({ from: 3400, to: 500, duration: 0.2, gain: 0.7, delay: lands });
+      tone({ freq: 1320 + blade * 110, duration: 0.8, type: 'triangle', gain: 0.2, delay: lands });
+      tone({ freq: 2090 + blade * 170, duration: 0.6, gain: 0.12, delay: lands });
     }
   },
-  vortex: () => {
-    tone({ freq: 220, to: 32, duration: 1.4, type: 'sawtooth', gain: 0.16 });
-    noise({ from: 2400, to: 80, duration: 1.4, gain: 0.4, filter: 'lowpass' });
+  curse: () => {
+    tone({ freq: 520, to: 130, duration: 0.5, type: 'sawtooth', gain: 0.22, hold: 0.08 });
+    tone({ freq: 780, to: 196, duration: 0.5, type: 'triangle', gain: 0.3, hold: 0.08 });
+    noise({ from: 1400, to: 300, duration: 0.4, gain: 0.4 });
   },
-  fire: () => {
-    noise({ from: 400, to: 2400, duration: 0.55, gain: 0.3 });
-    noise({ from: 1600, to: 60, duration: 0.7, gain: 0.7, delay: 0.52, filter: 'lowpass' });
-  },
-  wind: () => noise({ from: 300, to: 3600, duration: 1, gain: 0.4 }),
-  swords: () => chord([1760, 2093, 2349, 2637, 3136], 0.13, { duration: 0.35, type: 'triangle', gain: 0.14 }),
-  beam: () => chord([392, 587, 784, 1175], 0.07, { duration: 0.9, type: 'triangle', gain: 0.15 }),
   buff: () => tone({ freq: 380, to: 980, duration: 0.32, type: 'triangle', gain: 0.24 }),
   debuff: () => tone({ freq: 620, to: 180, duration: 0.36, type: 'triangle', gain: 0.24 }),
   flip: () => noise({ from: 700, to: 2600, duration: 0.12, gain: 0.28 }),
@@ -147,7 +182,15 @@ const EFFECTS = {
     tone({ freq: 240, to: 70, duration: 0.3, type: 'square', gain: 0.13 });
     for (let i = 0; i < 6; i++) tone({ freq: 900 - i * 60, duration: 0.05, type: 'square', gain: 0.05, delay: i * 0.07 });
   },
-  heal: () => chord([523, 698, 880, 1047], 0.07, { duration: 0.35, gain: 0.16 }),
+  heal: () => {
+    chord([523, 659, 784, 1047, 1319, 1568], 0.09, { duration: 0.9, type: 'triangle', gain: 0.26, hold: 0.1 });
+    noise({ from: 3000, to: 7000, duration: 1.1, gain: 0.14, hold: 0.4 });
+  },
+  /** The heavy table turning around. */
+  spin: () => {
+    noise({ from: 260, to: 620, duration: 1.1, gain: 0.7, hold: 0.55 });
+    noise({ from: 900, to: 160, duration: 0.3, gain: 0.8, delay: 0.98, filter: 'lowpass' });
+  },
   myTurn: () => chord([440, 660, 880], 0.08, { duration: 0.4, type: 'triangle', gain: 0.2 }),
   oppTurn: () => chord([330, 262], 0.12, { duration: 0.35, type: 'triangle', gain: 0.18 }),
   tick: () => tone({ freq: 1000, duration: 0.05, type: 'square', gain: 0.07 }),

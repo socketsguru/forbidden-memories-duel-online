@@ -404,6 +404,11 @@ function assertActiveTurn(state: GameState, seat: Seat): void {
   if (state.activeSeat !== seat) throw new Error('Not your turn');
 }
 
+/** Every turn costs at least one card, like in the original: that is how decks run out. */
+function assertPlayed(state: GameState): void {
+  if (!state.playedThisTurn) throw new Error('You must play a card first');
+}
+
 function assertSlot(slot: number): void {
   if (!Number.isInteger(slot) || slot < 0 || slot >= BOARD_SLOTS) throw new Error('Invalid slot');
 }
@@ -536,6 +541,7 @@ export function chooseGuardianStar(state: GameState, seat: Seat, slotIndex: numb
 
 export function attack(state: GameState, seat: Seat, attackerSlot: number, targetSlot: number | 'direct'): void {
   assertActiveTurn(state, seat);
+  assertPlayed(state);
   if (state.turnNumber === 1) throw new Error('Cannot attack on Turn 1');
 
   const player = state.players[seat];
@@ -632,6 +638,7 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
 
 export function endTurn(state: GameState, seat: Seat): void {
   assertActiveTurn(state, seat);
+  assertPlayed(state);
 
   const endingPlayer = state.players[seat];
   if (endingPlayer.remainingTurnsNoAttack > 0) {

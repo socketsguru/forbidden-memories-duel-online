@@ -52,8 +52,19 @@ function visiblePower(state: GameState, slot: MonsterSlot, starBonus = 0): numbe
   return slot.mode === 'atk' ? stats.atk : stats.def;
 }
 
-/** Returns null when there is no legal play, so the caller can move on to the battle. */
-export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload | null {
+/** A legal play for whoever has no better idea: the first card that fits in an empty zone, face down. */
+export function chooseForcedPlay(state: GameState, seat: 0 | 1): PlayPayload {
+  const { hand, monsters, magicTraps } = state.players[seat];
+  const emptySlot = SLOT_FILL_ORDER.find((slot) => monsters[slot] === null);
+  const hasMagicRoom = magicTraps.includes(null);
+  const fits = (id: number) => (getCard(id).category === 'monster' ? emptySlot !== undefined : hasMagicRoom);
+  const index = Math.max(0, hand.findIndex(fits));
+  // With no room left, the new card takes the place of an old one
+  const place = getCard(hand[index]).category === 'monster' ? { targetSlot: emptySlot ?? 0 } : hasMagicRoom ? {} : { mtSlot: 0 };
+  return { handIndices: [index], mode: 'atk', faceUp: false, ...place };
+}
+
+export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
   const me = state.players[seat];
   const opp = state.players[seat === 0 ? 1 : 0];
   const difficulty = state.aiDifficulty;
@@ -185,12 +196,7 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload | null 
     });
   }
 
-  if (candidates.length === 0) {
-    // Nothing useful: stash any non-monster card, or skip the play
-    const spare = me.hand.findIndex((id) => getCard(id).category !== 'monster');
-    if (spare === -1 || myMtEmpty === -1) return null;
-    return { handIndices: [spare], mode: 'atk', faceUp: false };
-  }
+  if (candidates.length === 0) return chooseForcedPlay(state, seat);
 
   candidates.sort((a, b) => b.score - a.score);
   const chosenIdx = pickImperfectIndex(candidates.length, difficulty);

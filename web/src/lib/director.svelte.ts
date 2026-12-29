@@ -5,7 +5,7 @@ import {
   MAGIC_HEAL_AMOUNTS,
 } from '@shared/catalog';
 import type { ClashEvent, CombinationStep, DuelEvent, PlayerView, SlotRef, ViewBeat } from '@shared/types';
-import { FX, type FxKind } from './field-fx';
+import { FX, type FxKind, totalTime } from './field-fx';
 import { describeEffect, describeTerrain, getArtUrl, terrainName } from './game-data';
 import { t } from './i18n';
 import { type SoundName, playSound } from './sound.svelte';
@@ -35,6 +35,8 @@ export interface Banner {
   title: string;
   subtitle?: string;
   tone: 'me' | 'opp' | 'neutral';
+  /** Shown under the board, to leave it in sight. */
+  low?: boolean;
 }
 
 export interface LpHit {
@@ -54,18 +56,18 @@ const ORBIT_MS = 1300;
 const FX_BY_CARD: Record<number, FxKind> = {
   336: 'vortex', // Dark Hole
   337: 'lightning', // Raigeki
-  661: 'curse', // Crush Card
+  661: 'burst', // Crush Card
   672: 'wind', // Harpie's Feather Duster
 };
-const FX_SOUNDS: Record<FxKind, SoundName> = {
-  lightning: 'thunder',
-  vortex: 'vortex',
-  fire: 'fire',
-  heal: 'heal',
-  wind: 'wind',
-  beam: 'beam',
-  curse: 'debuff',
-  blast: 'strike',
+/** `cast` sounds once when the effect starts, `hit` every time it strikes a target. */
+const FX_SOUNDS: Record<FxKind, { cast?: SoundName; hit?: SoundName }> = {
+  lightning: { hit: 'thunder' },
+  vortex: { cast: 'vortex', hit: 'swallow' },
+  fire: { cast: 'fire', hit: 'explosion' },
+  heal: { cast: 'heal' },
+  wind: { cast: 'wind', hit: 'flip' },
+  curse: { hit: 'curse' },
+  burst: { hit: 'explosion' },
 };
 
 function fxForCard(cardId: number): FxKind | null {
@@ -73,7 +75,7 @@ function fxForCard(cardId: number): FxKind | null {
   if (MAGIC_BURN_AMOUNTS[cardId]) return 'fire';
   if (MAGIC_HEAL_AMOUNTS[cardId]) return 'heal';
   if (MAGIC_DEBUFF_AMOUNTS[cardId]) return 'curse';
-  if (MAGIC_DESTROY_BY_TYPE[cardId]) return 'beam';
+  if (MAGIC_DESTROY_BY_TYPE[cardId]) return 'burst';
   return null;
 }
 
@@ -105,7 +107,8 @@ export class Director {
   lpHit = $state.raw<LpHit | null>(null);
   slotFx = $state.raw<Record<string, SlotFx>>({});
   fieldFx = $state.raw<FieldFxScene | null>(null);
-  shaking = $state(false);
+  /** Goes up with every hit that shakes the table. */
+  shakes = $state(0);
   busy = $state(false);
 
   private queue: Update[] = [];
@@ -183,24 +186,38 @@ export class Director {
     this.banner = null;
   }
 
-  /** Strikes the given cells with the pending effect and returns once the hit lands. */
-  private async castPendingFx(cells: string[]): Promise<void> {
+  /**
+   * Strikes the given cells one by one with the pending effect, marking each as it is hit.
+   * Returns after the last hit, or false right away when no effect was pending.
+   */
+  private async castPendingFx(cells: string[], mark?: SlotFx): Promise<boolean> {
     const kind = this.pendingFx;
     this.pendingFx = null;
-    if (!kind) return;
+    if (!kind) return false;
     const id = this.nextId++;
+    const { cast, hit } = FX_SOUNDS[kind];
     this.fieldFx = { id, kind, cells };
-    playSound(FX_SOUNDS[kind]);
     setTimeout(() => {
       if (this.fieldFx?.id === id) this.fieldFx = null;
-    }, FX[kind].totalMs);
+    }, totalTime(kind, cells.length));
+
+    if (cast) playSound(cast);
     await this.wait(FX[kind].impactMs);
-    this.shaking = kind !== 'heal';
-    setTimeout(() => (this.shaking = false), 400);
+    for (const [i, cell] of cells.entries()) {
+      if (i > 0) await this.wait(FX[kind].stepMs);
+      if (hit) playSound(hit);
+      if (mark) this.slotFx = { ...this.slotFx, [cell]: mark };
+      if (kind !== 'heal') this.shakes++;
+    }
+    return true;
   }
 
-  private async markSlots(keys: string[], fx: SlotFx, ms: number): Promise<void> {
-    this.slotFx = Object.fromEntries(keys.map((key) => [key, fx]));
+  /** Shows the pending effect on the cells, or just the plain mark and its sound. */
+  private async strikeSlots(cells: string[], fx: SlotFx, sound: SoundName, ms: number): Promise<void> {
+    if (!(await this.castPendingFx(cells, fx))) {
+      playSound(sound);
+      this.slotFx = Object.fromEntries(cells.map((cell) => [cell, fx]));
+    }
     await this.wait(ms);
     this.slotFx = {};
   }
@@ -213,10 +230,15 @@ export class Director {
         const mine = isMine(event.seat);
         this.view = view;
         this.pendingFx = null;
+        playSound('spin');
         playSound(mine ? 'myTurn' : 'oppTurn');
         await this.showBanner(
-          { title: mine ? t.banner.yourTurn : t.banner.rivalTurn(view.players[event.seat].name), tone: mine ? 'me' : 'opp' },
-          950
+          {
+            title: mine ? t.banner.yourTurn : t.banner.rivalTurn(view.players[event.seat].name),
+            tone: mine ? 'me' : 'opp',
+            low: true,
+          },
+          1150
         );
         break;
       }
@@ -266,7 +288,7 @@ export class Director {
         await this.wait(1300);
         this.scene = null;
         this.view = view;
-        this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? 'blast') : fxForCard(event.cardId);
+        this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? 'burst') : fxForCard(event.cardId);
         break;
       case 'fizzle':
         this.view = view;
@@ -284,25 +306,28 @@ export class Director {
         break;
       case 'reveal':
         this.view = view;
-        playSound('flip');
-        await this.markSlots(event.targets.map((target) => slotKey(target)), 'flip', 480);
+        await this.strikeSlots(event.targets.map((target) => slotKey(target)), 'flip', 'flip', 480);
         break;
-      case 'stats':
-        await this.castPendingFx(event.targets.map((target) => slotKey(target)));
-        this.view = view;
-        playSound(event.delta < 0 ? 'debuff' : 'buff');
-        await this.markSlots(event.targets.map((target) => slotKey(target)), event.delta < 0 ? 'debuff' : 'buff', 750);
-        break;
-      case 'destroy':
-        await this.castPendingFx(event.targets.map((target) => slotKey(target, event.zone)));
-        playSound('shatter');
-        await this.markSlots(event.targets.map((target) => slotKey(target, event.zone)), 'dying', 560);
+      case 'stats': {
+        const fx = event.delta < 0 ? 'debuff' : 'buff';
+        // Without a spell to show, the new numbers change together with the glow
+        if (!this.pendingFx) this.view = view;
+        await this.strikeSlots(event.targets.map((target) => slotKey(target)), fx, fx, 750);
         this.view = view;
         break;
+      }
+      case 'destroy': {
+        const cells = event.targets.map((target) => slotKey(target, event.zone));
+        // Raigeki sweeps the whole row: five bolts, one per zone
+        const row = [0, 1, 2, 3, 4].map((slot) => slotKey({ seat: event.targets[0].seat, slot }));
+        await this.strikeSlots(this.pendingFx === 'lightning' ? row : cells, 'dying', 'shatter', 560);
+        this.view = view;
+        break;
+      }
       case 'seal':
         this.view = view;
         playSound('swords');
-        await this.wait(1100);
+        await this.wait(1500);
         await this.showBanner(
           {
             title: isMine(event.seat) ? t.banner.youAreSealed : t.banner.rivalIsSealed(view.players[event.seat].name),
@@ -317,14 +342,13 @@ export class Director {
         this.view = view;
         break;
       case 'lp':
-        if (event.delta !== 0) await this.castPendingFx([`lp-${event.seat}`]);
+        if (event.delta !== 0) await this.castPendingFx([`side-${event.seat}`]);
         this.view = view;
         if (event.delta === 0) break;
         playSound(event.delta < 0 ? 'damage' : 'heal');
         this.lpHit = { id: this.nextId++, seat: event.seat, delta: event.delta };
-        this.shaking = event.delta < 0;
-        await this.wait(850);
-        this.shaking = false;
+        if (event.delta < 0) this.shakes++;
+        await this.wait(1050);
         this.lpHit = null;
         break;
       case 'end':

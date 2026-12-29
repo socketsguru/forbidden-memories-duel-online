@@ -5,7 +5,7 @@ export const TURN_DURATION_MS = 60_000;
 
 /** Roughly how long the client takes to show each event; the client's Director owns the exact timing. */
 const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
-  turn: 1000,
+  turn: 1300,
   draw: 800,
   summon: 600,
   set: 450,
@@ -17,10 +17,10 @@ const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
   terrain: 1400,
   reveal: 500,
   stats: 1200,
-  destroy: 1200,
-  seal: 2600,
+  destroy: 1800,
+  seal: 2900,
   clash: 2700,
-  lp: 1000,
+  lp: 1400,
   end: 500,
 };
 const LINE_UP_MS = 1200;

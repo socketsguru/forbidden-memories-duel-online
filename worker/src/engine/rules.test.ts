@@ -4,7 +4,7 @@ import { resolveCombination } from '../../../shared/combination';
 import { STARTER_DECKS } from '../../../shared/decks';
 import { animationMs } from '../../../shared/pacing';
 import type { GameState, MonsterSlot } from '../../../shared/types';
-import { chooseAiAttack, chooseAiPlay, chooseAiToggle } from './ai';
+import { chooseAiAttack, chooseAiPlay, chooseAiToggle, chooseForcedPlay } from './ai';
 import {
   activateSetSpell,
   attack,
@@ -38,6 +38,12 @@ function makeMonster(cardId: number, overrides: Partial<MonsterSlot> = {}): Mons
     attackedThisTurn: false,
     ...overrides,
   };
+}
+
+/** Ends a turn whose mandatory card does not matter to the test. */
+function skipTurn(state: GameState, seat: 0 | 1): void {
+  state.playedThisTurn = true;
+  endTurn(state, seat);
 }
 
 function makeDuel(): GameState {
@@ -162,6 +168,7 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     endTurn(state, 1);
 
     // Attack hits Widespread Ruin first!
+    state.playedThisTurn = true;
     attack(state, 0, 0, 0);
     expect(state.players[0].monsters[0]).toBeNull();
     expect(state.players[1].magicTraps[0]).toBeNull();
@@ -200,10 +207,8 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
       player0: { id: 'p0', name: 'Human', deckId: 'dragons' },
       player1: { id: 'ai', name: 'Bot', deckId: 'insects' },
     });
-    endTurn(state, 0);
-    const play = chooseAiPlay(state, 1);
-    if (!play) throw new Error('A fresh AI hand always has a play');
-    playFromHand(state, 1, play);
+    skipTurn(state, 0);
+    playFromHand(state, 1, chooseAiPlay(state, 1));
     const atk = chooseAiAttack(state, 1);
     if (atk) {
       attack(state, 1, atk.attackerSlot, atk.targetSlot);
@@ -221,6 +226,7 @@ describe('Presentation beats', () => {
     state.players[0].monsters[0] = makeMonster(1); // Blue-eyes, 3000
     state.players[1].monsters[2] = makeMonster(4); // Baby Dragon, 1200
     state.turnNumber = 2;
+    state.playedThisTurn = true;
     attack(state, 0, 0, 2);
 
     const beats = drainBeats(state);
@@ -299,7 +305,7 @@ describe('Rejected and edge-case plays', () => {
     expect(sanitizeForPlayer(state, 1, ROOM).players[0].monsters[2]?.starOpen).toBe(false);
     expect(() => chooseGuardianStar(state, 0, 2, 'Nope')).toThrow();
     endTurn(state, 0);
-    endTurn(state, 1);
+    skipTurn(state, 1);
     expect(() => chooseGuardianStar(state, 0, 2, first)).toThrow();
   });
 
@@ -324,12 +330,9 @@ describe('Rejected and edge-case plays', () => {
         while (state.status === 'active') {
           expect(++steps).toBeLessThan(2000);
           const seat = state.activeSeat;
-          if (!state.playedThisTurn && state.phase === 'play') {
-            const play = chooseAiPlay(state, seat);
-            if (play) {
-              playFromHand(state, seat, play);
-              continue;
-            }
+          if (!state.playedThisTurn) {
+            playFromHand(state, seat, chooseAiPlay(state, seat));
+            continue;
           }
           const toggle = chooseAiToggle(state, seat);
           if (toggle !== null) {
@@ -349,9 +352,35 @@ describe('Rejected and edge-case plays', () => {
   it('AI hides the monsters it plays on their own, like the original rivals', () => {
     const state = makeDuel();
     state.players[0].hand = [3, 26, 14, 27, 64]; // Beast-Warriors that do not fuse with each other
-    const play = chooseAiPlay(state, 0)!;
+    const play = chooseAiPlay(state, 0);
     expect(play.handIndices).toHaveLength(1);
     expect(play.faceUp).toBe(false);
+  });
+
+  it('makes every turn cost a card before attacking or ending it', () => {
+    const state = makeDuel();
+    state.players[0].monsters[0] = makeMonster(1);
+    state.turnNumber = 3;
+    expect(() => endTurn(state, 0)).toThrow(/play a card/);
+    expect(() => attack(state, 0, 0, 'direct')).toThrow(/play a card/);
+    playFromHand(state, 0, chooseForcedPlay(state, 0));
+    endTurn(state, 0);
+    expect(state.activeSeat).toBe(1);
+  });
+
+  it('always finds a legal forced play, even with every zone taken', () => {
+    const fullBoard = [2, 5, 26, 30, 35].map((id) => makeMonster(id));
+    for (const hand of [[1, 1, 1, 1, 1], [337, 337, 337, 337, 337], [301, 686, 721, 330, 348]]) {
+      const state = makeDuel();
+      const [player] = state.players;
+      player.hand = [...hand];
+      player.monsters = structuredClone(fullBoard);
+      player.magicTraps = [0, 1, 2, 3, 4].map((i) => ({ uid: `t${i}`, cardId: 686, faceUp: false }));
+      playFromHand(state, 0, chooseForcedPlay(state, 0));
+      expect(player.hand).toHaveLength(4);
+      endTurn(state, 0);
+      expect(state.activeSeat).toBe(1);
+    }
   });
 
   it('gives the turn clock more time the more there is to watch', () => {

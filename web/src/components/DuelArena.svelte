@@ -37,6 +37,8 @@
   const CLOCK_URGENT_SECONDS = 10;
   const DRAG_START_PX = 9;
   const HOLD_TO_VIEW_MS = 450;
+  const SPIN_MS = 1200;
+  const SWORDS_ID = 348;
 
   type Zone = 'monsters' | 'magicTraps';
 
@@ -46,11 +48,11 @@
   let drag = $state<{ idx: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
   /** My card on the board that is showing its options. */
   let focus = $state<{ zone: Zone; slot: number } | null>(null);
-  let skippedPlay = $state(false);
   /** Every touch restarts the countdown that ends an idle turn. */
   let touches = $state(0);
   let viewedId = $state<number | null>(null);
   let hoveredId = $state<number | null>(null);
+  let arenaEl = $state<HTMLElement>();
   let boardEl = $state<HTMLElement>();
   let confirmingExit = $state(false);
   let now = $state(Date.now());
@@ -60,7 +62,7 @@
   const opp = $derived(view.players[oppSeat]);
   const myTurn = $derived(view.status === 'active' && view.activeSeat === view.yourSeat);
   const canAct = $derived(myTurn && !director.busy && !awaitingServer);
-  const playStep = $derived(view.phase === 'play' && !view.playedThisTurn && !skippedPlay);
+  const playStep = $derived(view.phase === 'play' && !view.playedThisTurn);
   const canPlay = $derived(canAct && playStep);
   const canBattle = $derived(view.turnNumber > 1 && me.remainingTurnsNoAttack === 0);
   const handIsLive = $derived(canPlay && placing === null);
@@ -69,7 +71,6 @@
   $effect(() => {
     void view.gameId;
     void view.turnNumber;
-    skippedPlay = false;
     focus = null;
   });
 
@@ -89,15 +90,36 @@
     };
   });
 
-  // --- The camera swings around the board when the turn changes hands ---
+  // --- The table turns half a circle with every turn, so whoever plays always has their cards in front ---
+  const turned = $derived(view.activeSeat !== view.yourSeat);
+  let wasTurned: boolean | null = null;
   $effect(() => {
-    void view.activeSeat;
-    if (!boardEl || view.turnNumber === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const side = view.activeSeat === view.yourSeat ? 1 : -1;
-    boardEl.animate([{ transform: `rotateX(40deg) rotateZ(${side * 9}deg) scale(0.88)`, offset: 0.45 }], {
-      duration: 1000,
-      easing: 'ease-in-out',
-    });
+    const changed = wasTurned !== null && wasTurned !== turned;
+    wasTurned = turned;
+    if (!changed || !boardEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The rows have already swapped places: starting half a circle back looks exactly like before the swap
+    const tilt = getComputedStyle(boardEl).getPropertyValue('--tilt');
+    const timing = { duration: SPIN_MS, easing: 'cubic-bezier(0.5, 0, 0.25, 1)' };
+    boardEl.animate(
+      [
+        { transform: `rotateX(${tilt}) rotateZ(180deg) scale(1)` },
+        { transform: `rotateX(calc(${tilt} + 14deg)) rotateZ(90deg) scale(0.66)` },
+        { transform: `rotateX(${tilt}) rotateZ(0deg) scale(1)` },
+      ],
+      timing
+    );
+    // Cards turn the other way at the same pace, so they can be read all along
+    for (const el of boardEl.querySelectorAll('.field-card, .spot, .middle > *')) {
+      el.animate({ rotate: ['-180deg', '0deg'] }, timing);
+    }
+  });
+
+  $effect(() => {
+    if (director.shakes === 0) return;
+    arenaEl?.animate(
+      { transform: ['none', 'translate(-9px, 4px)', 'translate(8px, -5px)', 'translate(-6px, 3px)', 'none'] },
+      { duration: 380, easing: 'ease-out' }
+    );
   });
 
   // --- Turn clock ---
@@ -332,7 +354,10 @@
   });
 
   function playGuide(): { title: string; detail?: string } {
-    if (!hasSelection) return { title: t.guide.chooseCard, detail: t.guide.chooseCardHint };
+    if (!hasSelection) {
+      const hurry = secondsLeft !== null && secondsLeft <= CLOCK_URGENT_SECONDS;
+      return { title: t.guide.chooseCard, detail: hurry ? t.guide.chooseCardHurry : t.guide.chooseCardHint };
+    }
     if (placing) return { title: t.guide.chooseFace };
     if (!single) return { title: t.guide.placeCards(selectedIds.length), detail: t.guide.placeCardsHint };
     return {
@@ -451,7 +476,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="arena"
-  class:shake={director.shaking}
+  bind:this={arenaEl}
   onpointerdown={touchArena}
   onpointerover={hover}
   oncontextmenu={(e) => viewCard(cardUnder(e)?.card) && e.preventDefault()}
@@ -462,8 +487,7 @@
       mine={false}
       active={!myTurn && view.status === 'active'}
       connected={view.connected[oppSeat]}
-      cell="lp-{oppSeat}"
-      hit={director.lpHit?.seat === oppSeat ? director.lpHit : null}
+      hurt={director.lpHit?.seat === oppSeat && director.lpHit.delta < 0}
     />
     <div class="rival-hand" title={t.duel.rivalHand}>
       {#each { length: opp.handCount } as _, i (i)}<i></i>{/each}
@@ -483,15 +507,18 @@
   </header>
 
   <main>
-    <div class="board" bind:this={boardEl}>
+    <div class="board" class:turned bind:this={boardEl}>
       <div class="surface">
         {#key view.terrain}
           <div class="ground" style="background-image: url(/terrain/{view.terrain}.webp)"></div>
         {/key}
       </div>
-      <div class="edge"></div>
+      <div class="edge near"></div>
+      <div class="edge far"></div>
+      <div class="edge left"></div>
+      <div class="edge right"></div>
       <div class="lane">{#each opp.magicTraps as card, i}{@render magic(card, i, false)}{/each}</div>
-      <div class="lane">
+      <div class="lane" data-cell="side-{oppSeat}">
         {#each opp.monsters as mon, i}{@render monster(mon, i, false)}{/each}
         <LightSwords turns={opp.remainingTurnsNoAttack} />
       </div>
@@ -499,13 +526,23 @@
         {#if view.terrain !== 'normal'}
           <span class="terrain"><b>{terrainName(view.terrain)}</b> {describeTerrain(view.terrain)}</span>
         {/if}
+        {#each [opp, me].filter((p) => p.remainingTurnsNoAttack > 0) as sealed}
+          <span class="terrain"><b>{cardName(SWORDS_ID)}</b> · {t.duel.turnsLeft(sealed.remainingTurnsNoAttack)}</span>
+        {/each}
       </div>
-      <div class="lane">
+      <div class="lane" data-cell="side-{view.yourSeat}">
         {#each me.monsters as mon, i}{@render monster(mon, i, true)}{/each}
         <LightSwords turns={me.remainingTurnsNoAttack} />
       </div>
       <div class="lane">{#each me.magicTraps as card, i}{@render magic(card, i, true)}{/each}</div>
     </div>
+    {#if director.lpHit}
+      {#key director.lpHit.id}
+        <div class="lp-number" class:gain={director.lpHit.delta > 0}>
+          {director.lpHit.delta > 0 ? '+' : '−'}{Math.abs(director.lpHit.delta)}
+        </div>
+      {/key}
+    {/if}
     {#if attacker && oppIsOpen}
       <button class="direct" onclick={() => attackTarget('direct')}>
         ⚔ {t.actions.directAttack} <b>−{monsterStats(view.terrain, attacker)!.atk}</b>
@@ -538,8 +575,7 @@
       mine
       active={myTurn}
       connected={view.connected[view.yourSeat]}
-      cell="lp-{view.yourSeat}"
-      hit={director.lpHit?.seat === view.yourSeat ? director.lpHit : null}
+      hurt={director.lpHit?.seat === view.yourSeat && director.lpHit.delta < 0}
     />
 
     <div class="guide" class:mine={myTurn}>
@@ -573,9 +609,7 @@
             {/each}
           </div>
         {/if}
-        {#if canPlay && !hasSelection}
-          <button class="act ghost" onclick={() => (skippedPlay = true)}>{t.actions.pass}</button>
-        {:else if canAct && !playStep}
+        {#if canAct && !playStep}
           <button
             class="act end"
             class:main={readySlots.length === 0}
@@ -665,9 +699,6 @@
     gap: 8px;
     padding: 10px;
     overflow: hidden;
-  }
-  .shake {
-    animation: shake 0.4s ease-out;
   }
 
   /* A card seen big, only when the player asks for it */
@@ -764,6 +795,22 @@
     justify-content: space-evenly;
     transform-style: preserve-3d;
     transform: rotateX(var(--tilt));
+    /* The slab and the zones share one plane, where the browser cannot tell which is on top: only cards react */
+    pointer-events: none;
+  }
+  .field-card,
+  .drop,
+  .options {
+    pointer-events: auto;
+  }
+  .turned {
+    flex-direction: column-reverse;
+  }
+  .turned .lane {
+    flex-direction: row-reverse;
+  }
+  .turned .ground {
+    rotate: 180deg;
   }
   .surface {
     position: absolute;
@@ -775,9 +822,7 @@
   }
   .edge {
     position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
+    inset: 100% 0 auto;
     height: var(--thick);
     transform-origin: top;
     transform: rotateX(-90deg);
@@ -787,7 +832,24 @@
       linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 22%, rgba(0, 0, 0, 0.55)),
       repeating-linear-gradient(90deg, transparent 0 calc(10% - 3px), rgba(0, 0, 0, 0.5) calc(10% - 3px) 10%),
       color-mix(in srgb, var(--accent) 38%, #1a130d);
+  }
+  .near {
     box-shadow: 0 30px 60px 20px rgba(0, 0, 0, 0.6);
+  }
+  .far {
+    inset: 0 0 auto;
+  }
+  .left,
+  .right {
+    inset: 0 auto 0 0;
+    width: var(--thick);
+    height: auto;
+    transform-origin: left;
+    transform: rotateY(90deg);
+    background: color-mix(in srgb, var(--accent) 22%, #120d09);
+  }
+  .right {
+    left: 100%;
   }
   .ground {
     position: absolute;
@@ -825,6 +887,7 @@
     min-height: 2px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent);
     display: flex;
+    gap: 10px;
     justify-content: center;
     align-items: center;
   }
@@ -1104,6 +1167,26 @@
     --fx: #fb3b5c;
     animation: pulse-fx 0.75s ease-out;
   }
+  .lp-number {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    z-index: 57;
+    font-size: clamp(56px, 13vmin, 130px);
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+    color: #ffe45c;
+    -webkit-text-stroke: 2px #3a1500;
+    text-shadow: 0 5px 0 #6b2a00, 0 0 34px rgba(255, 90, 0, 0.9);
+    pointer-events: none;
+    animation: lp-number 1.05s ease-out both;
+  }
+  .lp-number.gain {
+    color: #a7ff9e;
+    -webkit-text-stroke-color: #06310c;
+    text-shadow: 0 5px 0 #0d5a1c, 0 0 34px rgba(90, 255, 120, 0.8);
+  }
   .direct {
     position: absolute;
     left: 50%;
@@ -1133,7 +1216,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 62px;
+    min-height: 68px;
     padding: 7px 10px 7px 16px;
     border-radius: 12px;
     border: 1.5px solid rgba(255, 255, 255, 0.12);
@@ -1152,9 +1235,13 @@
     font-size: 18px;
     line-height: 1.2;
   }
+  /* One line only: a guide that grew while hovering would move the whole board */
   .guide-text > span {
+    overflow: hidden;
     font-size: 13.5px;
     color: #d8ccba;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dots i {
     display: inline-block;
@@ -1269,6 +1356,12 @@
     transition: transform 0.16s, box-shadow 0.16s;
     animation: deal 0.4s calc(var(--i) * 45ms) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
   }
+  /* Keeps the pointer inside when the card rises, or it would drop and rise again without end */
+  .hand-card::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -18px;
+  }
   .hand:not(.idle) .hand-card:hover {
     transform: translateY(-8px);
   }
@@ -1351,6 +1444,9 @@
       align-items: center;
       text-align: center;
     }
+    .guide-text > span {
+      white-space: normal;
+    }
     .guide-text strong {
       font-size: 16px;
     }
@@ -1413,11 +1509,11 @@
   @keyframes pulse-fx {
     30% { filter: brightness(1.9); transform: scale(1.14); box-shadow: 0 0 0 4px var(--fx), 0 0 44px var(--fx); }
   }
-  @keyframes shake {
-    20% { transform: translate(-9px, 4px); }
-    40% { transform: translate(8px, -5px); }
-    60% { transform: translate(-6px, 3px); }
-    80% { transform: translate(4px, -2px); }
+  @keyframes lp-number {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(2.6); }
+    18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    to { opacity: 0; transform: translate(-50%, -80%) scale(0.9); }
   }
   @keyframes dot {
     50% { opacity: 0.25; }
