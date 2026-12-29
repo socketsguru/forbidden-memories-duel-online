@@ -119,6 +119,23 @@ const EFFECTS = {
     chord([523, 659, 784, 1047], 0.05, { duration: 0.6, type: 'triangle', gain: 0.2 });
   },
   fail: () => chord([300, 240, 180], 0.1, { duration: 0.2, type: 'triangle', gain: 0.2 }),
+  // Two cards knock against each other, and the loser falls away
+  reject: () => {
+    noise({ from: 700, to: 1700, duration: 0.24, gain: 0.25 });
+    noise({ from: 1900, to: 300, duration: 0.2, gain: 0.8, delay: 0.27 });
+    tone({ freq: 210, to: 95, duration: 0.24, type: 'square', gain: 0.16, delay: 0.27 });
+    tone({ freq: 620, to: 130, duration: 0.5, type: 'triangle', gain: 0.24, delay: 0.38 });
+  },
+  advance: () => {
+    noise({ from: 300, to: 1500, duration: 0.5, gain: 0.5, hold: 0.2 });
+    tone({ freq: 110, to: 240, duration: 0.5, type: 'sawtooth', gain: 0.12, hold: 0.2 });
+  },
+  // Four heartbeats that speed up, then the card snaps open
+  awaken: () => {
+    [0, 0.24, 0.42, 0.56].forEach((delay, i) => tone({ freq: 190, to: 80, duration: 0.16, type: 'triangle', gain: 0.4 + i * 0.08, delay }));
+    tone({ freq: 160, to: 1300, duration: 0.95, type: 'sawtooth', gain: 0.14, hold: 0.6 });
+    noise({ from: 900, to: 4200, duration: 0.3, gain: 0.6, delay: 0.85 });
+  },
   spell: () => chord([660, 880, 1175, 1568], 0.06, { duration: 0.42, gain: 0.16 }),
   trap: () => {
     chord([311, 294, 220], 0.09, { duration: 0.4, type: 'sawtooth', gain: 0.12 });

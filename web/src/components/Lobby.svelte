@@ -45,7 +45,8 @@
     .sort((a, b) => a.order - b.order)
     .slice(0, DECKS_OFFERED)
     .map(({ deck }) => deck);
-  let deckId = $state(offered[0].id);
+  let deckId = $state<string | null>(null);
+  const notReady = $derived(busy || deckId === null);
   let friendOpen = $state(false);
   let typedCode = $state('');
   let searchSeconds = $state(0);
@@ -95,7 +96,7 @@
 
   {#if errorMsg}<div class="error" role="alert">{errorMsg}</div>{/if}
 
-  <h2>{t.lobby.chooseDeck}</h2>
+  <h2 class:done={deckId !== null}><b>1</b> {t.lobby.chooseDeck}</h2>
   <div class="decks">
     {#each offered as deck, i (deck.id)}
       <button
@@ -111,9 +112,10 @@
     {/each}
   </div>
 
+  <h2 class:off={deckId === null}><b>2</b> {t.lobby.chooseMode}</h2>
   {#if invitedTo}
     <section class="modes single">
-      <button class="mode gold" disabled={busy} onclick={() => onJoinPrivate(invitedTo, player, deckId)}>
+      <button class="mode" class:gold={deckId !== null} disabled={notReady} onclick={() => onJoinPrivate(invitedTo, player, deckId!)}>
         <strong>⚔ {t.lobby.joinDuel}</strong>
         <span>{t.lobby.invitedTo(invitedTo)}</span>
       </button>
@@ -122,33 +124,33 @@
   {:else}
     <section class="modes">
       <div class="mode-col">
-        <button class="mode gold" disabled={busy} onclick={() => onPlayAi(player, deckId)}>
+        <button class="mode" class:gold={deckId !== null} disabled={notReady} onclick={() => onPlayAi(player, deckId!)}>
           <strong>🤖 {t.lobby.vsAi}</strong>
           <span>{t.lobby.vsAiHint}</span>
         </button>
       </div>
       <div class="mode-col">
-        <button class="mode" disabled={busy} onclick={() => onSearch(player, deckId)}>
+        <button class="mode" disabled={notReady} onclick={() => onSearch(player, deckId!)}>
           <strong>🌐 {t.lobby.vsOnline}</strong>
           <span>{t.lobby.vsOnlineHint}</span>
         </button>
       </div>
       <div class="mode-col">
-        <button class="mode" disabled={busy} onclick={() => (friendOpen = !friendOpen)}>
+        <button class="mode" disabled={notReady} onclick={() => (friendOpen = !friendOpen)}>
           <strong>👥 {t.lobby.vsFriend}</strong>
           <span>{t.lobby.vsFriendHint}</span>
         </button>
         {#if friendOpen}
           <div class="friend">
-            <button class="btn btn-gold" disabled={busy} onclick={() => onCreatePrivate(player, deckId)}>{t.lobby.createRoom}</button>
+            <button class="btn btn-gold" disabled={notReady} onclick={() => onCreatePrivate(player, deckId!)}>{t.lobby.createRoom}</button>
             <form
               onsubmit={(e) => {
                 e.preventDefault();
-                if (ROOM_CODE.test(roomCode)) onJoinPrivate(roomCode, player, deckId);
+                if (ROOM_CODE.test(roomCode)) onJoinPrivate(roomCode, player, deckId!);
               }}
             >
               <input type="text" maxlength="9" placeholder={t.lobby.codePlaceholder} aria-label={t.lobby.codeLabel} bind:value={typedCode} />
-              <button class="btn" disabled={busy || !ROOM_CODE.test(roomCode)}>{t.lobby.enter}</button>
+              <button class="btn" disabled={notReady || !ROOM_CODE.test(roomCode)}>{t.lobby.enter}</button>
             </form>
           </div>
         {/if}
@@ -168,7 +170,7 @@
           class="btn btn-gold"
           onclick={() => {
             onCancelSearch();
-            onPlayAi(player, deckId);
+            onPlayAi(player, deckId!);
           }}
         >
           {t.lobby.nobodyOnline}
@@ -207,7 +209,25 @@
     color: var(--gold);
   }
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
     font-size: 19px;
+    transition: opacity 0.25s;
+  }
+  h2 b {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #1b1204;
+    font-size: 17px;
+  }
+  h2.off,
+  h2.done {
+    opacity: 0.5;
   }
   input {
     min-width: 0;
@@ -326,7 +346,8 @@
     filter: brightness(1.12);
   }
   .mode:disabled {
-    opacity: 0.6;
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   .mode strong {
     font-size: 20px;

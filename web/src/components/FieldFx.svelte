@@ -23,7 +23,11 @@
 
   $effect(() => {
     if (!scene || !canvas) return;
-    const targets = scene.cells.flatMap((cell) => locate(`[data-cell="${cell}"]`));
+    const targets = scene.cells.flatMap((cell) => {
+      // A charging monster is hit where it stands, not in the zone it left
+      const card = locate(`[data-cell="${cell}"] > .field-card`);
+      return card.length > 0 ? card : locate(`[data-cell="${cell}"]`);
+    });
     const [board] = locate('.board');
     const ctx = canvas.getContext('2d');
     if (!ctx || targets.length === 0) return;

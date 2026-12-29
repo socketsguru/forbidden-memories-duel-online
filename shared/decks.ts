@@ -7,7 +7,7 @@ function repeat(id: number, count: number): number[] {
 export const STARTER_DECKS: DeckDefinition[] = [
   {
     id: 'dragons',
-    rivalName: 'Kaiba',
+    rivalName: 'Seto Kaiba',
     color: '#38bdf8',
     coverCardId: 555,
     cards: [
@@ -38,7 +38,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'insects',
-    rivalName: 'Weevil',
+    rivalName: 'Weevil Underwood',
     color: '#4ade80',
     coverCardId: 56, // Larvae Moth
     cards: [
@@ -66,9 +66,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'dinosaurs',
-    rivalName: 'Rex',
+    rivalName: 'Rex Raptor',
     color: '#f59e0b',
-    coverCardId: 509, // Bracchio-raidus
+    coverCardId: 79, // Megazowler
     cards: [
       ...repeat(32, 3),  // Two-headed King Rex
       ...repeat(81, 3),  // Crawling Dragon #2
@@ -92,7 +92,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'yami',
-    rivalName: 'Yugi',
+    rivalName: 'Yugi Muto',
     color: '#c084fc',
     coverCardId: 83, // Castle of Dark Illusions: the sign on it reads "yami"
     cards: [
@@ -124,7 +124,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'aqua',
-    rivalName: 'Mako',
+    rivalName: 'Mako Tsunami',
     color: '#22d3ee',
     coverCardId: 73,
     cards: [
@@ -153,9 +153,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'warriors',
-    rivalName: 'Joey',
+    rivalName: 'Joey Wheeler',
     color: '#facc15',
-    coverCardId: 378,
+    coverCardId: 15, // Flame Swordsman
     cards: [
       ...repeat(378, 2), // Swordstalker
       ...repeat(15, 2),  // Flame Swordsman
@@ -183,7 +183,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'fairies',
-    rivalName: 'Téa',
+    rivalName: 'Téa Gardner',
     color: '#f9a8d4',
     coverCardId: 608,
     cards: [
@@ -211,15 +211,16 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'machines',
-    rivalName: 'Keith',
+    rivalName: 'Bandit Keith',
     color: '#94a3b8',
-    coverCardId: 407,
+    coverCardId: 438, // Metal Fish
     cards: [
       ...repeat(407, 2), // Machine King
       ...repeat(645, 3), // Royal Guard
       ...repeat(409, 2), // Metal Dragon
       ...repeat(415, 3), // Mechanicalchacer
-      ...repeat(441, 2), // Mech Bass
+      ...repeat(441, 1), // Mech Bass
+      ...repeat(438, 1), // Metal Fish
       ...repeat(388, 2), // Pendulum Machine
       ...repeat(423, 2), // Dice Armadillo
       ...repeat(405, 2), // Saber Slasher
@@ -269,14 +270,15 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'beasts',
-    rivalName: 'Tristan',
+    rivalName: 'Tristan Taylor',
     color: '#fb923c',
-    coverCardId: 403,
+    coverCardId: 404, // Tatsunootoshigo
     cards: [
       ...repeat(403, 3), // Leogun
       ...repeat(575, 2), // Ancient One of the Deep Forest
       ...repeat(487, 2), // Flower Wolf
-      ...repeat(597, 2), // Pale Beast
+      ...repeat(597, 1), // Pale Beast
+      ...repeat(404, 1), // Tatsunootoshigo
       ...repeat(528, 2), // Togex
       ...repeat(68, 2),  // Garoozis
       ...repeat(26, 2),  // Battle Ox
@@ -299,7 +301,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
   {
     id: 'plants',
-    rivalName: 'Mai',
+    rivalName: 'Ishizu Ishtar',
     color: '#34d399',
     coverCardId: 489, // Barrel Lily
     cards: [
@@ -350,6 +352,34 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(342, 1), // Dian Keto the Cure Master
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(685, 2), // Acid Trap Hole
+    ],
+  },
+  {
+    id: 'wings',
+    rivalName: 'Mai Valentine',
+    color: '#a78bfa',
+    coverCardId: 521, // Skullbird
+    cards: [
+      ...repeat(521, 2), // Skullbird
+      ...repeat(577, 3), // Crow Goblin
+      ...repeat(464, 2), // Wing Eagle
+      ...repeat(491, 3), // Peacock
+      ...repeat(636, 3), // Blue-winged Crown
+      ...repeat(466, 2), // Skull Red Bird
+      ...repeat(125, 1), // Faith Bird
+      ...repeat(522, 3), // Monstrous Bird
+      ...repeat(63, 1),  // Harpie Lady Sisters
+      ...repeat(62, 2),  // Harpie Lady
+      ...repeat(272, 3), // Mavelus
+      ...repeat(318, 2), // Elegant Egotist
+      ...repeat(657, 1), // Megamorph
+      ...repeat(332, 3), // Mountain
+      ...repeat(337, 1), // Raigeki
+      ...repeat(672, 1), // Harpie's Feather Duster
+      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(340, 1), // Goblin's Secret Remedy
+      ...repeat(686, 2), // Widespread Ruin
+      ...repeat(684, 2), // Invisible Wire
     ],
   },
 ];

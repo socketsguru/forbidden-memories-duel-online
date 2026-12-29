@@ -192,7 +192,7 @@ function consumeTrap(state: GameState, seat: Seat, trapCardId: number): boolean 
   if (slot === -1) return false;
   player.magicTraps[slot] = null;
   player.graveyard.push(trapCardId);
-  emit(state, { kind: 'trap', seat, cardId: trapCardId });
+  emit(state, { kind: 'trap', seat, slot, cardId: trapCardId });
   return true;
 }
 
@@ -572,6 +572,7 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
   attacker.attackedThisTurn = true;
   attacker.starOpen = false;
   revealMonsters(state, [{ seat, slot: attackerSlot }]);
+  emit(state, { kind: 'attack', seat, attackerSlot, targetSlot });
 
   // The lowest threshold that covers the attacker's ATK triggers first
   const rawAtk = getEffectiveStats(state, attacker).atk;

@@ -4,13 +4,13 @@ import {
   MAGIC_DESTROY_BY_TYPE,
   MAGIC_HEAL_AMOUNTS,
 } from '@shared/catalog';
-import type { ClashEvent, CombinationStep, DuelEvent, PlayerView, SlotRef, ViewBeat } from '@shared/types';
+import type { AttackEvent, ClashEvent, CombinationStep, DuelEvent, PlayerView, SlotRef, ViewBeat } from '@shared/types';
 import { FX, type FxKind, totalTime } from './field-fx';
 import { describeEffect, describeTerrain, getArtUrl, terrainName } from './game-data';
 import { t } from './i18n';
 import { type SoundName, playSound } from './sound.svelte';
 
-export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip';
+export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip' | 'awaken';
 
 export type Scene =
   | { kind: 'combine'; id: number; cards: LineCard[]; step: CombinationStep | null; phase: 'line' | 'merge' | 'result' }
@@ -52,6 +52,7 @@ interface Update {
 
 const ART_WAIT_MS = 800;
 const ORBIT_MS = 1300;
+const REJECT_MS = 900;
 
 const FX_BY_CARD: Record<number, FxKind> = {
   336: 'vortex', // Dark Hole
@@ -107,6 +108,8 @@ export class Director {
   lpHit = $state.raw<LpHit | null>(null);
   slotFx = $state.raw<Record<string, SlotFx>>({});
   fieldFx = $state.raw<FieldFxScene | null>(null);
+  /** The monster on its way to the battle zone, until its attack is resolved. */
+  charge = $state.raw<AttackEvent | null>(null);
   /** Goes up with every hit that shakes the table. */
   shakes = $state(0);
   busy = $state(false);
@@ -230,6 +233,7 @@ export class Director {
         const mine = isMine(event.seat);
         this.view = view;
         this.pendingFx = null;
+        this.charge = null;
         playSound('spin');
         playSound(mine ? 'myTurn' : 'oppTurn');
         await this.showBanner(
@@ -274,8 +278,20 @@ export class Director {
         this.view = view;
         if (isMine(event.seat)) playSound('star');
         break;
+      case 'attack':
+        this.view = view;
+        this.charge = event;
+        playSound('advance');
+        await this.wait(620);
+        break;
       case 'spell':
       case 'trap':
+        if (event.kind === 'trap') {
+          // The view still has the trap on the board: it wakes up in its own zone while the attacker waits
+          this.slotFx = { [slotKey(event, 'magicTraps')]: 'awaken' };
+          playSound('awaken');
+          await this.wait(1100);
+        }
         await preloadArt([event.cardId]);
         playSound(event.kind);
         this.scene = {
@@ -287,6 +303,7 @@ export class Director {
         };
         await this.wait(1300);
         this.scene = null;
+        this.slotFx = {};
         this.view = view;
         this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? 'burst') : fxForCard(event.cardId);
         break;
@@ -321,6 +338,7 @@ export class Director {
         // Raigeki sweeps the whole row: five bolts, one per zone
         const row = [0, 1, 2, 3, 4].map((slot) => slotKey({ seat: event.targets[0].seat, slot }));
         await this.strikeSlots(this.pendingFx === 'lightning' ? row : cells, 'dying', 'shatter', 560);
+        this.charge = null;
         this.view = view;
         break;
       }
@@ -339,6 +357,7 @@ export class Director {
         break;
       case 'clash':
         await this.playClash(event, isMine(event.seat));
+        this.charge = null;
         this.view = view;
         break;
       case 'lp':
@@ -378,17 +397,16 @@ export class Director {
     for (const [i, step] of steps.entries()) {
       const failed = step.outcome.startsWith('fail');
       show('merge', step);
-      playSound(failed ? 'set' : 'swirl');
-      await this.wait(step.outcome === 'fusion' ? ORBIT_MS : 520);
+      playSound(failed ? 'reject' : 'swirl');
+      await this.wait(step.outcome === 'fusion' ? ORBIT_MS : failed ? REJECT_MS : 520);
 
       const [first, second, ...waiting] = cards;
       const survivor = step.outcome === 'fail_keep_second' || step.resultId === second.cardId ? second : first;
       const merged = step.outcome === 'fusion' ? { key: steps.length + 1 + i, cardId: step.resultId } : survivor;
       cards = [merged, ...waiting];
       show('result', step);
-      const sound = { fusion: 'fusion', equip: 'buff', fail_keep_first: 'fail', fail_keep_second: 'fail' } as const;
-      playSound(sound[step.outcome]);
-      await this.wait(failed ? 850 : i < steps.length - 1 ? 1150 : 1450);
+      if (!failed) playSound(step.outcome === 'fusion' ? 'fusion' : 'buff');
+      await this.wait(failed ? 550 : i < steps.length - 1 ? 1150 : 1450);
     }
   }
 

@@ -96,6 +96,14 @@ export interface SlotRef {
   slot: number;
 }
 
+/** A monster charges; a trap may still stop it before the clash. */
+export interface AttackEvent {
+  kind: 'attack';
+  seat: 0 | 1;
+  attackerSlot: number;
+  targetSlot: number | 'direct';
+}
+
 export interface ClashEvent {
   kind: 'clash';
   seat: 0 | 1;
@@ -122,7 +130,8 @@ export type DuelEvent =
   | { kind: 'position'; seat: 0 | 1; slot: number }
   | { kind: 'star'; seat: 0 | 1; slot: number }
   | { kind: 'spell'; seat: 0 | 1; cardId: number }
-  | { kind: 'trap'; seat: 0 | 1; cardId: number }
+  | { kind: 'trap'; seat: 0 | 1; slot: number; cardId: number }
+  | AttackEvent
   | { kind: 'fizzle'; seat: 0 | 1 }
   | { kind: 'terrain'; terrain: Terrain }
   | { kind: 'reveal'; targets: SlotRef[] }

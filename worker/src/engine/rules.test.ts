@@ -230,13 +230,29 @@ describe('Presentation beats', () => {
     attack(state, 0, 0, 2);
 
     const beats = drainBeats(state);
-    expect(beats.map((b) => b.event.kind)).toEqual(['clash', 'destroy', 'lp']);
-    expect(beats[0].state.players[1].monsters[2]).not.toBeNull();
-    expect(beats[1].state.players[1].monsters[2]).toBeNull();
-    expect(beats[1].state.players[1].lp).toBe(8000);
-    expect(beats[2].event).toEqual({ kind: 'lp', seat: 1, delta: -1800 });
-    expect(beats[2].state.players[1].lp).toBe(6200);
+    expect(beats.map((b) => b.event.kind)).toEqual(['attack', 'clash', 'destroy', 'lp']);
+    expect(beats[1].state.players[1].monsters[2]).not.toBeNull();
+    expect(beats[2].state.players[1].monsters[2]).toBeNull();
+    expect(beats[2].state.players[1].lp).toBe(8000);
+    expect(beats[3].event).toEqual({ kind: 'lp', seat: 1, delta: -1800 });
+    expect(beats[3].state.players[1].lp).toBe(6200);
     expect(state.beats).toEqual([]);
+  });
+
+  it('shows the charge before the trap that stops it, and which card on the board was the trap', () => {
+    const state = makeDuel();
+    state.players[0].monsters[1] = makeMonster(1);
+    state.players[1].magicTraps[3] = { uid: 'trap', cardId: 686, faceUp: false }; // Widespread Ruin
+    state.turnNumber = 2;
+    state.playedThisTurn = true;
+    attack(state, 0, 1, 'direct');
+
+    const events = drainBeats(state).map((b) => b.event);
+    expect(events).toEqual([
+      { kind: 'attack', seat: 0, attackerSlot: 1, targetSlot: 'direct' },
+      { kind: 'trap', seat: 1, slot: 3, cardId: 686 },
+      { kind: 'destroy', zone: 'monsters', targets: [{ seat: 0, slot: 1 }] },
+    ]);
   });
 
   it('never leaks the identity of a face-down monster', () => {

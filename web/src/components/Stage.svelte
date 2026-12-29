@@ -273,7 +273,22 @@
   }
   .merge.fail_keep_first .next .line-pose,
   .merge.fail_keep_second .front .line-pose {
-    animation: discard 0.52s ease-in both;
+    animation: discard 0.9s ease-in both;
+  }
+  .merge.fail_keep_first .next .line-pose {
+    --away: 1;
+  }
+  .merge.fail_keep_second .front .line-pose {
+    --away: -1;
+  }
+  /* The one that stays takes the knock and stands its ground */
+  .merge.fail_keep_first .front .line-pose {
+    --away: -1;
+    animation: hold-ground 0.9s ease-out both;
+  }
+  .merge.fail_keep_second .next .line-pose {
+    --away: 1;
+    animation: hold-ground 0.9s ease-out both;
   }
   .cast {
     animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
@@ -504,8 +519,15 @@
     100% { opacity: 0; transform: translateX(var(--to)) scale(0.5); filter: brightness(4); }
   }
   @keyframes discard {
-    30% { transform: translateX(8%) rotate(5deg); filter: grayscale(1); }
-    100% { opacity: 0; transform: translateY(75vh) rotate(38deg); filter: grayscale(1); }
+    30% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(1); }
+    34% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(3); }
+    50% { transform: translate(calc(var(--away) * 22%), -12%) rotate(calc(var(--away) * 14deg)); filter: grayscale(0.7); }
+    100% { opacity: 0; transform: translate(calc(var(--away) * 70%), 80vh) rotate(calc(var(--away) * 160deg)); filter: grayscale(1); }
+  }
+  @keyframes hold-ground {
+    30% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(1); }
+    34% { transform: translateX(calc(var(--away) * -9%)); filter: brightness(2.2); }
+    48% { transform: translateX(calc(var(--away) * 6%)); filter: brightness(1); }
   }
   @keyframes empower {
     35% { transform: scale(1.12); filter: brightness(2.2); }
