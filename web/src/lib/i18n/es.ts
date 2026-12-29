@@ -88,7 +88,8 @@ export const es = {
   actions: {
     endTurn: 'Terminar turno',
     placeHere: 'Colocar aquí',
-    starBeats: (star: string) => `Vence a ${star}`,
+    directAttack: 'ATAQUE DIRECTO',
+    starBeats: (star: string) => `+500 contra ${star}`,
   },
 
   guide: {
@@ -99,10 +100,13 @@ export const es = {
     aiThinking: 'Está pensando',
     rivalChoosing: 'Está eligiendo su jugada',
     yourTurn: 'Tu turno',
-    chooseAttacker: 'Doble toque en tu monstruo: atacar',
-    chooseAttackerHint: 'Un toque: ponerlo en defensa',
-    chooseTarget: 'Toca al enemigo que quieres atacar',
-    attacksWith: (card: string) => `Ataca ${card}`,
+    chooseAttacker: 'Toca tu monstruo para atacar',
+    chooseAttackerHint: 'O termina tu turno',
+    chooseTarget: 'Toca a quién atacar',
+    chooseDirect: '¡Campo libre! Toca el lado rival',
+    chooseTargetHint: 'Toca tu monstruo otra vez para defender',
+    chooseReceiver: 'Toca al monstruo que la recibirá',
+    cannotUse: 'Ese monstruo no puede usarla',
     alreadyAttacked: 'Ese monstruo ya atacó',
     playFirst: 'Primero coloca una carta',
     endingTurn: 'Terminando tu turno',
@@ -119,7 +123,8 @@ export const es = {
     placeCards: (count: number) => `Coloca tus ${count} cartas en el campo`,
     placeCardsHint: '¿Qué saldrá?',
     placeHidden: 'Colócala boca abajo',
-    turnOverHint: 'Tócala otra vez para voltearla',
+    placeSeen: 'Colócala boca arriba',
+    turnUpHint: 'Tócala otra vez para ponerla boca arriba',
     tapToActivate: 'Toca la carta para activarla',
     trapWaits: 'Se activa sola cuando la provoquen',
     chooseStar: 'Elige su estrella guardiana',
@@ -226,6 +231,7 @@ export const es = {
     plants: 'Plantas',
     rocks: 'Rocas',
     wings: 'Aladas',
+    spellcasters: 'Magos',
   } as Record<string, string>,
 
   terrains: {

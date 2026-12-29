@@ -1,5 +1,6 @@
 <script lang="ts">
   import { computeStats, getCard, isMonster, starBeatenBy } from '@shared/catalog';
+  import { canJoin } from '@shared/combination';
   import { TURN_DURATION_MS } from '@shared/pacing';
   import type { ClientMessage } from '@shared/protocol';
   import type { PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot } from '@shared/types';
@@ -36,9 +37,9 @@
   const CLOCK_URGENT_SECONDS = 10;
   const DRAG_START_PX = 9;
   const HOLD_TO_VIEW_MS = 450;
-  const DOUBLE_TAP_MS = 260;
   const NOTICE_MS = 2600;
   const SPIN_MS = 1200;
+  const RELIEF_LAYERS = [0, 1, 2, 3];
   const SWORDS_ID = 348;
 
   type Zone = 'monsters' | 'magicTraps';
@@ -49,6 +50,12 @@
   let drag = $state<{ from: 'hand' | 'board'; idx: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
   /** My monster that is choosing its target. */
   let aiming = $state<number | null>(null);
+  /** My hidden equip card that is choosing the monster that receives it. */
+  let equipping = $state<number | null>(null);
+  /** Monster whose guardian star was already asked for. */
+  let starAskedFor = $state<string | null>(null);
+  /** From my attacker to everything it can attack, in screen pixels. */
+  let arrows = $state.raw<{ x1: number; y1: number; x2: number; y2: number }[]>([]);
   /** Why the last tap could not do what the player wanted. */
   let notice = $state<string | null>(null);
   let viewedId = $state<number | null>(null);
@@ -74,6 +81,7 @@
     void view.gameId;
     void view.turnNumber;
     aiming = null;
+    equipping = null;
     notice = null;
   });
 
@@ -119,10 +127,12 @@
 
   $effect(() => {
     if (director.shakes === 0) return;
-    arenaEl?.animate(
-      { transform: ['none', 'translate(-9px, 4px)', 'translate(8px, -5px)', 'translate(-6px, 3px)', 'none'] },
-      { duration: 380, easing: 'ease-out' }
-    );
+    const force = director.shakeForce;
+    const jolts = Array.from({ length: 2 + force * 2 }, (_, i) => {
+      const reach = (force * 5 + 3) * (1 - i / (3 + force * 2)) * (i % 2 ? 1 : -1);
+      return `translate(${reach}px, ${-reach * 0.6}px)`;
+    });
+    arenaEl?.animate({ transform: ['none', ...jolts, 'none'] }, { duration: 260 + force * 130, easing: 'ease-out' });
   });
 
   // --- Turn clock ---
@@ -174,14 +184,14 @@
     return !bringsMonster && (mtFull || me.magicTraps[slot] === null);
   }
 
-  /** First tap picks the card, the second turns it over, the third puts it back. With several chosen, a tap just removes one. */
+  /** First tap picks the card, face down as in the original; the second turns it up, the third puts it back. With several chosen, a tap just removes one. */
   function tapHandCard(idx: number) {
     if (dragJustEnded || !canPlay) return;
     aiming = null;
     if (!selectedHand.includes(idx)) return pickHandCard(idx);
-    if (canTurnOver && !turnedOver) {
+    if (canTurnOver && turnedOver) {
       playSound('flip');
-      turnedOver = true;
+      turnedOver = false;
       return;
     }
     playSound('untap');
@@ -191,8 +201,9 @@
 
   function pickHandCard(idx: number) {
     notice = null;
+    equipping = null;
     playSound('tap');
-    turnedOver = false;
+    turnedOver = true;
     selectedHand = [...selectedHand, idx];
   }
 
@@ -257,7 +268,7 @@
     return boardEl?.querySelector('.middle')?.getBoundingClientRect().top ?? 0;
   }
 
-  // --- Step 2: battle. One tap on my monster turns it to defense or attack; two taps attack ---
+  // --- Step 2: battle. My monster takes aim with one tap; the next one goes to its target, or to itself to defend ---
   const isReady = (m: SanitizedMonsterSlot | null) => m !== null && m.mode === 'atk' && !m.attackedThisTurn;
   const canAttackNow = $derived(canAct && !playStep && canBattle);
   const readySlots = $derived(canAttackNow ? me.monsters.flatMap((m, slot) => (isReady(m) ? [slot] : [])) : []);
@@ -287,42 +298,61 @@
     return null;
   }
 
-  function prepareAttack(slot: number) {
-    const mon = me.monsters[slot];
-    if (!mon) return;
-    const problem = whyNotAttack(mon);
-    if (problem) return explain(problem);
-    if (mon.mode === 'def') onSend({ type: 'toggle_position', slot });
-    aiming = slot;
-    const targets = opp.monsters.flatMap((m, i) => (m ? [i] : []));
-    if (targets.length === 0) attackTarget('direct');
-    else if (targets.length === 1) attackTarget(targets[0]);
-    else playSound('tap');
-  }
-
-  let tapTimer: ReturnType<typeof setTimeout> | undefined;
-  let tappedSlot: number | null = null;
-
   function tapOwnMonster(slot: number) {
     if (dragJustEnded) return;
     if (canPlace('monsters', slot)) return place('monsters', slot);
-    if (!canAct || hasSelection) return;
-    clearTimeout(tapTimer);
-    if (tappedSlot === slot) {
-      tappedSlot = null;
-      return prepareAttack(slot);
-    }
-    if (aiming !== null) {
-      aiming = null;
+    const mon = me.monsters[slot];
+    if (!mon || !canAct || hasSelection) return;
+    if (equipping !== null) return equipMonster(slot);
+    if (mon.attackedThisTurn) return explain(t.guide.alreadyAttacked);
+    const problem = whyNotAttack(mon);
+    // Without an attack to make, the tap can only mean changing its position
+    const defends = aiming === slot || (problem !== null && mon.mode === 'atk');
+    if (problem) explain(problem);
+    else playSound('tap');
+    aiming = defends || problem ? null : slot;
+    if (defends || mon.mode === 'def') onSend({ type: 'toggle_position', slot });
+  }
+
+  $effect(() => {
+    const slot = attackerSlot;
+    const isOpen = oppIsOpen;
+    if (slot === null || !boardEl) {
+      arrows = [];
       return;
     }
-    tappedSlot = slot;
-    tapTimer = setTimeout(() => {
-      tappedSlot = null;
-      if (!canAct) return;
-      if (me.monsters[slot]?.attackedThisTurn) explain(t.guide.alreadyAttacked);
-      else onSend({ type: 'toggle_position', slot });
-    }, DOUBLE_TAP_MS);
+    const centerOf = (selector: string) => {
+      const { x, y, width, height } = boardEl!.querySelector(selector)!.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2, height };
+    };
+    const trace = () => {
+      const from = centerOf(`[data-cell="monsters-${view.yourSeat}-${slot}"]`);
+      const targets = isOpen
+        ? ['.direct']
+        : opp.monsters.flatMap((m, i) => (m ? [`[data-cell="monsters-${oppSeat}-${i}"]`] : []));
+      arrows = targets.map(centerOf).map((to) => ({
+        x1: from.x,
+        y1: from.y - from.height * 0.52,
+        x2: to.x,
+        y2: to.y + to.height * (isOpen ? 0.3 : 0.8),
+      }));
+    };
+    trace();
+    addEventListener('resize', trace);
+    return () => removeEventListener('resize', trace);
+  });
+
+  // --- An equip card from the field goes to the monster I choose ---
+  const canReceive = (slot: number): boolean => {
+    const card = equipping === null ? null : me.magicTraps[equipping]?.cardId;
+    const mon = me.monsters[slot];
+    return card != null && mon?.cardId != null && canJoin(card, mon.cardId);
+  };
+
+  function equipMonster(slot: number) {
+    if (!canReceive(slot)) return explain(t.guide.cannotUse);
+    onSend({ type: 'activate_set', mtSlot: equipping!, targetSlot: slot });
+    equipping = null;
   }
 
   /** Tapping an enemy first also works: my only fighter takes aim, and the next tap attacks. */
@@ -354,7 +384,12 @@
   }
 
   function activateViewed() {
-    if (canActivateViewed) onSend({ type: 'activate_set', mtSlot: viewedSlot! });
+    if (canActivateViewed) {
+      if (getCard(viewedId!).category === 'equip') {
+        aiming = null;
+        equipping = viewedSlot;
+      } else onSend({ type: 'activate_set', mtSlot: viewedSlot! });
+    }
     closeViewer();
   }
 
@@ -385,6 +420,14 @@
   // --- The guardian star is chosen after seeing the monster, so it never spoils a fusion ---
   const starSlot = $derived(canAct ? me.monsters.findIndex((m) => m?.starOpen) : -1);
   const starMonster = $derived(starSlot === -1 ? null : me.monsters[starSlot]);
+  const asksStar = $derived(starMonster !== null && starMonster.cardId !== null && starMonster.uid !== starAskedFor);
+
+  function chooseStar(star: string) {
+    const { uid, guardianStar } = starMonster!;
+    starAskedFor = uid;
+    playSound('star');
+    if (star !== guardianStar) onSend({ type: 'choose_star', slot: starSlot, star });
+  }
 
   // --- Any card can be seen big: right click, or hold it. Hovering only names it in the guide ---
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -393,8 +436,6 @@
   function viewCard(id: string | undefined): boolean {
     if (!id) return false;
     clearTimeout(holdTimer);
-    clearTimeout(tapTimer);
-    tappedSlot = null;
     drag = null;
     viewedId = Number(id);
     return true;
@@ -404,8 +445,9 @@
     clearTimeout(holdTimer);
     const id = cardUnder(event)?.card;
     if (id && event.button === 0) holdTimer = setTimeout(() => viewCard(id), HOLD_TO_VIEW_MS);
-    if (!(event.target as Element).closest('.field-card, .drop, .hand, .guide, .viewer')) {
+    if (!(event.target as Element).closest('.field-card, .drop, .direct, .hand, .guide, .viewer, .star-pick')) {
       aiming = null;
+      equipping = null;
       selectedHand = [];
       turnedOver = false;
     }
@@ -428,7 +470,7 @@
   );
   /** Either the turn is over at once, or the player has the whole clock: there is never a second countdown. */
   const nothingLeft = $derived(
-    canAct && !playStep && readySlots.length === 0 && !hasOptionalMoves && !confirmingExit && viewedId === null
+    canAct && !asksStar && !playStep && readySlots.length === 0 && !hasOptionalMoves && !confirmingExit && viewedId === null
   );
   $effect(() => {
     if (!nothingLeft) return;
@@ -447,8 +489,10 @@
     }
     if (!canAct) return { title: t.guide.yourTurn };
     if (notice) return { title: notice };
+    if (equipping !== null) return { title: t.guide.chooseReceiver };
+    if (asksStar) return { title: t.guide.chooseStar };
     if (playStep) return playGuide();
-    if (attacker) return { title: t.guide.chooseTarget, detail: attacker.faceUp ? t.guide.attacksWith(cardName(attacker.cardId!)) : undefined };
+    if (attacker) return { title: oppIsOpen ? t.guide.chooseDirect : t.guide.chooseTarget, detail: t.guide.chooseTargetHint };
     if (readySlots.length > 0) return { title: t.guide.chooseAttacker, detail: t.guide.chooseAttackerHint };
     if (me.remainingTurnsNoAttack > 0) return { title: t.guide.sealed(me.remainingTurnsNoAttack), detail: t.guide.sealedHint };
     if (view.turnNumber === 1) return { title: t.guide.firstTurn, detail: t.guide.endTurnHint };
@@ -464,7 +508,9 @@
     if (!single) return { title: t.guide.placeCards(selectedIds.length), detail: t.guide.placeCardsHint };
     if (missing.length > 0) return { title: t.guide.placeCard, detail: t.guide.missingTributes(missing.join(', ')) };
     if (!canTurnOver) return { title: t.guide.placeCard, detail: summarize(single.id) };
-    return { title: turnedOver ? t.guide.placeHidden : t.guide.placeCard, detail: turnedOver ? undefined : t.guide.turnOverHint };
+    return turnedOver
+      ? { title: t.guide.placeHidden, detail: t.guide.turnUpHint }
+      : { title: t.guide.placeSeen, detail: summarize(single.id) };
   }
 
   /** One line with everything the original showed under the hand. */
@@ -496,7 +542,7 @@
           class:spent={mon.attackedThisTurn && view.activeSeat === seat && !isCharging(seat, slot)}
           class:focused={mine && attackerSlot === slot}
           class:ready={mine && attacker === null && readySlots.includes(slot)}
-          class:open={mine && hasSelection}
+          class:open={mine && (hasSelection || canReceive(slot))}
           class:target={!mine && attacker !== null}
           data-card={mon.cardId}
           data-hidden={mon.faceUp ? undefined : ''}
@@ -545,7 +591,7 @@
   onkeydown={(e) => {
     if (e.key !== 'Escape') return;
     closeViewer();
-    aiming = null;
+    aiming = equipping = null;
   }}
   onpointermove={moveDrag}
   onpointerup={endDrag}
@@ -592,9 +638,14 @@
     <div class="board" class:turned bind:this={boardEl}>
       <div class="surface">
         {#key view.terrain}
-          <div class="ground" style="background-image: url(/terrain/{view.terrain}.webp)"></div>
+          <div class="ground" style="background-image: url(/terrain/{view.terrain}-0.webp)"></div>
         {/key}
       </div>
+      {#key view.terrain}
+        {#each RELIEF_LAYERS.slice(1) as layer}
+          <div class="ground relief {view.terrain}" style="--layer: {layer}; background-image: url(/terrain/{view.terrain}-{layer}.webp)"></div>
+        {/each}
+      {/key}
       <div class="edge near"></div>
       <div class="edge far"></div>
       <div class="edge left"></div>
@@ -603,6 +654,9 @@
       <div class="lane" data-cell="side-{oppSeat}">
         {#each opp.monsters as mon, i}{@render monster(mon, i, false)}{/each}
         <LightSwords turns={opp.remainingTurnsNoAttack} />
+        {#if attacker && oppIsOpen}
+          <button class="direct" onclick={() => attackTarget('direct')}>{t.actions.directAttack}</button>
+        {/if}
       </div>
       <div class="middle">
         {#if view.terrain !== 'normal'}
@@ -620,7 +674,7 @@
     </div>
     {#if director.lpHit}
       {#key director.lpHit.id}
-        <div class="lp-number" class:gain={director.lpHit.delta > 0}>
+        <div class="lp-number" class:gain={director.lpHit.delta > 0} style="--force: {director.lpHit.force}">
           {director.lpHit.delta > 0 ? '+' : '−'}{Math.abs(director.lpHit.delta)}
         </div>
       {/key}
@@ -653,19 +707,6 @@
           >
             <b>{secondsLeft}</b>
           </span>
-        {/if}
-        {#if starMonster?.cardId != null && !attacker}
-          <div class="stars" role="group" aria-label={t.guide.chooseStar}>
-            {#each getCard(starMonster.cardId).stars as star}
-              <button
-                class:chosen={star === starMonster.guardianStar}
-                onclick={() => onSend({ type: 'choose_star', slot: starSlot, star })}
-              >
-                <StarIcon {star} /> {starName(star)}
-                <small>{t.actions.starBeats(starName(starBeatenBy(star)))}</small>
-              </button>
-            {/each}
-          </div>
         {/if}
         {#if canAct && !playStep}
           <button
@@ -709,6 +750,32 @@
       {/each}
     </div>
   </section>
+
+  {#if arrows.length > 0}
+    <svg class="arrows" aria-hidden="true">
+      <defs>
+        <marker id="arrow-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+          <path d="M0 0 L10 5 L0 10 Z" />
+        </marker>
+      </defs>
+      {#each arrows as { x1, y1, x2, y2 }}<line {x1} {y1} {x2} {y2} marker-end="url(#arrow-tip)" />{/each}
+    </svg>
+  {/if}
+
+  {#if asksStar && starMonster?.cardId != null}
+    <div class="star-pick" role="group" aria-label={t.guide.chooseStar}>
+      <strong>{t.guide.chooseStar}</strong>
+      <div>
+        {#each getCard(starMonster.cardId).stars as star}
+          <button onclick={() => chooseStar(star)}>
+            <span class="sign"><StarIcon {star} /></span>
+            {starName(star)}
+            <small>{t.actions.starBeats(starName(starBeatenBy(star)))}</small>
+          </button>
+        {/each}
+      </div>
+    </div>
+  {/if}
 
   {#if drag?.moved && drag.from === 'hand' && hand[drag.idx]}
     <div class="drag-ghost" style="left: {drag.x}px; top: {drag.y}px"><CardView cardId={hand[drag.idx].cardId} faceDown={goesHidden} /></div>
@@ -854,6 +921,7 @@
     --ch: min(24.2cqh, 17.4cqw);
     --cw: calc(var(--ch) * 0.686);
     --thick: calc(var(--ch) * 0.42);
+    --relief: calc(var(--ch) * 0.13);
     position: relative;
     width: min(94cqw, calc(var(--ch) * 6.5));
     height: 103cqh;
@@ -882,6 +950,8 @@
     rotate: 180deg;
   }
   .surface {
+    /* The ground lies deeper than the zones, so its relief never touches the cards */
+    transform: translateZ(calc(var(--relief) * -1));
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -927,6 +997,15 @@
     background-position: center;
     filter: brightness(1.45) saturate(1.1);
     animation: spread 1.1s ease-out;
+  }
+  .relief {
+    transform: translateZ(calc(var(--relief) * (var(--layer) / 3.2 - 1)));
+    pointer-events: none;
+  }
+  /* Water and mist never stay still */
+  .relief.umi,
+  .relief.yami {
+    animation: spread 1.1s ease-out, drift calc(3s + var(--layer) * 1.1s) ease-in-out infinite;
   }
   .lane {
     position: relative;
@@ -1041,13 +1120,13 @@
     left: -7px;
     display: grid;
     place-items: center;
-    width: 1.75em;
-    height: 1.75em;
+    width: 2em;
+    height: 2em;
     border-radius: 50%;
     background: #14101c;
     border: 1px solid var(--gold);
     color: #ffe08a;
-    font-size: clamp(10px, 2.4cqh, 14px);
+    font-size: clamp(12px, 3.1cqh, 19px);
   }
   .up {
     color: var(--buff) !important;
@@ -1067,7 +1146,7 @@
     animation: ready 1.6s ease-in-out infinite;
   }
   .target {
-    box-shadow: 0 0 0 2px #fb7185;
+    box-shadow: 0 0 0 4px #ff5570, 0 0 26px 4px rgba(255, 60, 90, 0.8);
   }
   .open {
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
@@ -1085,31 +1164,96 @@
     background: rgba(255, 255, 255, 0.28);
   }
 
-  .stars {
+  .star-pick {
+    position: fixed;
+    left: 50%;
+    top: 40%;
+    z-index: 54;
     display: flex;
-    gap: 6px;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px 20px;
+    border: 2px solid var(--gold);
+    border-radius: 18px;
+    background: rgba(13, 9, 20, 0.95);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 44px rgba(228, 181, 82, 0.35);
+    transform: translate(-50%, -50%);
+    animation: star-pick 0.28s cubic-bezier(0.2, 1.3, 0.4, 1) both;
   }
-  .stars button {
-    padding: 4px 12px;
-    border: 1.5px solid rgba(255, 255, 255, 0.2);
-    border-radius: 11px;
-    background: rgba(255, 255, 255, 0.06);
+  .star-pick > strong {
+    font-size: 20px;
+  }
+  .star-pick > div {
+    display: flex;
+    gap: 14px;
+  }
+  .star-pick button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: min(150px, 38vw);
+    padding: 14px 8px;
+    border: 2px solid var(--gold-dim);
+    border-radius: 14px;
+    background: rgba(228, 181, 82, 0.12);
     color: var(--text);
-    font-size: 15px;
-    font-weight: 800;
-    white-space: nowrap;
+    font-size: 19px;
+    font-weight: 900;
     cursor: pointer;
   }
-  .stars small {
-    display: block;
-    font-size: 11.5px;
-    font-weight: 600;
-    opacity: 0.8;
-  }
-  .stars .chosen {
+  .star-pick button:hover {
     border-color: var(--gold);
-    background: rgba(228, 181, 82, 0.28);
+    background: rgba(228, 181, 82, 0.32);
+  }
+  .star-pick small {
+    font-size: 13.5px;
+    font-weight: 600;
     color: #ffe08a;
+  }
+  .sign {
+    color: #ffe08a;
+    font-size: 44px;
+    line-height: 1;
+  }
+  /* What my monster can attack: arrows over the board, nothing over the art */
+  .arrows {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    width: 100vw;
+    height: 100dvh;
+    pointer-events: none;
+    filter: drop-shadow(0 0 7px rgba(255, 40, 70, 0.95));
+  }
+  .arrows line {
+    stroke: #ff5570;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 3 14;
+    animation: march 0.5s linear infinite;
+  }
+  .arrows path {
+    fill: #ff5570;
+  }
+  .direct {
+    position: absolute;
+    inset: 4% 0;
+    z-index: 4;
+    border: 3px dashed #ff8fa3;
+    border-radius: 14px;
+    background: rgba(214, 24, 60, 0.34);
+    color: #fff;
+    font-size: calc(var(--ch) * 0.26);
+    font-weight: 900;
+    text-shadow: 0 3px 10px #000;
+    transform: translateZ(8px);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .direct:hover {
+    background: rgba(214, 24, 60, 0.58);
   }
   .drag-ghost {
     position: fixed;
@@ -1139,7 +1283,7 @@
     left: 50%;
     top: 42%;
     z-index: 57;
-    font-size: clamp(56px, 13vmin, 130px);
+    font-size: calc(clamp(46px, 10.5vmin, 104px) * (0.7 + var(--force) * 0.2));
     font-weight: 900;
     line-height: 1;
     white-space: nowrap;
@@ -1422,10 +1566,6 @@
     .actions {
       justify-content: center;
     }
-    .stars button {
-      padding: 4px 8px;
-      font-size: 13px;
-    }
     .act {
       flex: 1 1 auto;
       padding: 0 6px;
@@ -1438,6 +1578,9 @@
       font-size: 11px;
       text-align: center;
       white-space: normal;
+    }
+    .star-tag {
+      font-size: 12px;
     }
     .hand-stat {
       padding: 2px 6px;
@@ -1489,6 +1632,15 @@
   }
   @keyframes ready {
     50% { outline: 3px solid rgba(255, 211, 92, 0.95); filter: brightness(1.14); }
+  }
+  @keyframes march {
+    to { stroke-dashoffset: -17; }
+  }
+  @keyframes star-pick {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+  }
+  @keyframes drift {
+    50% { translate: 7px -5px; }
   }
   @keyframes awaken {
     12%, 28% { transform: translateZ(14px) rotate(-5deg); }

@@ -15,7 +15,7 @@ export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip' | 'awaken';
 export type Scene =
   | { kind: 'combine'; id: number; cards: LineCard[]; step: CombinationStep | null; phase: 'line' | 'merge' | 'result' }
   | { kind: 'spell' | 'trap'; id: number; cardId: number; mine: boolean; text: string }
-  | { kind: 'clash'; id: number; clash: ClashEvent; mine: boolean; phase: 'face' | 'strike' | 'end' };
+  | { kind: 'clash'; id: number; clash: ClashEvent; mine: boolean; phase: 'face' | 'star' | 'strike' | 'end'; force: number };
 
 /** A card waiting in the fusion line. The key keeps its element alive while it moves forward. */
 export interface LineCard {
@@ -43,6 +43,12 @@ export interface LpHit {
   id: number;
   seat: 0 | 1;
   delta: number;
+  force: number;
+}
+
+/** How violent a blow looks and sounds, from 1 to 4. */
+function forceOf(damage: number): number {
+  return Math.min(4, 1 + Math.floor(Math.abs(damage) / 1000));
 }
 
 interface Update {
@@ -112,6 +118,7 @@ export class Director {
   charge = $state.raw<AttackEvent | null>(null);
   /** Goes up with every hit that shakes the table. */
   shakes = $state(0);
+  shakeForce = 1;
   busy = $state(false);
 
   private queue: Update[] = [];
@@ -210,9 +217,14 @@ export class Director {
       if (i > 0) await this.wait(FX[kind].stepMs);
       if (hit) playSound(hit);
       if (mark) this.slotFx = { ...this.slotFx, [cell]: mark };
-      if (kind !== 'heal') this.shakes++;
+      if (kind !== 'heal') this.shake(1);
     }
     return true;
+  }
+
+  private shake(force: number): void {
+    this.shakeForce = force;
+    this.shakes++;
   }
 
   /** Shows the pending effect on the cells, or just the plain mark and its sound. */
@@ -365,8 +377,9 @@ export class Director {
         this.view = view;
         if (event.delta === 0) break;
         playSound(event.delta < 0 ? 'damage' : 'heal');
-        this.lpHit = { id: this.nextId++, seat: event.seat, delta: event.delta };
-        if (event.delta < 0) this.shakes++;
+        this.lpHit = { id: this.nextId++, seat: event.seat, delta: event.delta, force: forceOf(event.delta) };
+        if (event.delta < 0) this.shake(forceOf(event.delta));
+        if (event.delta <= -3000) playSound('explosion');
         await this.wait(1050);
         this.lpHit = null;
         break;
@@ -414,19 +427,36 @@ export class Director {
     await preloadArt([clash.attackerCard, clash.defenderCard]);
     const id = this.nextId++;
     const hasStar = clash.attackerStar !== null || clash.defenderStar !== null;
-    this.scene = { kind: 'clash', id, clash, mine, phase: 'face' };
+    const direct = clash.targetSlot === 'direct';
+    const force = direct ? forceOf(clash.attackerPower) : 1;
+    const show = (phase: 'face' | 'star' | 'strike' | 'end') => {
+      this.scene = { kind: 'clash', id, clash, mine, phase, force };
+    };
+
+    show('face');
     playSound('charge');
+    await this.wait(hasStar ? 650 : 800);
     if (hasStar) {
-      await this.wait(450);
+      show('star');
       playSound('star');
+      await this.wait(1000);
     }
-    await this.wait(hasStar ? 850 : 800);
-    this.scene = { kind: 'clash', id, clash, mine, phase: 'strike' };
+    show('strike');
     playSound('strike');
     await this.wait(260);
-    this.scene = { kind: 'clash', id, clash, mine, phase: 'end' };
+    show('end');
     if (clash.destroyed !== 'none') playSound('fire');
-    await this.wait(clash.destroyed === 'none' ? 650 : 1050);
+    if (!direct) {
+      await this.wait(clash.destroyed === 'none' ? 650 : 1050);
+    } else {
+      // The stronger the monster, the more blows it lands, each one harder
+      for (let blow = 1; blow <= force; blow++) {
+        this.shake(blow);
+        if (blow > 1) playSound(blow === 4 ? 'thunder' : 'strike');
+        await this.wait(170);
+      }
+      await this.wait(420);
+    }
     this.scene = null;
   }
 }

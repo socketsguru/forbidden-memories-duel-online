@@ -14,6 +14,8 @@ export type ClientMessage =
   | {
       type: 'activate_set';
       mtSlot: number;
+      /** Monster that receives an equip card; the strongest that can use it by default. */
+      targetSlot?: number;
       mode?: BattleMode;
       guardianStar?: string;
     }

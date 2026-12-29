@@ -1,4 +1,5 @@
-import { canEquip, computeStats, getCard, getRitual, lookupFusion } from '@shared/catalog';
+import { canJoin } from '@shared/combination';
+import { computeStats, getCard, getRitual, lookupFusion } from '@shared/catalog';
 import type { SanitizedMonsterSlot, SanitizedPlayerView, Terrain } from '@shared/types';
 import { cardName } from './game-data';
 
@@ -29,6 +30,6 @@ export function canActivateSet(cardId: number, player: SanitizedPlayerView): boo
   const { category } = getCard(cardId);
   if (category === 'trap') return false;
   if (category === 'ritual') return missingTributes(cardId, player).length === 0;
-  if (category === 'equip') return player.monsters.some((m) => m?.cardId != null && canEquip(cardId, m.cardId));
+  if (category === 'equip') return player.monsters.some((m) => m?.cardId != null && canJoin(cardId, m.cardId));
   return true;
 }

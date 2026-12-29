@@ -20,7 +20,7 @@ const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
   stats: 1200,
   destroy: 1800,
   seal: 2900,
-  clash: 2700,
+  clash: 3000,
   lp: 1400,
   end: 500,
 };

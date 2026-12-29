@@ -18,13 +18,17 @@
   const SPARKS = 26;
   const FLAMES = 26;
 
+  const STAR_BONUS = 500;
+
   /** My card is always on the left, whoever attacks. */
   const fighters = $derived.by(() => {
     if (scene?.kind !== 'clash') return null;
-    const { clash, mine } = scene;
+    const { clash, mine, phase } = scene;
+    // The bonus joins the power in plain sight
+    const shown = (power: number, star: string | null) => (star && phase === 'face' ? power - STAR_BONUS : power);
     const attacker = {
       cardId: clash.attackerCard as number | null,
-      power: clash.attackerPower,
+      power: shown(clash.attackerPower, clash.attackerStar),
       star: clash.attackerStar,
       defending: false,
       attacks: true,
@@ -32,7 +36,7 @@
     };
     const defender = {
       cardId: clash.defenderCard,
-      power: clash.defenderPower,
+      power: shown(clash.defenderPower, clash.defenderStar),
       star: clash.defenderStar,
       defending: clash.defenderMode === 'def',
       attacks: false,
@@ -78,11 +82,14 @@
           {/if}
         </p>
       {:else if scene.kind === 'clash' && fighters}
-        <div class="clash {scene.phase}">
+        <div class="clash {scene.phase}" style="--force: {scene.force}">
           {#each fighters as f, side}
             <div class="fighter" class:leftside={side === 0} class:attacks={f.attacks} class:dies={f.dies}>
+              {#if f.star && scene.phase !== 'face'}
+                <span class="bonus"><b><StarIcon star={f.star} /></b> {starName(f.star)} +{STAR_BONUS}</span>
+              {/if}
               {#if f.cardId !== null}
-                <div class="big" class:defending={f.defending}>
+                <div class="big" class:defending={f.defending} class:blessed={f.star && scene.phase !== 'face'}>
                   <div class="paper"><CardView cardId={f.cardId} size="large" /></div>
                   {#if f.dies && scene.phase === 'end'}
                     <div class="flames">{#each { length: FLAMES } as _, i}<i style="--fx: {(i * 100) / FLAMES}%; --fd: {-((i * 97) % 420)}ms; --fs: {0.75 + ((i * 53) % 60) / 100}"></i>{/each}</div>
@@ -90,15 +97,20 @@
                 </div>
                 <div class="power">
                   <small>{f.defending ? t.scene.defensePower : t.scene.attackPower}</small>{f.power}
-                  {#if f.star}<span class="star"><StarIcon star={f.star} /> {starName(f.star)} +500</span>{/if}
                 </div>
               {:else}
-                <div class="open-target">{side === 0 ? t.scene.you : t.scene.rival}</div>
+                <div class="open-target">
+                  {side === 0 ? t.scene.you : t.scene.rival}
+                  {#if scene.phase === 'end'}
+                    {#each { length: scene.force } as _, i}<i class="slash" style="--turn: {[-38, 34, -8, 80][i]}deg; --wait: {i * 170}ms; --hit: {i + 1}"></i>{/each}
+                  {/if}
+                </div>
                 <div class="power">{t.scene.directAttack}</div>
               {/if}
             </div>
           {/each}
-          {#if scene.phase !== 'face'}<div class="impact"></div>{/if}
+          {#if scene.phase === 'strike' || scene.phase === 'end'}<div class="impact"></div>{/if}
+          {#if scene.force >= 3 && scene.phase === 'end'}<div class="flash late"></div>{/if}
         </div>
       {:else if scene.kind === 'spell' || scene.kind === 'trap'}
         <div class="burst" class:evil={scene.kind === 'trap'}></div>
@@ -322,6 +334,7 @@
     gap: clamp(16px, 9vw, 130px);
   }
   .fighter {
+    position: relative;
     --side: 1;
     display: flex;
     flex-direction: column;
@@ -354,16 +367,57 @@
     color: #ffe08a;
     letter-spacing: 0.12em;
   }
-  .star {
-    margin-top: 8px;
-    padding: 3px 10px;
+  /* The guardian star that decides the battle hangs over its monster */
+  .bonus {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 18px 5px 6px;
     border-radius: 99px;
     background: #ffd35c;
     color: #2b1a00;
-    font-size: 14px;
-    animation: pop 0.4s 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+    font-size: clamp(17px, 3vw, 27px);
+    font-weight: 900;
+    white-space: nowrap;
+    box-shadow: 0 0 44px 8px rgba(255, 200, 60, 0.75);
+    animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+  .bonus b {
+    display: grid;
+    place-items: center;
+    width: 1.7em;
+    height: 1.7em;
+    border-radius: 50%;
+    background: #2b1a00;
+    color: #ffe08a;
+  }
+  .blessed::before {
+    content: '';
+    position: absolute;
+    inset: -4%;
+    border-radius: 6%;
+    box-shadow: 0 0 60px 18px rgba(255, 205, 70, 0.85);
+  }
+  .slash {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--h) * (0.75 + var(--hit) * 0.3));
+    height: calc(5px + var(--hit) * 5px);
+    border-radius: 50%;
+    background: linear-gradient(90deg, transparent, #fff 25% 75%, transparent);
+    box-shadow: 0 0 26px 7px rgba(255, 90, 40, 0.95);
+    animation: slash 0.36s var(--wait) ease-out both;
+  }
+  .flash.late {
+    animation-delay: 0.34s;
+    opacity: 0;
   }
   .open-target {
+    position: relative;
     display: grid;
     place-items: center;
     --h: min(46vh, 56vw);
@@ -415,9 +469,10 @@
     position: absolute;
     left: 50%;
     top: 42%;
-    width: 60vmin;
-    height: 60vmin;
-    margin: -30vmin;
+    --size: calc(46vmin + var(--force) * 14vmin);
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
     border-radius: 50%;
     pointer-events: none;
     background: radial-gradient(circle, #fff 0, #ffe08a 22%, rgba(255, 110, 40, 0.6) 45%, transparent 68%);
@@ -563,6 +618,11 @@
     from { opacity: 0.9; transform: scale(calc(var(--fs) * 0.8), calc(var(--fs) * 0.55)); }
     60% { opacity: 1; transform: translateY(-14%) scale(var(--fs), calc(var(--fs) * 1.25)); }
     to { opacity: 0; transform: translateY(-48%) scale(calc(var(--fs) * 0.35), var(--fs)); }
+  }
+  @keyframes slash {
+    from { opacity: 1; transform: translate(-50%, -50%) rotate(var(--turn)) scaleX(0); }
+    45% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--turn)) scaleX(1); }
+    to { opacity: 0; transform: translate(-50%, -50%) rotate(var(--turn)) scale(1.15, 0.1); }
   }
   @keyframes impact {
     from { opacity: 1; transform: scale(0.1); }

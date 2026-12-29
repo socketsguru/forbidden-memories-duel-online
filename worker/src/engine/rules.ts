@@ -7,15 +7,13 @@ import {
   MAGIC_HEAL_AMOUNTS,
   STARTING_LP,
   TRAP_ATTACK_THRESHOLDS,
-  canEquip,
   computeStats,
   getCard,
-  getEquipBonus,
   getRitual,
   hasStarAdvantage,
   pickGuardianStar,
 } from '../../../shared/catalog';
-import { resolveCombination } from '../../../shared/combination';
+import { canJoin, resolveCombination } from '../../../shared/combination';
 import { DECK_BY_ID } from '../../../shared/decks';
 import type {
   AiDifficulty,
@@ -269,6 +267,7 @@ function summonMonster(
     guardianStar?: string;
     equipBonus: number;
     debuffPenalty: number;
+    attackedThisTurn?: boolean;
   }
 ): void {
   const { stars } = getCard(monster.cardId);
@@ -281,7 +280,7 @@ function summonMonster(
     uid: makeUid(),
     guardianStar,
     starOpen: stars.length > 1,
-    attackedThisTurn: false,
+    attackedThisTurn: monster.attackedThisTurn ?? false,
   };
   emit(state, { kind: 'summon', seat, slot });
 }
@@ -490,7 +489,7 @@ export function activateSetSpell(
   state: GameState,
   seat: Seat,
   mtSlot: number,
-  options?: { mode?: BattleMode; guardianStar?: string }
+  options?: { mode?: BattleMode; guardianStar?: string; targetSlot?: number }
 ): void {
   assertActiveTurn(state, seat);
   assertSlot(mtSlot);
@@ -506,17 +505,39 @@ export function activateSetSpell(
     return;
   }
 
-  const [target] = monsterRefs(state, seat, (m) => canEquip(card.cardId, m.cardId)).sort(
-    (a, b) =>
-      getEffectiveStats(state, player.monsters[b.slot]!).atk - getEffectiveStats(state, player.monsters[a.slot]!).atk
-  );
-  if (!target) throw new Error('No compatible monster on your field for this equip');
+  const usable = monsterRefs(state, seat, (m) => canJoin(card.cardId, m.cardId)).map(({ slot }) => slot);
+  const power = (slot: number) => getEffectiveStats(state, player.monsters[slot]!).atk;
+  const slot = options?.targetSlot ?? usable.sort((a, b) => power(b) - power(a))[0];
+  if (slot === undefined || !usable.includes(slot)) throw new Error('That monster cannot use this card');
+
   player.magicTraps[mtSlot] = null;
-  player.graveyard.push(card.cardId);
   emit(state, { kind: 'spell', seat, cardId: card.cardId });
-  const delta = getEquipBonus(card.cardId);
-  player.monsters[target.slot]!.equipBonus += delta;
-  emit(state, { kind: 'stats', targets: [target], delta });
+  joinMonster(state, seat, slot, card.cardId);
+}
+
+/** A card from the field reaches a monster with the same rules as from the hand: it fuses if it can, and equips otherwise. */
+function joinMonster(state: GameState, seat: Seat, slot: number, cardId: number): void {
+  const player = state.players[seat];
+  const target = player.monsters[slot]!;
+  const result = resolveCombination([target.cardId, cardId], target.equipBonus, target.debuffPenalty);
+  player.graveyard.push(cardId);
+  if (result.fusedCount === 0) {
+    const delta = result.equipBonus - target.equipBonus;
+    target.equipBonus = result.equipBonus;
+    emit(state, { kind: 'stats', targets: [{ seat, slot }], delta });
+    return;
+  }
+  player.monsters[slot] = null;
+  emit(state, { kind: 'combine', seat, steps: result.steps });
+  summonMonster(state, seat, slot, {
+    cardId: result.cardId,
+    mode: target.mode,
+    faceUp: true,
+    equipBonus: result.equipBonus,
+    debuffPenalty: result.debuffPenalty,
+    // Fusing is not a way to attack twice
+    attackedThisTurn: target.attackedThisTurn,
+  });
 }
 
 export function toggleMonsterPosition(state: GameState, seat: Seat, slotIndex: number): void {

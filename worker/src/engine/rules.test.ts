@@ -220,6 +220,36 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
   });
 });
 
+describe('Equip cards waiting on the field', () => {
+  const withSetCard = (cardId: number, ...monsters: number[]) => {
+    const state = makeDuel();
+    monsters.forEach((id, slot) => (state.players[0].monsters[slot] = makeMonster(id)));
+    state.players[0].magicTraps[0] = { uid: 'set', cardId, faceUp: false };
+    return state;
+  };
+
+  it('fuses when the pair has a recipe: Harpie Lady + Elegant Egotist = Harpie Lady Sisters', () => {
+    const state = withSetCard(318, 62);
+    state.players[0].monsters[0]!.attackedThisTurn = true;
+    activateSetSpell(state, 0, 0, { targetSlot: 0 });
+    expect(state.players[0].monsters[0]).toMatchObject({ cardId: 63, attackedThisTurn: true });
+    expect(state.players[0].magicTraps[0]).toBeNull();
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['spell', 'combine', 'summon']);
+  });
+
+  it('strengthens the monster the player chose, not the strongest one', () => {
+    const state = withSetCard(657, 1, 4); // Megamorph
+    activateSetSpell(state, 0, 0, { targetSlot: 1 });
+    expect(state.players[0].monsters.map((m) => m?.equipBonus)).toEqual([0, 1000, undefined, undefined, undefined]);
+  });
+
+  it('is not lost on a monster that cannot use it', () => {
+    const state = withSetCard(318, 4);
+    expect(() => activateSetSpell(state, 0, 0, { targetSlot: 0 })).toThrow('cannot use');
+    expect(state.players[0].magicTraps[0]).not.toBeNull();
+  });
+});
+
 describe('Presentation beats', () => {
   it('replays an attack in order, each beat carrying the state right after it', () => {
     const state = makeDuel();

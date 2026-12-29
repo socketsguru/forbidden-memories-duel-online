@@ -74,3 +74,9 @@ export function resolveCombination(
 
   return { cardId: current, equipBonus, debuffPenalty, steps, fusedCount, equipCount };
 }
+
+/** Whether a card would do something for that monster: fuse into another one, or strengthen it. */
+export function canJoin(cardId: number, monsterId: number): boolean {
+  const { fusedCount, equipCount, cardId: result } = resolveCombination([monsterId, cardId]);
+  return isMonster(result) && fusedCount + equipCount > 0;
+}
