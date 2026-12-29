@@ -2,6 +2,7 @@
   import type { DeckSummary, PlayerView } from '@shared/types';
   import { t } from '../lib/i18n';
   import { isBeaten } from '../lib/rivals.svelte';
+  import Portrait from './Portrait.svelte';
 
   let {
     view,
@@ -31,6 +32,7 @@
 
 <div class="modal">
   <div class="modal-card end" class:won>
+    <div class="face"><Portrait who={vsMachine ? view.players[oppSeat].deckId : 'human'} mood={won ? 'beaten' : 'happy'} /></div>
     <h2>{won ? t.end.victory : t.end.defeat}</h2>
     <p>{reason}</p>
     {#if vsMachine && won}
@@ -52,6 +54,19 @@
 <style>
   .end {
     animation: rise 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+  .face {
+    width: 112px;
+    height: 112px;
+    margin: -76px auto 0;
+    overflow: hidden;
+    border: 4px solid #fb7185;
+    border-radius: 50%;
+    background: #0d0a13;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  }
+  .won .face {
+    border-color: var(--gold);
   }
   h2 {
     font-size: 46px;

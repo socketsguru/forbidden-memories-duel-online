@@ -8,6 +8,7 @@ import type {
   RoomErrorCode,
   VisitRequest,
 } from '../../shared/protocol';
+import { serveAdmin } from './admin/access';
 import { DuelRoom } from './durable/duel-room';
 import { Matchmaker } from './durable/matchmaker';
 import { cleanVisitor, recordVisit } from './metrics';
@@ -120,6 +121,8 @@ export default {
     if (pathname === '/api/decks' && request.method === 'GET') {
       return Response.json({ decks: getDeckSummaries() });
     }
+
+    if (pathname === '/admin') return serveAdmin(request, env);
 
     if (pathname === '/api/visit' && request.method === 'POST') {
       const body = await readJson<VisitRequest>(request);

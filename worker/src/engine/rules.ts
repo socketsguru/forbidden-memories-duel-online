@@ -668,6 +668,11 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
   if (margin < 0) changeLp(state, seat, margin);
 }
 
+/** Lets both players know why a turn is about to end by itself. */
+export function announceTimeout(state: GameState, seat: Seat): void {
+  emit(state, { kind: 'timeout', seat });
+}
+
 export function endTurn(state: GameState, seat: Seat): void {
   assertActiveTurn(state, seat);
   assertPlayed(state);

@@ -1,5 +1,7 @@
 /** Canvas drawings for spells and traps that strike the board. */
 
+import { paintBlaze } from './blaze';
+
 export type FxKind = 'lightning' | 'vortex' | 'fire' | 'heal' | 'wind' | 'curse' | 'burst';
 
 export interface Point {
@@ -71,22 +73,37 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, radius: numbe
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
+const PUFF_SIZE = 192;
+
+/** Stamps a ball of real fire, or a plain glow where the graphics card cannot paint one. */
+function puff({ ctx, time }: Frame, x: number, y: number, radius: number, alpha: number, turn: number): void {
+  if (radius <= 0 || alpha <= 0) return;
+  const flame = paintBlaze(PUFF_SIZE, PUFF_SIZE, { mode: 'ball', progress: 0, seconds: time / 1000, seed: 0 });
+  if (!flame) return glow(ctx, x, y, radius, '255,130,25', alpha);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(flame, -radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+}
+
 /** A ball of fire that swells, climbs and darkens. */
-function explosion({ ctx }: Frame, target: Point, since: number, seed: number): void {
+function explosion(frame: Frame, target: Point, since: number, seed: number): void {
   if (since < 0 || since > 900) return;
+  const { ctx } = frame;
   const size = Math.max(target.w, target.h) * 1.35;
   const fade = clamp01((900 - since) / 520);
   const rand = seeded(seed);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glow(ctx, target.x, target.y, size * (0.7 + since / 420), '255,190,70', clamp01(1 - since / 330));
-  for (let puff = 0; puff < 16; puff++) {
+  glow(ctx, target.x, target.y, size * (0.4 + since / 420), '255,190,70', 0.7 * clamp01(1 - since / 190));
+  for (let i = 0; i < 16; i++) {
     const angle = rand() * TAU;
     const reach = size * (0.12 + rand() * 0.55) * clamp01(since / 260);
     const x = target.x + Math.cos(angle) * reach;
     const y = target.y + Math.sin(angle) * reach * 0.55 - since * (0.03 + rand() * 0.09);
-    const heat = 170 - Math.round(clamp01(since / 700) * 130);
-    glow(ctx, x, y, size * (0.16 + rand() * 0.24) * (0.5 + fade * 0.6), `255,${heat},25`, fade * 0.6);
+    puff(frame, x, y, size * (0.26 + rand() * 0.3) * (0.5 + clamp01(since / 300) * 0.6), fade * 0.8, rand() * TAU + since / 900);
   }
   for (let ember = 0; ember < 26; ember++) {
     const angle = rand() * TAU;
@@ -228,7 +245,8 @@ function drawFire(frame: Frame): void {
       const lift = Math.sin(k * Math.PI) * unit * 1.1;
       const x = startX + (landX - startX) * k;
       const y = fromY + (target.y - fromY) * k - lift;
-      glow(ctx, x, y, size, tail < 3 ? '255,190,50' : '255,85,15', 0.62 - tail * 0.045);
+      if (tail === 0) glow(ctx, x, y, size * 1.5, '255,170,60', 0.4);
+      puff(frame, x, y, size * 1.15, 0.9 - tail * 0.07, tail * 0.7 + ball);
     }
   }
   ctx.restore();

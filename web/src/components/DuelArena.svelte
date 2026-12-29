@@ -4,17 +4,19 @@
   import { TURN_DURATION_MS } from '@shared/pacing';
   import type { ClientMessage } from '@shared/protocol';
   import type { DeckSummary, PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot, Zone } from '@shared/types';
-  import { type Director, slotKey } from '../lib/director.svelte';
+  import { DYING_MS, type Director, slotKey } from '../lib/director.svelte';
   import { canActivateSet, findFusable, missingTributes, monsterStats } from '../lib/duel-helpers';
   import { cardName, describeEffect, describeTerrain, starName, terrainName, typeName } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import { playSound, soundSettings, toggleMuted } from '../lib/sound.svelte';
+  import Blaze from './Blaze.svelte';
   import CardSheet from './CardSheet.svelte';
   import CardView from './CardView.svelte';
   import FieldFx from './FieldFx.svelte';
   import EndScreen from './EndScreen.svelte';
   import LightSwords from './LightSwords.svelte';
   import LpMeter from './LpMeter.svelte';
+  import type { Mood } from './Portrait.svelte';
   import Stage from './Stage.svelte';
   import StarIcon from './StarIcon.svelte';
 
@@ -412,6 +414,17 @@
     closeViewer();
   }
 
+  /** Whatever a black hole takes does not burn. */
+  const burns = (cell: string) => director.slotFx[cell] === 'dying' && director.fieldFx?.kind !== 'vortex';
+
+  // --- The rival has a face, and it shows how the duel goes ---
+  const rivalFace = $derived(opp.isAi ? opp.deckId : 'human');
+  const rivalMood = $derived.by((): Mood => {
+    if (view.status === 'finished') return view.winnerSeat === oppSeat ? 'happy' : 'beaten';
+    if (director.lpHit && director.lpHit.delta < 0) return director.lpHit.seat === oppSeat ? 'hurt' : 'happy';
+    return myTurn ? 'calm' : 'thinking';
+  });
+
   const isCharging = (seat: number, slot: number) =>
     director.charge?.seat === seat && director.charge.attackerSlot === slot;
 
@@ -526,7 +539,7 @@
       const hurry = secondsLeft !== null && secondsLeft <= CLOCK_URGENT_SECONDS;
       return { title: t.guide.chooseCard, detail: hurry ? t.guide.chooseCardHurry : t.guide.chooseCardHint };
     }
-    if (!single) return { title: t.guide.placeCards(selectedIds.length), detail: t.guide.placeCardsHint };
+    if (!single) return { title: t.guide.placeCards(selectedIds.length) };
     if (missing.length > 0) return { title: t.guide.placeCard, detail: t.guide.missingTributes(missing.join(', ')) };
     const title = !canTurnOver ? t.guide.placeCard : turnedOver ? t.guide.placeHidden : t.guide.placeSeen;
     return { title, detail: summarize(single.id) };
@@ -573,6 +586,7 @@
         >
           <span class="pose" class:def={inDefense}><CardView cardId={mon.cardId} faceDown={!mon.faceUp} /></span>
           {#if mon.faceUp && mon.guardianStar}<span class="star-tag"><StarIcon star={mon.guardianStar} /></span>{/if}
+          {#if burns(cell)}<Blaze mode="burn" ms={DYING_MS} />{/if}
           {#if stats}
             <span class="stat" class:up={stats.delta > 0} class:down={stats.delta < 0}>
               {inDefense ? '🛡' : '⚔'} {inDefense ? stats.def : stats.atk}
@@ -601,6 +615,7 @@
           onclick={() => tapSetCard(slot)}
         >
           <span class="pose"><CardView cardId={card.cardId} faceDown={!card.faceUp} /></span>
+          {#if burns(cell)}<Blaze mode="burn" ms={DYING_MS} />{/if}
         </button>
       {/key}
     {:else if mine && canPlace('magicTraps', slot)}
@@ -640,6 +655,8 @@
       active={!myTurn && view.status === 'active'}
       connected={view.connected[oppSeat]}
       hurt={director.lpHit?.seat === oppSeat && director.lpHit.delta < 0}
+      portrait={rivalFace}
+      mood={rivalMood}
     />
     <div class="rival-hand" class:away={!myTurn} title={t.duel.rivalHand}>
       {#each { length: opp.handCount } as _, i (i)}<i></i>{/each}
@@ -1267,7 +1284,12 @@
     filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.8));
   }
   .field-card.dying {
-    animation: shatter 0.56s ease-in both;
+    z-index: 5;
+    animation: shatter 0.3s ease-out both;
+  }
+  .field-card.dying .stat,
+  .field-card.dying .star-tag {
+    opacity: 0;
   }
   .field-card.flip {
     animation: flip 0.48s ease-out both;
@@ -1620,8 +1642,7 @@
     to { clip-path: circle(75% at 50% 50%); }
   }
   @keyframes shatter {
-    25% { filter: brightness(4); transform: scale(1.08); }
-    100% { opacity: 0; filter: brightness(2) blur(8px); transform: scale(1.4) rotate(9deg); }
+    30% { filter: brightness(3); transform: scale(1.08); }
   }
   @keyframes flip {
     from { transform: translateZ(6px) rotateY(-90deg); }

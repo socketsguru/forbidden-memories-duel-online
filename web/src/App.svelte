@@ -74,6 +74,15 @@
     if (status === 'finished' && winnerSeat === yourSeat && onceForDuel('fm_beaten', gameId)) untrack(() => beatRival(rival));
   });
 
+  /** A tab left open keeps the game it was opened with: back in the lobby, it takes the newest one. */
+  async function takeNewestVersion() {
+    const isIdle = () => !inRoom && !searching && !busy && !document.hidden;
+    const current = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+    if (!isIdle() || !current) return;
+    const page = await fetch('/', { cache: 'no-store' }).then((res) => (res.ok ? res.text() : '')).catch(() => '');
+    if (page.includes('type="module"') && !page.includes(current) && isIdle()) location.reload();
+  }
+
   // A room link either resumes our own seat (page reload) or is an invitation
   const linkedRoom = window.location.pathname.match(/^\/room\/(DUEL-[A-Z0-9]{4})$/i)?.[1].toUpperCase();
   if (linkedRoom) {
@@ -129,6 +138,11 @@
 
   function send(msg: ClientMessage) {
     if (connection?.send(msg)) awaitingServer = true;
+  }
+
+  function goHome() {
+    quitDuel();
+    void takeNewestVersion();
   }
 
   function quitDuel() {
@@ -205,6 +219,7 @@
 </script>
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
+<svelte:document onvisibilitychange={takeNewestVersion} />
 
 {#if !inRoom}
   <Lobby
@@ -225,7 +240,7 @@
 {:else if view.status === 'waiting'}
   <WaitingRoom roomCode={view.roomCode} onLeave={quitDuel} />
 {:else}
-  <DuelArena {director} {view} {turnEndsAt} {awaitingServer} {decks} onSend={send} onLeave={quitDuel} onNextRival={challengeNextRival} />
+  <DuelArena {director} {view} {turnEndsAt} {awaitingServer} {decks} onSend={send} onLeave={goHome} onNextRival={challengeNextRival} />
 {/if}
 
 {#if inRoom && connectionStatus === 'reconnecting'}

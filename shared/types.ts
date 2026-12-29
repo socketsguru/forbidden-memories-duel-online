@@ -131,6 +131,7 @@ export interface ClashEvent {
 /** Facts the client needs to animate one step. They never carry hidden card ids. */
 export type DuelEvent =
   | { kind: 'turn'; seat: 0 | 1 }
+  | { kind: 'timeout'; seat: 0 | 1 }
   | { kind: 'draw'; seat: 0 | 1; count: number }
   | { kind: 'combine'; seat: 0 | 1; steps: CombinationStep[] }
   | { kind: 'summon'; seat: 0 | 1; slot: number }

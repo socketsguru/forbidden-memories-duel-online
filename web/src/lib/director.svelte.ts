@@ -92,6 +92,10 @@ const ART_WAIT_MS = 800;
 const ORBIT_MS = 1300;
 const REJECT_MS = 900;
 const EQUIP_MS = 1000;
+/** A defeated card burns away, and a direct blow bursts. */
+export const BURN_MS = 1500;
+export const DYING_MS = 950;
+export const BLAST_MS = 1050;
 
 const FX_BY_CARD: Record<number, FxKind> = {
   336: 'vortex', // Dark Hole
@@ -296,6 +300,17 @@ export class Director {
         );
         break;
       }
+      case 'timeout':
+        playSound('fail');
+        await this.showBanner(
+          {
+            title: t.banner.timeout,
+            subtitle: isMine(event.seat) ? t.banner.timeoutHint : view.players[event.seat].name,
+            tone: isMine(event.seat) ? 'opp' : 'me',
+          },
+          1300
+        );
+        break;
       case 'draw':
         this.view = view;
         for (let i = 0; i < event.count; i++) {
@@ -388,7 +403,7 @@ export class Director {
         const cells = event.targets.map((target) => slotKey(target, target.zone));
         // Raigeki sweeps the whole row: five bolts, one per zone
         const row = [0, 1, 2, 3, 4].map((slot) => slotKey({ seat: event.targets[0].seat, slot }));
-        await this.strikeSlots(this.pendingFx?.kind === 'lightning' ? row : cells, 'dying', 'shatter', 560);
+        await this.strikeSlots(this.pendingFx?.kind === 'lightning' ? row : cells, 'dying', 'shatter', DYING_MS);
         this.charge = null;
         this.view = view;
         break;
@@ -491,7 +506,7 @@ export class Director {
     show('end');
     if (clash.destroyed !== 'none') playSound('fire');
     if (!direct) {
-      await this.wait(clash.destroyed === 'none' ? 650 : 1050);
+      await this.wait(clash.destroyed === 'none' ? 650 : BURN_MS);
     } else {
       // The stronger the monster, the more blows it lands, each one harder
       for (let blow = 1; blow <= force; blow++) {
@@ -499,7 +514,7 @@ export class Director {
         if (blow > 1) playSound(blow === 4 ? 'thunder' : 'strike');
         await this.wait(170);
       }
-      await this.wait(420);
+      await this.wait(BLAST_MS - 350);
     }
     this.scene = null;
   }

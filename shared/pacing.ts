@@ -2,10 +2,13 @@ import type { DuelEvent, StateBeat } from './types';
 
 /** Time each player has to finish a turn. */
 export const TURN_DURATION_MS = 60_000;
+/** The server waits this much past the clock the player sees, so a move made at the last second still counts. */
+export const TURN_GRACE_MS = 1500;
 
 /** Roughly how long the client takes to show each event; the client's Director owns the exact timing. */
 const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
   turn: 1300,
+  timeout: 1300,
   draw: 800,
   summon: 600,
   set: 450,
@@ -20,7 +23,7 @@ const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
   stats: 1200,
   destroy: 1800,
   seal: 2900,
-  clash: 3000,
+  clash: 3500,
   lp: 1400,
   end: 500,
 };

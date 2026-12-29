@@ -3,6 +3,8 @@
   import type { Banner, Scene } from '../lib/director.svelte';
   import { cardName, starName } from '../lib/game-data';
   import { t } from '../lib/i18n';
+  import { BLAST_MS, BURN_MS } from '../lib/director.svelte';
+  import Blaze from './Blaze.svelte';
   import CardView from './CardView.svelte';
   import Climb from './Climb.svelte';
   import StarIcon from './StarIcon.svelte';
@@ -18,7 +20,6 @@
   } = $props();
 
   const SPARKS = 26;
-  const FLAMES = 26;
 
   const STAR_BONUS = 500;
 
@@ -111,28 +112,27 @@
                 <span class="bonus"><b><StarIcon star={f.star} /></b> {starName(f.star)} +{STAR_BONUS}</span>
               {/if}
               {#if f.cardId !== null}
-                <div class="big" class:defending={f.defending} class:blessed={f.star && scene.phase !== 'face'}>
+                <div class="big" class:blessed={f.star && scene.phase !== 'face'}>
                   <div class="paper"><CardView cardId={f.cardId} size="large" /></div>
                   {#if f.dies && scene.phase === 'end'}
-                    <div class="flames">{#each { length: FLAMES } as _, i}<i style="--fx: {(i * 100) / FLAMES}%; --fd: {-((i * 97) % 420)}ms; --fs: {0.75 + ((i * 53) % 60) / 100}"></i>{/each}</div>
+                    <Blaze mode="burn" ms={BURN_MS} />
                   {/if}
+                  {#if f.dies && scene.phase !== 'face' && scene.phase !== 'star'}<i class="cut"></i>{/if}
                 </div>
-                <div class="power">
+                <div class="power" class:shield={f.defending}>
                   <small>{f.defending ? t.scene.defensePower : t.scene.attackPower}</small>{f.power}
                 </div>
               {:else}
                 <div class="open-target">
-                  {side === 0 ? t.scene.you : t.scene.rival}
                   {#if scene.phase === 'end'}
+                    <Blaze mode="blast" ms={BLAST_MS} force={scene.force} delay={(scene.force - 1) * 170} />
                     {#each { length: scene.force } as _, i}<i class="slash" style="--turn: {[-38, 34, -8, 80][i]}deg; --wait: {i * 170}ms; --hit: {i + 1}"></i>{/each}
                   {/if}
                 </div>
-                <div class="power">{t.scene.directAttack}</div>
               {/if}
             </div>
           {/each}
-          {#if scene.phase === 'strike' || scene.phase === 'end'}<div class="impact"></div>{/if}
-          {#if scene.force >= 3 && scene.phase === 'end'}<div class="flash late"></div>{/if}
+          {#if scene.phase === 'end'}<div class="flash" class:late={scene.force >= 3}></div>{/if}
         </div>
       {:else if scene.kind === 'spell' || scene.kind === 'trap'}
         <div class="burst" class:evil={scene.kind === 'trap'}></div>
@@ -413,9 +413,6 @@
   .fighter .big {
     --h: min(46vh, 56vw);
   }
-  .defending {
-    transform: rotate(90deg) scale(0.8);
-  }
   .power {
     position: relative;
     display: flex;
@@ -426,6 +423,13 @@
     line-height: 1;
     font-variant-numeric: tabular-nums;
     text-shadow: 0 3px 14px #000;
+  }
+  /* A monster that defends stands up to fight like in the original; its shield tells it apart */
+  .power.shield {
+    color: #a5d8ff;
+  }
+  .power.shield small {
+    color: inherit;
   }
   .power small {
     font-size: 13px;
@@ -488,11 +492,6 @@
     --h: min(46vh, 56vw);
     height: var(--h);
     width: calc(var(--h) * 0.686);
-    border: 3px dashed #fb7185;
-    border-radius: 14px;
-    font-size: clamp(22px, 4vw, 40px);
-    font-weight: 900;
-    color: #fda4af;
   }
   .strike .attacks {
     animation: lunge 0.26s ease-in both;
@@ -503,47 +502,21 @@
   .end .fighter:not(.dies):not(.attacks) {
     animation: recoil 0.4s ease-out both;
   }
-  /* The loser burns from the bottom up, like in the original */
-  .end .dies .paper {
-    mask: linear-gradient(to top, transparent calc(var(--burnt) - 12%), #000 var(--burnt));
-    animation: burn 0.95s ease-in both;
+  /* A slash of light crosses the loser, and it burns from the bottom up, like in the original */
+  .cut {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    z-index: 3;
+    width: 190%;
+    height: 7%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff 0 20%, rgba(190, 205, 255, 0.75) 45%, transparent);
+    animation: cut 0.62s ease-out both;
   }
   .paper {
     height: 100%;
   }
-  /* A row of flames that climbs with the burning edge */
-  .flames {
-    position: absolute;
-    inset: 0;
-    animation: climb 0.95s ease-in both;
-  }
-  .flames i {
-    position: absolute;
-    left: var(--fx);
-    bottom: -9%;
-    width: 30%;
-    height: 34%;
-    margin-left: -13%;
-    border-radius: 50% 50% 42% 42% / 75% 75% 25% 25%;
-    background: radial-gradient(ellipse at 50% 78%, #fffbe0 0 12%, #ffd24a 30%, rgba(255, 105, 15, 0.9) 52%, rgba(190, 30, 0, 0.35) 66%, transparent 74%);
-    mix-blend-mode: screen;
-    transform-origin: 50% 100%;
-    animation: flame 0.42s var(--fd) ease-out infinite;
-  }
-  .impact {
-    position: absolute;
-    left: 50%;
-    top: 42%;
-    --size: calc(46vmin + var(--force) * 14vmin);
-    width: var(--size);
-    height: var(--size);
-    margin: calc(var(--size) / -2);
-    border-radius: 50%;
-    pointer-events: none;
-    background: radial-gradient(circle, #fff 0, #ffe08a 22%, rgba(255, 110, 40, 0.6) 45%, transparent 68%);
-    animation: impact 0.55s 0.12s ease-out both;
-  }
-
   /* Announcements */
   .banner {
     position: fixed;
@@ -624,7 +597,7 @@
     100% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) rotate(90deg); }
   }
   @keyframes flash {
-    20% { opacity: 1; }
+    20% { opacity: 0.8; }
     100% { opacity: 0; }
   }
   @keyframes turn-in {
@@ -683,31 +656,14 @@
   @keyframes recoil {
     30% { transform: translateX(calc(var(--side) * 34px)); }
   }
-  @property --burnt {
-    syntax: '<percentage>';
-    inherits: false;
-    initial-value: 0%;
-  }
-  @keyframes burn {
-    from { --burnt: 0%; filter: brightness(1.6); }
-    to { --burnt: 115%; filter: brightness(0.7) sepia(1); }
-  }
-  @keyframes climb {
-    85% { opacity: 1; }
-    to { opacity: 0; transform: translateY(-104%); }
-  }
-  @keyframes flame {
-    from { opacity: 0.9; transform: scale(calc(var(--fs) * 0.8), calc(var(--fs) * 0.55)); }
-    60% { opacity: 1; transform: translateY(-14%) scale(var(--fs), calc(var(--fs) * 1.25)); }
-    to { opacity: 0; transform: translateY(-48%) scale(calc(var(--fs) * 0.35), var(--fs)); }
+  @keyframes cut {
+    from { opacity: 1; transform: translate(-50%, -50%) rotate(-48deg) translateX(60%) scaleX(0); }
+    38% { opacity: 1; transform: translate(-50%, -50%) rotate(-48deg) scale(1, 1.5); }
+    to { opacity: 0; transform: translate(-50%, -50%) rotate(-48deg) scale(1.1, 0.2); }
   }
   @keyframes slash {
     from { opacity: 1; transform: translate(-50%, -50%) rotate(var(--turn)) scaleX(0); }
     45% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--turn)) scaleX(1); }
     to { opacity: 0; transform: translate(-50%, -50%) rotate(var(--turn)) scale(1.15, 0.1); }
-  }
-  @keyframes impact {
-    from { opacity: 1; transform: scale(0.1); }
-    to { opacity: 0; transform: scale(1.7); }
   }
 </style>

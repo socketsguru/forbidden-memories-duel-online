@@ -1,11 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMessage, RoomErrorCode, ServerMessage } from '../../../shared/protocol';
-import { TURN_DURATION_MS, animationMs } from '../../../shared/pacing';
+import { TURN_DURATION_MS, TURN_GRACE_MS, animationMs } from '../../../shared/pacing';
 import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle, chooseForcedPlay } from '../engine/ai';
 import { type Visitors, recordDuelEnd, recordDuelStart } from '../metrics';
 import {
   activateSetSpell,
+  announceTimeout,
   chooseGuardianStar,
   attack,
   createGame,
@@ -201,7 +202,7 @@ export class DuelRoom extends DurableObject<Env> {
       return { kind: 'ai', at: now + AI_STEP_DELAY_MS };
     }
     if (state.status === 'active' && (state.mode === 'pvp' || room.awaySince[state.activeSeat] === null)) {
-      return { kind: 'turn', at: this.turnDeadline(room) };
+      return { kind: 'turn', at: this.turnDeadline(room) + TURN_GRACE_MS };
     }
     return { kind: 'cleanup', at: now + IDLE_ROOM_TTL_MS };
   }
@@ -225,7 +226,7 @@ export class DuelRoom extends DurableObject<Env> {
       roomCode: room.roomCode,
       connected: [room.awaySince[0] === null, room.awaySince[1] === null],
       rematchVotes: room.rematchVotes,
-      turnMsLeft: room.alarm?.kind === 'turn' ? Math.max(0, room.alarm.at - Date.now()) : null,
+      turnMsLeft: room.alarm?.kind === 'turn' ? Math.max(0, room.alarm.at - TURN_GRACE_MS - Date.now()) : null,
     });
   }
 
@@ -258,7 +259,10 @@ export class DuelRoom extends DurableObject<Env> {
     try {
       this.applyMessage(draft, seat, JSON.parse(raw) as ClientMessage);
     } catch (err) {
-      this.send(ws, { type: 'error', message: err instanceof Error ? err.message : 'Action rejected' });
+      const message = err instanceof Error ? err.message : 'Action rejected';
+      // The screen never offers a move the rules refuse, so every rejection deserves a look in the logs
+      console.warn('Action rejected', { message, action: raw.slice(0, 200), seat, turn: room.state.turnNumber });
+      this.send(ws, { type: 'error', message });
       return;
     }
     await this.commit(draft);
@@ -342,7 +346,10 @@ export class DuelRoom extends DurableObject<Env> {
     } else {
       const seat = room.state.activeSeat;
       if (this.openSockets(seat).length === 0) forfeit(room.state, seat, 'disconnect');
-      else this.expireTurn(room, seat);
+      else {
+        announceTimeout(room.state, seat);
+        this.expireTurn(room, seat);
+      }
     }
     await this.commit(room);
   }

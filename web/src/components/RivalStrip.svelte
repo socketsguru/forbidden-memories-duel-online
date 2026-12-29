@@ -2,7 +2,7 @@
   import type { DeckSummary } from '@shared/types';
   import { t } from '../lib/i18n';
   import { isBeaten, rivals } from '../lib/rivals.svelte';
-  import CardView from './CardView.svelte';
+  import Portrait from './Portrait.svelte';
 
   let { decks }: { decks: DeckSummary[] } = $props();
 
@@ -18,9 +18,9 @@
         class="rival"
         class:met
         class:beaten={isBeaten(deck.id)}
-        title={met ? `${deck.rivalName} · ${t.rivals.record(rivals[deck.id].wins, rivals[deck.id].duels)}` : t.rivals.unknown}
+        title={met ? `${deck.rivalName} (${t.decks[deck.id]}) · ${t.rivals.record(rivals[deck.id].wins, rivals[deck.id].duels)}` : t.rivals.unknown}
       >
-        {#if met}<CardView cardId={deck.coverCardId} />{:else}?{/if}
+        {#if met}<Portrait who={deck.id} still />{:else}?{/if}
       </span>
     {/each}
   </div>
@@ -49,8 +49,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 42px;
-    height: 42px;
+    width: 50px;
+    height: 50px;
     overflow: hidden;
     border: 2px solid rgba(255, 255, 255, 0.16);
     border-radius: 50%;
@@ -58,24 +58,35 @@
     color: rgba(255, 255, 255, 0.3);
     font-weight: 900;
   }
-  /* Just the illustration of the card */
-  .rival :global(.card) {
-    position: absolute;
-    left: -15.5%;
-    top: -35%;
-    width: 131%;
-    height: auto;
-    aspect-ratio: 0.686;
+  /* Close enough to know who it is */
+  .rival :global(.portrait) {
+    transform: scale(1.32) translateY(2%);
   }
-  .met:not(.beaten) {
-    border-color: #fb7185;
-  }
-  .met:not(.beaten) :global(.card) {
-    filter: grayscale(1) brightness(0.6);
+  /* Red for who still has to fall; green, and crossed out, for who already did */
+  .met {
+    border-color: #f43f5e;
   }
   .beaten {
-    border-color: var(--gold);
-    box-shadow: 0 0 12px rgba(255, 200, 70, 0.5);
+    border-color: #34d399;
+  }
+  .beaten :global(.portrait) {
+    filter: grayscale(0.6) brightness(0.72);
+  }
+  .beaten::before,
+  .beaten::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    width: 112%;
+    height: 2.5px;
+    opacity: 0.85;
+    border-radius: 2px;
+    background: #34d399;
+    box-shadow: 0 0 5px #000;
+    transform: rotate(45deg);
+  }
+  .beaten::after {
+    transform: rotate(-45deg);
   }
   @media (max-width: 760px) {
     .rivals {
@@ -87,8 +98,8 @@
       gap: 5px;
     }
     .rival {
-      width: 34px;
-      height: 34px;
+      width: 40px;
+      height: 40px;
     }
   }
 </style>

@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing';
   import { Tween } from 'svelte/motion';
   import { t } from '../lib/i18n';
+  import Portrait, { type Mood } from './Portrait.svelte';
 
   let {
     player,
@@ -11,18 +12,24 @@
     active,
     connected,
     hurt,
+    portrait,
+    mood,
   }: {
     player: SanitizedPlayerView;
     mine: boolean;
     active: boolean;
     connected: boolean;
     hurt: boolean;
+    /** Whose face goes beside the name; the player's own is not shown. */
+    portrait?: string;
+    mood?: Mood;
   } = $props();
 
   const lp = Tween.of(() => player.lp, { duration: 700, easing: cubicOut });
 </script>
 
-<div class="meter" class:mine class:active class:hurt>
+<div class="meter" class:mine class:active class:hurt class:faced={portrait}>
+  {#if portrait}<div class="face"><Portrait who={portrait} {mood} /></div>{/if}
   <div class="top">
     <span class="name">{player.name}</span>
     {#if !connected}<span class="off">{t.duel.disconnected}</span>{/if}
@@ -54,6 +61,26 @@
   }
   .meter.hurt {
     background: rgba(160, 20, 40, 0.75);
+  }
+  .meter.faced {
+    margin-left: 34px;
+    padding-left: 46px;
+  }
+  .face {
+    position: absolute;
+    left: -34px;
+    top: 50%;
+    width: 72px;
+    height: 72px;
+    margin-top: -36px;
+    overflow: hidden;
+    border: 2.5px solid var(--tone);
+    border-radius: 50%;
+    background: #0d0a13;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  }
+  .active .face {
+    box-shadow: 0 0 20px var(--tone);
   }
   .top {
     display: flex;
