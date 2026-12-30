@@ -36,9 +36,8 @@ function visiblePower(state: GameState, slot: MonsterSlot, starBonus = 0): numbe
   return slot.mode === 'atk' ? stats.atk : stats.def;
 }
 
-/** The bonus of a guardian star matchup, as far as the AI can see it. */
+/** The bonus of a guardian star matchup: stars are always in sight, even on hidden monsters. */
 function starEdge(mine: MonsterSlot, foe: MonsterSlot): number {
-  if (!foe.faceUp) return 0;
   if (hasStarAdvantage(mine.guardianStar, foe.guardianStar)) return STAR_BONUS;
   return hasStarAdvantage(foe.guardianStar, mine.guardianStar) ? -STAR_BONUS : 0;
 }

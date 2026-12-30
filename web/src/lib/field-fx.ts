@@ -38,7 +38,7 @@ interface FxTiming {
 
 export const FX: Record<FxKind, FxTiming & { draw: (frame: Frame) => void }> = {
   lightning: { impactMs: 320, stepMs: 230, tailMs: 950, draw: drawLightning },
-  vortex: { impactMs: 850, stepMs: 90, tailMs: 850, draw: drawVortex },
+  vortex: { impactMs: 1150, stepMs: 110, tailMs: 1500, draw: drawVortex },
   fire: { impactMs: 640, stepMs: 0, tailMs: 1250, draw: drawFire },
   heal: { impactMs: 500, stepMs: 0, tailMs: 1000, draw: drawHeal },
   wind: { impactMs: 450, stepMs: 190, tailMs: 600, draw: drawWind },
@@ -53,6 +53,9 @@ export function hitTime(kind: FxKind, index: number): number {
 export function totalTime(kind: FxKind, targets: number): number {
   return hitTime(kind, targets - 1) + FX[kind].tailMs;
 }
+
+/** How long a card takes to fall into the black hole. */
+export const SWALLOW_MS = 620;
 
 const TAU = Math.PI * 2;
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
@@ -177,38 +180,72 @@ function drawBurst(frame: Frame): void {
   frame.targets.forEach((target, i) => explosion(frame, target, frame.sinceHit[i], i + 21));
 }
 
+/** Where the black hole stands: at the far edge of the table, half hidden behind it. */
+export function holePlace(board: Point): Point {
+  const reach = Math.min(board.w * 0.46, innerHeight * 0.52);
+  return { x: board.x, y: board.y - board.h / 2 - reach * 0.06, w: reach * 2, h: reach * 2 };
+}
+
+/** It rises like a black sun behind the rival's side, and everything on the table falls into it. */
 function drawVortex({ ctx, time, total, targets, sinceHit, board, width, height }: Frame): void {
-  const { x, y } = board;
-  const size = clamp01(time / 500) * clamp01((total - time) / 350);
-  const radius = Math.min(board.w, board.h) * 0.3 * size;
-  ctx.fillStyle = `rgba(3,0,10,${0.66 * size})`;
+  const place = holePlace(board);
+  const horizon = board.y - board.h / 2;
+  const risen = 1 - (1 - clamp01(time / 900)) ** 3;
+  const gone = clamp01((total - time) / 420);
+  // It swallows itself at the end: a last blink, and nothing
+  const size = place.w * risen * gone ** 2 * (1 + 0.05 * Math.sin(time / 90));
+  const y = place.y + (1 - risen) * place.h * 0.4;
+
+  const dark = ctx.createRadialGradient(place.x, y, 0, place.x, y, Math.hypot(width, height) * 0.8);
+  dark.addColorStop(0, `rgba(10,2,28,${0.35 * risen * gone})`);
+  dark.addColorStop(1, `rgba(1,0,6,${0.86 * risen * gone})`);
+  ctx.fillStyle = dark;
   ctx.fillRect(0, 0, width, height);
-  for (let ring = 0; ring < 9; ring++) {
-    ctx.lineWidth = 9 - ring * 0.7;
-    ctx.strokeStyle = `hsla(${268 + ring * 7},92%,${74 - ring * 5}%,${size * (0.9 - ring * 0.085)})`;
-    const start = time / (120 + ring * 26) + ring;
+
+  // Threads of light torn from the table
+  const rand = seeded(5);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 130; i++) {
+    const fromX = board.x + (rand() - 0.5) * board.w * 1.15;
+    const fromY = horizon + rand() * board.h;
+    const k = ((time / (700 + rand() * 700) + rand()) % 1) ** 2;
+    const bend = (rand() - 0.5) * board.w * 0.5;
+    const at = (n: number) => [
+      fromX + (place.x - fromX) * n + bend * n * (1 - n),
+      fromY + (y - fromY) * n,
+    ] as const;
+    const alpha = Math.sin(Math.PI * k) * 0.55 * clamp01((time - 250) / 500) * gone;
+    ctx.strokeStyle = `rgba(${200 - k * 60},${150 - k * 40},255,${alpha})`;
+    ctx.lineWidth = 0.6 + 2 * (1 - k);
     ctx.beginPath();
-    ctx.ellipse(x, y, radius * (1.05 + ring * 0.2), radius * (0.62 + ring * 0.12), 0.25, start, start + 4.1);
+    ctx.moveTo(...at(Math.max(0, k - 0.05 - 0.1 * k)));
+    ctx.lineTo(...at(k));
     ctx.stroke();
   }
-  ctx.fillStyle = '#000';
-  ctx.beginPath();
-  ctx.ellipse(x, y, radius, radius * 0.6, 0.25, 0, TAU);
-  ctx.fill();
-  targets.forEach((target, i) => {
-    const rand = seeded(i + 3);
-    for (let p = 0; p < 26; p++) {
-      const k = clamp01((sinceHit[i] + 120 - rand() * 300) / 480);
-      const swirl = (1 - k) * k * 190 * (rand() - 0.3);
-      const px = target.x + (rand() - 0.5) * target.w;
-      const py = target.y + (rand() - 0.5) * target.h;
-      if (k <= 0 || k >= 1) continue;
-      ctx.fillStyle = `rgba(214,170,255,${1 - k * 0.6})`;
-      ctx.beginPath();
-      ctx.arc(px + (x - px) * k * k + swirl, py + (y - py) * k * k - swirl, 3.6 * (1 - k * 0.6), 0, TAU);
-      ctx.fill();
-    }
+  // Each card gives a flash as it crosses the edge
+  targets.forEach((_, i) => {
+    const since = sinceHit[i] - SWALLOW_MS;
+    if (since > -60 && since < 260) glow(ctx, place.x, horizon, place.w * 0.2, '190,110,255', (1 - Math.abs(since) / 260) * 0.7 * gone);
   });
+  ctx.restore();
+
+  const pixels = Math.round(Math.min(900, place.w * Math.min(devicePixelRatio, 1.5)));
+  const picture = paintBlaze(pixels, pixels, { mode: 'hole', progress: 0, seconds: time / 1000, seed: 0 });
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, width, horizon + 4);
+  ctx.clip();
+  if (picture) ctx.drawImage(picture, place.x - size / 2, y - size / 2, size, size);
+  else {
+    glow(ctx, place.x, y, size * 0.4, '150,70,255', 0.9);
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(place.x, y, size * 0.13, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 const FIREBALL_GAP_MS = 75;

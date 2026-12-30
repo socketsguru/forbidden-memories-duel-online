@@ -423,6 +423,14 @@ export class Director {
         const cells = event.targets.map((target) => slotKey(target, target.zone));
         // Raigeki sweeps the whole row: five bolts, one per zone
         const row = [0, 1, 2, 3, 4].map((slot) => slotKey({ seat: event.targets[0].seat, slot }));
+        // The black hole opens behind the other player's side: whatever is closest falls first
+        if (this.pendingFx?.kind === 'vortex') {
+          const distance = (cell: string) => {
+            const [zone, seat] = cell.split('-');
+            return Number(seat) === view.activeSeat ? (zone === 'monsters' ? 2 : 3) : zone === 'monsters' ? 1 : 0;
+          };
+          cells.sort((a, b) => distance(a) - distance(b));
+        }
         await this.strikeSlots(this.pendingFx?.kind === 'lightning' ? row : cells, 'dying', 'shatter', DYING_MS);
         this.charge = null;
         this.view = view;

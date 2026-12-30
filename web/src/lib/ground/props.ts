@@ -169,7 +169,7 @@ function clearance(x: number, y: number, { monstersRow, spellsRow, column }: Lay
     const dy = Math.abs(Math.abs(y) - row) - halfHeight;
     return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
   };
-  return Math.min(box(monstersRow, 0.36, 0.52), box(spellsRow, 0.23, 0.33));
+  return Math.min(box(monstersRow, 0.36, 0.52), box(spellsRow, 0.36, 0.52));
 }
 
 /** Seven numbers per thing: place, size, turn and tint. The same terrain always looks the same. */

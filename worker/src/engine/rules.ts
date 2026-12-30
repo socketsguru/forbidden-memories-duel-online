@@ -256,13 +256,16 @@ function performRitual(
   const player = state.players[seat];
   const usedSlots: number[] = [];
   for (const neededId of ritual.tributes) {
-    const idx = player.monsters.findIndex((m, slot) => m?.cardId === neededId && !usedSlots.includes(slot));
-    if (idx === -1) {
+    const copies = monsterRefs(state, seat, (m) => m.cardId === neededId).filter(({ slot }) => !usedSlots.includes(slot));
+    // Between two copies, the one that has not fought yet
+    const tribute = copies.find(({ slot }) => !player.monsters[slot]!.attackedThisTurn) ?? copies[0];
+    if (!tribute) {
       emit(state, { kind: 'fizzle', seat });
       return;
     }
-    usedSlots.push(idx);
+    usedSlots.push(tribute.slot);
   }
+  const attackedThisTurn = usedSlots.some((slot) => player.monsters[slot]!.attackedThisTurn);
   destroyMonsters(state, usedSlots.map((slot) => ({ seat, slot })));
   summonMonster(state, seat, usedSlots[0], {
     cardId: ritual.result,
@@ -271,6 +274,8 @@ function performRitual(
     guardianStar: options?.guardianStar,
     equipBonus: 0,
     debuffPenalty: 0,
+    // Neither a ritual nor a fusion is a way to attack twice
+    attackedThisTurn,
   });
 }
 
@@ -470,7 +475,9 @@ export function playFromHand(state: GameState, seat: Seat, payload: PlayPayload)
   const result = resolveCombination(sequence, existing?.equipBonus, existing?.debuffPenalty);
   const resultTpl = getCard(result.cardId);
   const isMonsterResult = resultTpl.category === 'monster';
-  const keepsExisting = existing !== null && result.fusedCount === 0 && result.cardId === existing.cardId;
+  // A second copy of the same monster replaces it, so comparing the cards is not enough
+  const keepsExisting =
+    existing !== null && result.steps.every(({ outcome }) => outcome === 'equip' || outcome === 'fail_keep_first');
   const activates = faceUp && (resultTpl.category === 'magic' || resultTpl.category === 'ritual');
 
   const monsterSlot = targetSlot ?? findFirstEmptySlot(player.monsters);
@@ -560,7 +567,6 @@ function joinMonster(state: GameState, seat: Seat, slot: number, cardId: number)
     faceUp: true,
     equipBonus: result.equipBonus,
     debuffPenalty: result.debuffPenalty,
-    // Fusing is not a way to attack twice
     attackedThisTurn: target.attackedThisTurn,
   });
 }
@@ -727,7 +733,8 @@ function sanitizeMonsters(arr: (MonsterSlot | null)[], isOwner: boolean): (Sanit
       cardId: reveal ? m.cardId : null,
       mode: m.mode,
       faceUp: m.faceUp,
-      guardianStar: reveal ? m.guardianStar : null,
+      // As in the original, the star of a hidden monster is a clue for the rival
+      guardianStar: m.guardianStar,
       starOpen: isOwner && m.starOpen,
       equipBonus: reveal ? m.equipBonus : 0,
       debuffPenalty: reveal ? m.debuffPenalty : 0,

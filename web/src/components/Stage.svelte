@@ -146,10 +146,7 @@
       {:else if scene.kind === 'spell' || scene.kind === 'trap'}
         <div class="burst" class:evil={scene.kind === 'trap'}></div>
         <div class="big cast"><CardView cardId={scene.cardId} size="large" /></div>
-        <p class="caption">
-          {scene.kind === 'trap' ? (scene.mine ? t.scene.yourTrap : t.scene.rivalTrap) : cardName(scene.cardId)}
-          <span><CardEffect cardId={scene.cardId} /></span>
-        </p>
+        {#if scene.kind === 'spell'}<p class="caption"><CardEffect cardId={scene.cardId} /></p>{/if}
       {/if}
     {/key}
   </button>
@@ -381,7 +378,12 @@
     animation: hold-ground 0.9s ease-out both;
   }
   .cast {
+    --h: min(66vh, 100vw);
     animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+  /* The trap finishes the turn it began on the table */
+  .dark .cast {
+    animation: turn-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
   }
   .burst {
     position: absolute;
@@ -406,7 +408,10 @@
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    gap: clamp(16px, 9vw, 130px);
+    /* Two cards fill the screen */
+    --between: clamp(8px, 5vw, 90px);
+    --h: min(74vh, (95vw - var(--between)) / 2 / 0.686);
+    gap: var(--between);
   }
   .fighter {
     position: relative;
@@ -414,23 +419,23 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 1.4vh;
     animation: enter 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
   }
   .fighter.leftside {
     --side: -1;
   }
   .fighter .big {
-    --h: min(46vh, 56vw);
+    --h: inherit;
   }
   .power {
     position: relative;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-size: clamp(24px, 5vw, 46px);
+    align-items: baseline;
+    gap: 0.25em;
+    font-size: clamp(24px, min(7.5vh, 9vw), 80px);
     font-weight: 900;
-    line-height: 1;
+    line-height: 0.95;
     font-variant-numeric: tabular-nums;
     text-shadow: 0 3px 14px #000;
   }
@@ -442,14 +447,14 @@
     color: inherit;
   }
   .power small {
-    font-size: 13px;
+    font-size: 0.4em;
     color: #ffe08a;
     letter-spacing: 0.12em;
   }
   /* The guardian star that decides the battle hangs over its monster */
   .bonus {
     position: absolute;
-    bottom: calc(100% + 10px);
+    bottom: calc(100% - 22px);
     z-index: 3;
     display: flex;
     align-items: center;
@@ -499,7 +504,6 @@
     position: relative;
     display: grid;
     place-items: center;
-    --h: min(46vh, 56vw);
     height: var(--h);
     width: calc(var(--h) * 0.686);
   }
@@ -530,7 +534,7 @@
     top: 46%;
     z-index: 4;
     color: #ff4338;
-    font-size: calc(min(9vh, 12vw) + var(--force) * 1.3vmin);
+    font-size: calc(min(13vh, 13vw) + var(--force) * 1.5vmin);
     font-style: italic;
     font-weight: 900;
     line-height: 1;

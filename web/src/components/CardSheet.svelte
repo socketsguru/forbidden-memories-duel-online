@@ -21,7 +21,7 @@
     cardId: number;
     terrain: Terrain;
     hint?: string;
-    /** Present when tapping the card itself activates it. */
+    /** Present when the card can be used now: tapping it, or its button, activates it. */
     onActivate?: () => void;
     onClose: () => void;
   } = $props();
@@ -33,7 +33,7 @@
 
 <button
   class="sheet"
-  onclick={(e) => ((e.target as Element).closest('.view-card') && onActivate ? onActivate() : onClose())}
+  onclick={(e) => ((e.target as Element).closest('.live') && onActivate ? onActivate() : onClose())}
   aria-label={t.duel.closeCard}
 >
   <span class="view-card" class:live={onActivate}><CardView {cardId} size="large" /></span>
@@ -56,7 +56,8 @@
     {:else}
       <span class="panel grow effect"><CardEffect {cardId} /></span>
     {/if}
-    {#if hint}<span class="panel hint">{hint}</span>{/if}
+    {#if onActivate}<span class="panel hint live">{t.actions.activate}</span>
+    {:else if hint}<span class="panel hint">{hint}</span>{/if}
   </span>
   <span class="panel name"><b>{String(cardId).padStart(3, '0')}</b> {card.name}</span>
 </button>

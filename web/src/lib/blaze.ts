@@ -1,6 +1,6 @@
-/** Fire and light painted pixel by pixel on the graphics card: a card that burns, a blow that bursts, a ball of fire. */
+/** Fire and light painted pixel by pixel on the graphics card: a card that burns, a blow that bursts, a ball of fire, a black hole. */
 
-export type BlazeMode = 'burn' | 'blast' | 'ball';
+export type BlazeMode = 'burn' | 'blast' | 'ball' | 'hole';
 
 interface BlazeFrame {
   mode: BlazeMode;
@@ -17,7 +17,7 @@ interface BlazeFrame {
 
 /** The canvas is bigger than the card, so the flames have room: these are fractions of the card on each side. */
 export const BURN_MARGIN = { x: 0.35, top: 0.5, bottom: 0.14 };
-const MODES: BlazeMode[] = ['burn', 'blast', 'ball'];
+const MODES: BlazeMode[] = ['burn', 'blast', 'ball', 'hole'];
 
 const VERTEX = `
 attribute vec2 corner;
@@ -149,8 +149,53 @@ vec4 ball() {
   return vec4(blackbody(heat), smoothstep(0.05, 0.4, heat));
 }
 
+/** Gas in orbit, faster the closer it is. Two rings take turns, so the swirl never winds up into lines. */
+float gas(float far, float angle) {
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float turn = fract(seconds * 0.35 + float(i) * 0.5);
+    float a = angle + (turn + 3.0) * 1.5 / (far + 0.12);
+    vec2 q = vec2(cos(a), sin(a)) * far;
+    float streaks = fbm(vec2(far * 21.0, 2.0) + q * 2.6 + float(i) * 9.0);
+    sum += (0.35 + 0.65 * smoothstep(0.3, 0.7, streaks)) * (1.0 - abs(2.0 * turn - 1.0));
+  }
+  return sum;
+}
+vec3 plasma(float heat) {
+  vec3 color = mix(vec3(0.05, 0.0, 0.14), vec3(0.42, 0.1, 0.95), smoothstep(0.0, 0.4, heat));
+  color = mix(color, vec3(0.95, 0.6, 1.0), smoothstep(0.35, 0.8, heat));
+  return mix(color, vec3(1.0, 0.98, 1.0), smoothstep(0.75, 1.3, heat));
+}
+
+/** A black hole as light would really show it: the far side of its disk is bent over the top of the shadow. */
+vec4 hole() {
+  const float SHADOW = 0.26;
+  vec2 p = at * 2.0 - 1.0;
+  float far = length(p), angle = atan(p.y, p.x);
+  // The side of the disk that comes towards us shines more
+  float side = 1.0 - 0.5 * p.x / max(far, 0.05);
+
+  float halo = (far - SHADOW) / 0.2;
+  float bent = smoothstep(0.0, 0.1, halo) * exp(-halo * 2.6) * gas(far, angle) * 1.5 * side;
+  float ring = exp(-pow((far - SHADOW * 1.04) * 70.0, 2.0)) * 1.3 * side;
+
+  vec2 flat_ = vec2(p.x, p.y * 6.5);
+  float reach = length(flat_);
+  float disk = smoothstep(SHADOW * 1.1, SHADOW * 1.45, reach) * pow(1.0 - smoothstep(0.3, 0.98, reach), 1.6)
+    * gas(reach, atan(flat_.y, flat_.x)) * 1.9 * side;
+  // Half of it passes in front of the shadow
+  float shadow = 1.0 - smoothstep(SHADOW - 0.012, SHADOW, far);
+  disk *= p.y < 0.0 ? 1.0 : 1.0 - shadow;
+
+  float glow = exp(-far * 4.6) * 0.5 * (1.0 - shadow);
+  float heat = (bent + ring) * (1.0 - shadow) + disk;
+  float edge = 1.0 - smoothstep(0.8, 1.0, far);
+  vec3 color = (plasma(heat) * smoothstep(0.02, 0.3, heat) + vec3(0.3, 0.12, 0.7) * glow) * edge;
+  return vec4(color, clamp(max(shadow, max(heat * 1.2, glow)), 0.0, 1.0) * edge);
+}
+
 void main() {
-  gl_FragColor = mode == 0 ? burn() : mode == 1 ? blast() : ball();
+  gl_FragColor = mode == 0 ? burn() : mode == 1 ? blast() : mode == 2 ? ball() : hole();
 }`;
 
 const UNIFORMS = ['mode', 'progress', 'seconds', 'seed', 'force', 'hasCard'] as const;

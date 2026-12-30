@@ -17,21 +17,25 @@ Hay 60 segundos por turno. Si se acaban, el juego coloca una carta por ti y pasa
 
 ## Controles
 
-Todo se puede hacer con el dedo, con el ratón o con el teclado.
+Todo el duelo se puede jugar **solo con el ratón, solo con el teclado o solo con el dedo**. Cada acción tiene su botón, y el botón dice su letra.
 
-| Quiero… | Celular o ratón | Teclado |
+| Quiero… | Dedo o ratón | Teclado |
 |---|---|---|
-| Elegir una carta | Tocarla | `1` a `5`, o flechas y `↑` |
-| Unir varias | Tocarlas en orden | Igual, en orden |
-| Voltearla | Tocarla otra vez | Su número otra vez |
-| Colocarla | **Colocar** | `Enter` |
-| Escoger la zona | Arrastrarla, o **Ver el tablero** y tocar la zona | `↓`, flechas y `Enter` |
-| Volver a las cartas | Tocar el tablero o **Ver mis cartas** | `↑` o `Esc` |
-| Atacar | Tocar tu monstruo y luego a quién atacar | Flechas y `Enter`, dos veces |
-| Cambiar a defensa | Tocar tu monstruo dos veces | `D` |
-| Ver una carta en grande | Dejar el dedo sobre ella | |
-| Terminar el turno | **Terminar turno** | `Espacio` |
-| Saltar una animación | Tocar la pantalla | `Enter` o `Espacio` |
+| Levantar una carta, o bajarla | Tocarla | `↑` y `↓`, o `1` a `5` |
+| Unir varias | Levantarlas en orden | Igual |
+| Llevarlas al tablero | **Colocar**, o arrastrarlas | `Enter` |
+| Escoger la zona | Tocarla | Flechas y `Enter` |
+| Voltearla, ya sobre el tablero | **Voltear** | `V` |
+| Ver el tablero o la mano | **Ver el tablero**, **Mis cartas** | `T` |
+| Atacar | Tocar tu monstruo y luego al rival, o arrastrarlo | Flechas y `Enter`, dos veces |
+| Cambiar entre ataque y defensa | Tocar tu monstruo y **Defender** | `D` |
+| Usar una magia, un equipo o un ritual ya colocado | Tocarlo y **Activar** | Flechas y `Enter` |
+| Ver cualquier carta en grande | Dejar el dedo sobre ella, o clic derecho | `I` |
+| Regresar | Tocar fuera, o el botón | `Esc` |
+| Terminar el turno | **Fin de turno** | `F` |
+| Saltar una animación | Tocar la pantalla | `Enter` |
+
+La barra espaciadora hace lo mismo que `Enter`.
 
 En celular funciona de pie y acostado. De pie, la mano ocupa dos filas para que se lean el ataque y la defensa. Acostado, el tablero usa todo el alto y los botones quedan bajo el pulgar derecho.
 
@@ -48,6 +52,7 @@ En celular funciona de pie y acostado. De pie, la mano ocupa dos filas para que 
 | El rival no tiene monstruos | Ataque directo: pierde todo tu ataque |
 
 - **Estrella guardiana:** la que tiene ventaja suma 500 en esa pelea.
+- **La estrella siempre se ve,** también en los monstruos boca abajo del rival. Es la única pista de qué esconde.
 - **Terreno:** suma 500 a los tipos que favorece y resta 500 a los que castiga.
 
 | Terreno | Suma 500 | Resta 500 |
@@ -58,6 +63,17 @@ En celular funciona de pie y acostado. De pie, la mano ocupa dos filas para que 
 | Sogen | Warrior, Beast-Warrior | |
 | Umi | Fish, Sea Serpent, Thunder, Aqua | Machine, Pyro |
 | Yami | Spellcaster, Fiend | Fairy |
+
+## Un monstruo que ya atacó
+
+| ¿Puede…? | |
+|---|---|
+| Recibir un equipo | Sí |
+| Fusionarse con una carta del tablero | Sí, pero el resultado no ataca ese turno |
+| Servir de material para un ritual | Sí, pero el monstruo ritual no ataca ese turno |
+| Atacar otra vez, o pasar a defensa | No, hasta tu próximo turno |
+
+Si hay dos copias del mismo material, el ritual usa la que todavía no pelea.
 
 ## Otras formas de terminar
 

@@ -32,12 +32,7 @@ Abre <http://localhost:8787>. Es el juego completo, con salas y métricas propia
 
 ## Esta documentación
 
-Las páginas son archivos de texto en `docs/`, y `docs-site/` las convierte en sitio con [Starlight](https://starlight.astro.build). Vive en Cloudflare Pages.
-
-```sh
-npm --prefix docs-site install   # solo la primera vez
-npm run deploy:docs
-```
+Las páginas son archivos de texto en `docs/`, y `docs-site/` las convierte en sitio con [Starlight](https://starlight.astro.build). Cloudflare Pages está conectado al repositorio de GitHub: **cada push a `master` la publica sola** en uno o dos minutos.
 
 - **El menú** se ordena en `docs/docs.json`.
 - **Para verla antes:** `cd docs-site && npm install && npm run dev`.
@@ -52,7 +47,7 @@ No corras `wrangler pages project create` dentro de esta carpeta. Wrangler toma 
 |---|---|
 | Worker del juego | `forbidden-memories-duel-online` |
 | Base de métricas (D1) | `yugi-metrics` |
-| Documentación (Pages) | `yugi-docs` |
+| Documentación (Pages) | `docs-yugi` |
 | Acceso al panel de métricas (Access) | `yugi` |
 
 El dominio y las conexiones están en `wrangler.jsonc`. No hay contraseñas ni llaves en el proyecto.

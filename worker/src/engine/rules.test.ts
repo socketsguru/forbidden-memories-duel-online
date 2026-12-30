@@ -360,6 +360,8 @@ describe('Rejected and edge-case plays', () => {
     toggleMonsterPosition(state, 0, 0);
     expect(state.players[0].monsters[0]).toMatchObject({ mode: 'def', faceUp: false });
     expect(sanitizeForPlayer(state, 1, ROOM).players[0].monsters[0]?.cardId).toBeNull();
+    // Its guardian star is the only clue
+    expect(sanitizeForPlayer(state, 1, ROOM).players[0].monsters[0]?.guardianStar).not.toBeNull();
   });
 
   it('plays complete AI duels without ever getting stuck', () => {
@@ -484,5 +486,96 @@ describe('Hints about the rival hand', () => {
 describe('Two Dian Keto', () => {
   it('become a Megamorph', () => {
     expect(resolveCombination([342, 342]).cardId).toBe(657);
+  });
+});
+
+describe('Monsters that already attacked', () => {
+  const DARK_MAGIC_RITUAL = 721;
+  const TRIBUTES = [7, 35, 417];
+
+  const readyForRitual = (attacked: number[], extra: number[] = []) => {
+    const state = makeDuel();
+    [...TRIBUTES, ...extra].forEach(
+      (id, slot) => (state.players[0].monsters[slot] = makeMonster(id, { attackedThisTurn: attacked.includes(slot) }))
+    );
+    state.players[0].magicTraps[0] = { uid: 'set', cardId: DARK_MAGIC_RITUAL, faceUp: false };
+    state.playedThisTurn = true;
+    state.turnNumber = 3;
+    return state;
+  };
+
+  it('still serve as tributes, but the ritual monster does not attack again', () => {
+    const state = readyForRitual([1]);
+    activateSetSpell(state, 0, 0);
+    expect(state.players[0].monsters[0]).toMatchObject({ cardId: 722, attackedThisTurn: true });
+    expect(() => attack(state, 0, 0, 'direct')).toThrow('already attacked');
+    skipTurn(state, 0);
+    skipTurn(state, 1);
+    state.playedThisTurn = true;
+    expect(() => attack(state, 0, 0, 'direct')).not.toThrow();
+  });
+
+  it('a ritual monster made of rested tributes attacks at once', () => {
+    const state = readyForRitual([]);
+    activateSetSpell(state, 0, 0);
+    expect(() => attack(state, 0, 0, 'direct')).not.toThrow();
+  });
+
+  it('the ritual takes the rested copy when there are two', () => {
+    const state = readyForRitual([0], [TRIBUTES[0]]);
+    activateSetSpell(state, 0, 0);
+    expect(state.players[0].monsters[0]).toMatchObject({ cardId: TRIBUTES[0], attackedThisTurn: true });
+    expect(state.players[0].monsters[3]).toMatchObject({ cardId: 722, attackedThisTurn: false });
+  });
+
+  it('accept hidden and defending monsters as tributes too', () => {
+    const state = readyForRitual([]);
+    Object.assign(state.players[0].monsters[0]!, { faceUp: false });
+    Object.assign(state.players[0].monsters[1]!, { mode: 'def' });
+    activateSetSpell(state, 0, 0);
+    expect(state.players[0].monsters.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('cannot hide in defense', () => {
+    const state = readyForRitual([0]);
+    expect(() => toggleMonsterPosition(state, 0, 0)).toThrow('already attacked');
+  });
+
+  it('never attack more times than monsters there were, whatever is activated in between', () => {
+    const spells = [DARK_MAGIC_RITUAL, 657, 318, 323, 337, 336, 348, 350, 320, 655, 661, 672];
+    const any = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
+    for (let round = 0; round < 400; round++) {
+      const state = readyForRitual([], [62, any([1, 4, 62])]);
+      state.players[1].lp = state.players[0].lp = 1_000_000;
+      state.players[0].magicTraps = [DARK_MAGIC_RITUAL, 318, 657, any(spells), any(spells)].map((cardId, i) => ({ uid: `s${i}`, cardId, faceUp: false }));
+      let attacks = 0;
+      for (let move = 0; move < 25; move++) {
+        const slot = Math.floor(Math.random() * 5);
+        const before = JSON.stringify(state);
+        try {
+          if (Math.random() < 0.5) {
+            attack(state, 0, slot, 'direct');
+            attacks++;
+          } else if (Math.random() < 0.7) activateSetSpell(state, 0, slot, { targetSlot: Math.floor(Math.random() * 5) });
+          else toggleMonsterPosition(state, 0, slot);
+        } catch {
+          // A refused move costs nothing
+          expect(JSON.stringify(state)).toBe(before);
+        }
+      }
+      expect(attacks).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe('Playing on top of my own monster', () => {
+  it('a second copy replaces it instead of silently taking its equipment away', () => {
+    const state = makeDuel();
+    state.players[0].monsters[2] = makeMonster(4, { uid: 'old', equipBonus: 500 });
+    state.players[0].hand[0] = 4;
+    playFromHand(state, 0, { handIndices: [0], targetSlot: 2, mode: 'atk' });
+    expect(state.players[0].monsters[2]).toMatchObject({ cardId: 4, equipBonus: 0 });
+    expect(state.players[0].monsters[2]!.uid).not.toBe('old');
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['combine', 'summon']);
   });
 });

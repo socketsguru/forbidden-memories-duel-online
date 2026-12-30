@@ -26,7 +26,6 @@ npm run dev          # el juego completo en local
 npm test             # pruebas de las reglas
 npm run typecheck
 npm run deploy       # compila y publica
-npm run deploy:docs  # publica la documentación
 npm run stats        # panel de métricas
 npm run build:brand  # portada e iconos
 npm run build:music  # música

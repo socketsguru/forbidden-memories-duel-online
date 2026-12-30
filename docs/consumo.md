@@ -26,7 +26,19 @@ Los límites son de toda la cuenta, no de cada proyecto.
 
 Lo primero que se acabaría son las **filas escritas** de Durable Objects, porque la partida se guarda en cada jugada. Un duelo contra la máquina hace unas 45 jugadas y gasta unas 135 filas, así que caben **alrededor de 700 duelos al día**. Es una estimación, no una medición.
 
-Si algún día no alcanza, el plan de paga de Workers cuesta 5 dólares al mes e incluye 50 millones de filas escritas.
+## Para que nunca se detenga
+
+El plan **Workers Paid** cuesta 5 dólares al mes. Con él, al pasarse de lo incluido el juego sigue y la diferencia se cobra a la tarjeta.
+
+| | Gratis | Workers Paid, incluido al mes | Cada millón extra |
+|---|---|---|---|
+| Peticiones | 100 000 al día | 10 millones | 0.30 dólares |
+| Filas escritas | 100 000 al día | 50 millones | 1 dólar |
+
+Se contrata en **Compute → Workers & Pages → Plans**. Es para toda la cuenta y no hay que cambiar nada en el juego. No encontramos un saldo de prepago en su documentación, pero sí dos frenos:
+
+- **[Budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/)** avisa por correo al llegar a una cantidad. No detiene nada.
+- **[Spend Management](https://developers.cloudflare.com/billing/manage/spend-management/)** (beta) sí detiene Workers y Durable Objects al llegar al tope que pongas. No garantiza una factura máxima exacta.
 
 ## Dónde se ve
 

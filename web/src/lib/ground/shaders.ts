@@ -56,7 +56,7 @@ float box(vec2 p, vec2 half_) {
 float clearance(vec2 p) {
   float column = clamp(round(p.x / rows.z), -2.0, 2.0) * rows.z;
   vec2 q = vec2(p.x - column, abs(p.y));
-  return min(box(q - vec2(0, rows.x), vec2(0.36, 0.52)), box(q - vec2(0, rows.y), vec2(0.23, 0.33)));
+  return min(box(q - vec2(0, rows.x), vec2(0.36, 0.52)), box(q - vec2(0, rows.y), vec2(0.36, 0.52)));
 }
 float wave(vec2 p, vec2 dir, float len, float speed, float sharp) {
   return pow(0.5 + 0.5 * sin(dot(p, dir) * 6.2832 / len + seconds * speed), sharp);
@@ -81,7 +81,7 @@ void main() {
     h = bevel * (0.03 + 0.07 * hash(cell) * amp);
     // Three carved lozenges, like the ones in the middle of the original table
     float x = p.x - clamp(round(p.x / 1.3), -1.0, 1.0) * 1.3;
-    float lozenge = abs(x) / 0.62 + abs(p.y) / 0.36;
+    float lozenge = abs(x) / 0.56 + abs(p.y) / 0.27;
     float carved = smoothstep(1.0, 0.9, lozenge);
     float ring = smoothstep(0.74, 0.7, lozenge) * smoothstep(0.52, 0.56, lozenge);
     h = mix(h, 0.13 - 0.045 * ring + 0.05 * smoothstep(0.34, 0.24, lozenge), carved);
