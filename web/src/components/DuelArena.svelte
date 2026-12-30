@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { computeStats, getCard, isMonster, starBeatenBy } from '@shared/catalog';
+  import { computeStats, getCard, isMonster } from '@shared/catalog';
   import { canJoin } from '@shared/combination';
   import { TURN_DURATION_MS } from '@shared/pacing';
   import type { ClientMessage } from '@shared/protocol';
@@ -19,6 +19,7 @@
   import type { Mood } from './Portrait.svelte';
   import Stage from './Stage.svelte';
   import StarIcon from './StarIcon.svelte';
+  import StarMatch from './StarMatch.svelte';
 
   let {
     director,
@@ -812,13 +813,11 @@
 
   {#if asksStar && starMonster?.cardId != null}
     <div class="star-pick" role="group" aria-label={t.guide.chooseStar}>
-      <strong>{t.guide.chooseStar}</strong>
       <div>
         {#each getCard(starMonster.cardId).stars as star}
           <button onclick={() => chooseStar(star)}>
             <span class="sign"><StarIcon {star} /></span>
-            {starName(star)}
-            <small>{t.actions.starBeats(starName(starBeatenBy(star)))}</small>
+            <StarMatch {star} />
           </button>
         {/each}
       </div>
@@ -1192,16 +1191,13 @@
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    padding: 16px 20px 20px;
+    padding: 18px;
     border: 2px solid var(--gold);
     border-radius: 18px;
     background: rgba(13, 9, 20, 0.95);
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 44px rgba(228, 181, 82, 0.35);
     transform: translate(-50%, -50%);
     animation: star-pick 0.28s cubic-bezier(0.2, 1.3, 0.4, 1) both;
-  }
-  .star-pick > strong {
-    font-size: 20px;
   }
   .star-pick > div {
     display: flex;
@@ -1211,29 +1207,22 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
+    gap: 14px;
     width: min(150px, 38vw);
-    padding: 14px 8px;
+    padding: 16px 8px 14px;
     border: 2px solid var(--gold-dim);
     border-radius: 14px;
     background: rgba(228, 181, 82, 0.12);
-    color: var(--text);
-    font-size: 19px;
-    font-weight: 900;
+    font-size: 25px;
     cursor: pointer;
   }
   .star-pick button:hover {
     border-color: var(--gold);
     background: rgba(228, 181, 82, 0.32);
   }
-  .star-pick small {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: #ffe08a;
-  }
   .sign {
     color: #ffe08a;
-    font-size: 44px;
+    font-size: 58px;
     line-height: 1;
   }
   /* What my monster can attack: arrows over the board, nothing over the art */

@@ -15,7 +15,8 @@
     "cf-typegen": "wrangler types",
     "deploy": "npm run build && wrangler deploy",
     "stats": "node scripts/stats.ts",
-    "build:music": "node scripts/build-music.mjs"
+    "build:music": "node scripts/build-music.mjs",
+    "build:brand": "node scripts/build-brand.mjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4"

@@ -74,7 +74,6 @@ export const es = {
 
   sheet: {
     guardianStar: 'ESTRELLA GUARDIANA',
-    strongerIn: (terrains: string) => `+500 en ${terrains}`,
   },
 
   waitingRoom: {
@@ -103,7 +102,7 @@ export const es = {
     endTurn: 'Terminar turno',
     placeHere: 'Colocar aquí',
     directAttack: 'ATAQUE DIRECTO',
-    starBeats: (star: string) => `+500 contra ${star}`,
+    starMatch: (weaker: string, stronger: string) => `Fuerte contra ${weaker}, débil contra ${stronger}`,
   },
 
   guide: {

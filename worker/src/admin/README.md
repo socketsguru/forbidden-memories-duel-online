@@ -3,15 +3,13 @@
 Dos maneras de verlo:
 
 - **En tu Mac:** `npm run stats` abre el panel en el navegador. Usa tu sesión de `wrangler`, sin nada público.
-- **Desde cualquier lugar:** `https://yugi.durazno.org/admin`, protegido por Cloudflare Access con segundo factor. Mientras no
-  se configure responde 404 a todo el mundo.
+- **Desde cualquier lugar:** <https://yugi.durazno.org/admin>, protegido por Cloudflare Access.
 
-## Abrir `/admin` (una sola vez)
+## Quién puede entrar
 
-En <https://dash.cloudflare.com>, dentro de **Zero Trust**:
+Lo decide la aplicación `yugi` en <https://dash.cloudflare.com>, dentro de **Zero Trust → Access controls → Applications**:
+su *policy* debe permitir solo tu correo y exigir MFA. Los métodos de MFA se activan en **Access settings**.
 
-1. **Access controls → Access settings → Allow multi-factor authentication:** marca *Authenticator application* y *Biometrics*.
-2. **Access controls → Applications → Create → Self-hosted:** dominio `yugi.durazno.org`, ruta `admin`.
-3. **Policy:** acción *Allow*, regla *Emails* con tu correo, y exige MFA.
-4. Copia el **Application Audience (AUD) Tag** y el dominio de tu equipo (`algo.cloudflareaccess.com`) a `ACCESS_AUD` y
-   `ACCESS_TEAM_DOMAIN` en `wrangler.jsonc`, y publica. No son secretos: solo dicen a quién creerle.
+El Worker comprueba además que el pase lo firmó Access para esa aplicación. Si la borras y la creas de nuevo, cambia
+su **Application Audience (AUD) Tag**: cópialo a `ACCESS_AUD` en `wrangler.jsonc` y publica. También se ve en la
+dirección de la pantalla de entrada, después de `kid=`.

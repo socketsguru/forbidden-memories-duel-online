@@ -84,8 +84,8 @@ const rituals = ritualsRaw.rituals ?? ritualsRaw;
 
 const guardianStars = JSON.parse(fs.readFileSync(path.join(dataDir, 'guardian-stars.json'), 'utf8'));
 
-// 4. Parse art-proposals/catalogo.csv for YGOProDeck Full image URLs (706/722)
-const csvPath = path.join(rootDir, 'art-proposals', 'catalogo.csv');
+// 4. Parse data/card-art.csv for YGOProDeck Full image URLs (706/722)
+const csvPath = path.join(dataDir, 'card-art.csv');
 const artUrls = {};
 if (fs.existsSync(csvPath)) {
   const csvText = fs.readFileSync(csvPath, 'utf8').replace(/^\uFEFF/, '');

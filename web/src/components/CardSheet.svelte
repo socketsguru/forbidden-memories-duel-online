@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { computeStats, getCard, starBeatenBy } from '@shared/catalog';
+  import { computeStats, getCard } from '@shared/catalog';
   import type { Terrain } from '@shared/types';
-  import { cardIcon, cardKind, describeEffect, starName, terrainsThatHelp } from '../lib/game-data';
+  import { cardIcon, cardKind, describeEffect, terrainsThatHelp } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import CardView from './CardView.svelte';
   import StarIcon from './StarIcon.svelte';
+  import StarMatch from './StarMatch.svelte';
 
   /** A card seen big with its sheet beside it, laid out like in the original game. */
   let {
@@ -39,7 +40,7 @@
       <span class="panel">
         <small>{t.sheet.guardianStar}</small>
         {#each card.stars as star}
-          <span class="star"><StarIcon {star} /> <b>{starName(star)}</b> <em>{t.actions.starBeats(starName(starBeatenBy(star)))}</em></span>
+          <span class="star"><span class="sign"><StarIcon {star} /></span> <StarMatch {star} /></span>
         {/each}
       </span>
       <span class="panel grow">
@@ -47,7 +48,7 @@
           <span><small>ATK</small> {stats.atk}</span>
           <span><small>DEF</small> {stats.def}</span>
         </span>
-        {#if home}<span>{t.sheet.strongerIn(home)}</span>{/if}
+        {#if home}<span><span class="up">▲</span> {home}</span>{/if}
       </span>
     {:else}
       <span class="panel grow effect">{describeEffect(cardId)}</span>
@@ -132,11 +133,9 @@
     color: #ffe08a;
     font-size: 21px;
   }
-  .star em {
-    margin-left: auto;
-    font-size: 14px;
-    font-style: normal;
-    color: #cfe0ec;
+  .sign {
+    margin-right: auto;
+    font-size: 1.3em;
   }
   .power {
     display: flex;

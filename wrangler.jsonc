@@ -33,10 +33,10 @@
       }
     ]
   },
-  // Who may open /admin is decided by Cloudflare Access; while these are empty the panel stays closed. See worker/src/admin/README.md
+  // Who may open /admin is decided by Cloudflare Access; these are not secrets, they only say whose passes to trust. See worker/src/admin/README.md
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "durazno-technologies.cloudflareaccess.com",
+    "ACCESS_AUD": "4cc6a25ef1a0866da7afc6cbb2a92fab470844f36109cb629f52829c5bf05874"
   },
   // Anonymous usage metrics: see them with `npm run stats`
   "d1_databases": [

@@ -111,7 +111,7 @@ for (const r of rawRituals as RitualRecipe[]) {
   });
 }
 
-const beatsMap: Record<string, string> = (rawGuardianStars as { beats: Record<string, string> }).beats;
+const { beats: beatsMap, weakTo: weakToMap } = rawGuardianStars as Record<'beats' | 'weakTo', Record<string, string>>;
 
 export function getCard(id: number): CardTemplate {
   const c = cardMap.get(id);
@@ -162,6 +162,11 @@ export function hasStarAdvantage(starA: string, starB: string): boolean {
 /** The star that loses against the given one. */
 export function starBeatenBy(star: string): string {
   return beatsMap[star];
+}
+
+/** The star that wins against the given one. */
+export function starThatBeats(star: string): string {
+  return weakToMap[star];
 }
 
 /** Picks the star that beats the enemy star, or at least one the enemy star does not beat. */
