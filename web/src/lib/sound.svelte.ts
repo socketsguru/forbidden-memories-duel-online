@@ -109,6 +109,7 @@ function boom(gain: number, duration: number): void {
 
 const EFFECTS = {
   tap: () => tone({ freq: 620, to: 880, duration: 0.07, type: 'triangle', gain: 0.18 }),
+  move: () => tone({ freq: 760, duration: 0.035, type: 'triangle', gain: 0.12 }),
   untap: () => tone({ freq: 620, to: 420, duration: 0.07, type: 'triangle', gain: 0.14 }),
   error: () => chord([190, 150], 0.09, { duration: 0.14, type: 'square', gain: 0.1 }),
   draw: () => noise({ from: 1800, to: 5200, duration: 0.11, gain: 0.22 }),
@@ -247,7 +248,6 @@ const EFFECTS = {
   count: () => {
     for (let i = 0; i < 12; i++) tone({ freq: 700 + i * 70, duration: 0.05, type: 'square', gain: 0.05, delay: i * 0.055 });
   },
-  nudge: () => chord([740, 988], 0.07, { duration: 0.16, type: 'triangle', gain: 0.16 }),
 } as const;
 
 export type SoundName = keyof typeof EFFECTS;

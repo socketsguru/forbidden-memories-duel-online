@@ -53,7 +53,7 @@
   const NOTICE_MS = 2600;
   const SPIN_MS = 1200;
   const HAND_MOVE_MS = 340;
-  /** Right after a card is chosen the hand moves away: a second tap on the same spot must not land on the table. */
+  /** Right after the table comes to the front, the second tap of a double one must not place anything. */
   const PLACE_GUARD_MS = 350;
   /** What can be made out of a rival's hidden card: a horned head, or the sparkle of a spell. */
   const BEAST_SHAPE =
@@ -63,9 +63,9 @@
   let selectedHand = $state<number[]>([]);
   /** The selected card is turned over: it will be placed hidden. */
   let turnedOver = $state(false);
-  let pickedAt = 0;
-  /** The hand steps back for a moment, to study the table before choosing. */
-  let peeking = $state(false);
+  /** The hand steps back while choosing: to study the table, or to point at a zone of it. */
+  let atTable = $state(false);
+  let atTableSince = 0;
   let drag = $state<{ from: 'hand' | 'board'; idx: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
   /** My monster that is choosing its target. */
   let aiming = $state<number | null>(null);
@@ -111,7 +111,7 @@
     void view.gameId;
     selectedHand = [];
     turnedOver = false;
-    peeking = false;
+    atTable = false;
     drag = null;
   });
 
@@ -208,7 +208,8 @@
   /** First tap picks the card, face down as in the original; the second turns it up, the third puts it back. With several chosen, a tap just removes one. */
   function tapHandCard(idx: number) {
     if (dragJustEnded || !canPlay) return;
-    aiming = null;
+    // From the table, the hand comes back first: its cards are read in big
+    if (atTable) return showHand();
     if (!selectedHand.includes(idx)) return pickHandCard(idx);
     if (canTurnOver && turnedOver) {
       playSound('flip');
@@ -221,15 +222,20 @@
   }
 
   /**
-   * Until a card is chosen the turn happens in the hand: it grows over the table, which lies back out of focus.
-   * Touching the table brings it to the front, and touching it again returns to the hand.
+   * While cards are chosen the turn happens in the hand: it grows over the table, which lies back out of focus.
+   * Touching the table brings it to the front; touching the cards, or the table again, returns to the hand.
    */
-  const choosing = $derived(canPlay && selectedHand.length === 0);
-  const handUp = $derived(choosing && !peeking);
+  const handUp = $derived(canPlay && !atTable);
 
-  function togglePeek() {
+  function showTable() {
     playSound('flip');
-    peeking = !peeking;
+    atTable = true;
+    atTableSince = performance.now();
+  }
+
+  function showHand() {
+    playSound('draw');
+    atTable = false;
   }
 
   /** Cards glide between their two sizes instead of jumping. */
@@ -251,26 +257,16 @@
     }
   });
 
-  /** Nothing else can be done before playing a card. */
-  function callHand() {
-    playSound('nudge');
-    peeking = false;
-    handEl?.querySelectorAll('.hand-card').forEach((card, i) => {
-      card.animate({ transform: ['none', 'translateY(-30px)', 'none'] }, { duration: 380, delay: i * 55, easing: 'ease-out' });
-    });
-  }
-
   function pickHandCard(idx: number) {
     notice = null;
     equipping = null;
     playSound('tap');
-    pickedAt = performance.now();
     turnedOver = true;
     selectedHand = [...selectedHand, idx];
   }
 
   function place(zone: Zone, slot: number) {
-    if (!canPlace(zone, slot) || performance.now() - pickedAt < PLACE_GUARD_MS) return;
+    if (!canPlace(zone, slot)) return;
     playSound('set');
     const joined = zone === 'monsters' ? me.monsters[slot] : null;
     onSend({
@@ -282,6 +278,20 @@
       // Whatever joins other cards is always seen
       faceUp: joined !== null || !goesHidden,
     });
+  }
+
+  /** The zone of the table a tap points at. */
+  function tapZone(zone: Zone, slot: number) {
+    if (performance.now() - atTableSince > PLACE_GUARD_MS) place(zone, slot);
+  }
+
+  /** Any free zone is as good as another, so there is no need to point at one: only an equip card must choose its monster. */
+  function placeAnywhere() {
+    const zone: Zone = bringsMonster ? 'monsters' : 'magicTraps';
+    const slot = me[zone].findIndex((card) => card === null);
+    const picksMonster = single?.category === 'equip' && me.monsters.some((m) => m?.cardId != null && canJoin(single.id, m.cardId));
+    if (slot === -1 || picksMonster) showTable();
+    else place(zone, slot);
   }
 
   // --- Dragging does the same as tapping: a hand card onto the board, or my monster onto its target ---
@@ -296,7 +306,10 @@
     if (moved && !drag.moved) {
       clearTimeout(holdTimer);
       if (drag.from === 'board') aiming = drag.idx;
-      else if (!selectedHand.includes(drag.idx)) pickHandCard(drag.idx);
+      else {
+        if (!selectedHand.includes(drag.idx)) pickHandCard(drag.idx);
+        showTable();
+      }
     }
     drag = { ...drag, x: event.clientX, y: event.clientY, moved };
   }
@@ -320,8 +333,9 @@
       else aiming = null;
     } else if (Number(seat) === view.yourSeat && canPlace(zone as Zone, Number(slot))) {
       place(zone as Zone, Number(slot));
-    } else if (!target?.closest('.hand')) {
+    } else {
       selectedHand = selectedHand.filter((i) => i !== idx);
+      showHand();
     }
   }
 
@@ -361,10 +375,9 @@
 
   function tapOwnMonster(slot: number) {
     if (dragJustEnded) return;
-    if (choosing) return callHand();
-    if (canPlace('monsters', slot)) return place('monsters', slot);
+    if (canPlay) return canPlace('monsters', slot) ? tapZone('monsters', slot) : showHand();
     const mon = me.monsters[slot];
-    if (!mon || !canAct || hasSelection) return;
+    if (!mon || !canAct) return;
     if (equipping !== null) return equipMonster(slot);
     if (mon.attackedThisTurn) return explain(t.guide.alreadyAttacked);
     const problem = whyNotAttack(mon);
@@ -430,9 +443,7 @@
 
   // --- A hidden spell or trap opens big; tapping it there turns it over and activates it ---
   function tapSetCard(slot: number) {
-    if (canPlace('magicTraps', slot)) return place('magicTraps', slot);
-    if (choosing) return callHand();
-    if (hasSelection) return;
+    if (canPlay) return canPlace('magicTraps', slot) ? tapZone('magicTraps', slot) : showHand();
     playSound('flip');
     viewedSlot = slot;
     viewedId = me.magicTraps[slot]?.cardId ?? null;
@@ -513,16 +524,18 @@
   }
 
   function touchArena(event: PointerEvent) {
+    usesKeys = false;
     clearTimeout(holdTimer);
     const id = cardUnder(event)?.card;
     if (id && event.button === 0) holdTimer = setTimeout(() => viewCard(id), HOLD_TO_VIEW_MS);
     const touched = event.target as Element;
-    if (choosing && event.button === 0 && touched.closest('main') && (handUp || !id)) togglePeek();
+    if (canPlay && event.button === 0 && touched.closest('main')) {
+      if (handUp) showTable();
+      else if (!touched.closest('.field-card, .drop')) showHand();
+    }
     if (!touched.closest('.field-card, .drop, .direct, .hand, .guide, .sheet, .star-pick')) {
       aiming = null;
       equipping = null;
-      selectedHand = [];
-      turnedOver = false;
     }
   }
 
@@ -534,6 +547,114 @@
 
   function endTurn() {
     if (canAct) onSend({ type: 'end_turn' });
+  }
+
+  // --- The keyboard is the gamepad: arrows move a cursor over whatever can be touched now, Enter touches it, Space ends the turn ---
+  type Spot = { key: string; press: () => void };
+  let cursorKey = $state('');
+  /** The cursor is only seen by whoever plays with the keyboard. */
+  let usesKeys = $state(false);
+
+  const spotsOf = (zone: Zone, wanted: (slot: number) => boolean, press: (slot: number) => void): Spot[] =>
+    me[zone].flatMap((_, slot) =>
+      wanted(slot) ? [{ key: slotKey({ seat: view.yourSeat, slot }, zone), press: () => press(slot) }] : []
+    );
+
+  /** What can be touched, row by row as it is seen on the screen. */
+  const spots = $derived.by((): Spot[][] => {
+    if (!canAct || viewedId !== null) return [];
+    if (asksStar) return [getCard(starMonster!.cardId!).stars.map((star) => ({ key: `star-${star}`, press: () => chooseStar(star) }))];
+    if (handUp) return [hand.map((_, i) => ({ key: `hand-${i}`, press: () => tapHandCard(i) }))];
+    if (canPlay) {
+      return (['monsters', 'magicTraps'] as const).map((zone) => spotsOf(zone, (slot) => canPlace(zone, slot), (slot) => place(zone, slot)));
+    }
+    if (equipping !== null) return [spotsOf('monsters', canReceive, equipMonster)];
+    if (attackerSlot !== null && oppIsOpen) return [[{ key: 'direct', press: () => attackTarget('direct') }]];
+    if (attackerSlot !== null) {
+      return [
+        opp.monsters.flatMap((m, slot) =>
+          m ? [{ key: slotKey({ seat: oppSeat, slot }), press: () => attackTarget(slot) }] : []
+        ),
+      ];
+    }
+    return [
+      spotsOf('monsters', (slot) => me.monsters[slot] !== null, tapOwnMonster),
+      spotsOf('magicTraps', (slot) => me.magicTraps[slot] !== null, tapSetCard),
+    ];
+  });
+  const rows = $derived(spots.filter((row) => row.length > 0));
+  /** Wherever it was left, or the most useful place: a monster ready to fight, or the zone for the chosen card. */
+  const cursor = $derived.by((): Spot | undefined => {
+    const all = rows.flat();
+    const isMyMonster = ({ key }: Spot) => me.monsters.some((m, slot) => m && key === slotKey({ seat: view.yourSeat, slot }));
+    // An equip card goes on a monster; anything else, on a free zone
+    const isGoodZone = (spot: Spot) => canPlay && isMyMonster(spot) === (single?.category === 'equip');
+    const isReadyToFight = ({ key }: Spot) => readySlots.some((slot) => key === slotKey({ seat: view.yourSeat, slot }));
+    return all.find(({ key }) => key === cursorKey) ?? all.find(isGoodZone) ?? all.find(isReadyToFight) ?? all[0];
+  });
+  const isCursor = (key: string) => usesKeys && cursor?.key === key;
+
+  function moveCursor(dx: number, dy: number) {
+    const row = rows.findIndex((places) => places.some(({ key }) => key === cursor?.key));
+    if (row === -1) return;
+    const column = rows[row].findIndex(({ key }) => key === cursor?.key);
+    const nextRow = rows[Math.max(0, Math.min(rows.length - 1, row + dy))];
+    const next = dy === 0 ? (column + dx + nextRow.length) % nextRow.length : Math.min(column, nextRow.length - 1);
+    if (nextRow[next].key !== cursor?.key) playSound('move');
+    cursorKey = nextRow[next].key;
+  }
+
+  function goBack() {
+    if (viewedId !== null) closeViewer();
+    else if (canPlay && atTable) showHand();
+    else aiming = equipping = null;
+  }
+
+  const KEYS: Record<string, () => void> = {
+    ArrowLeft: () => moveCursor(-1, 0),
+    ArrowRight: () => moveCursor(1, 0),
+    // In the hand, up raises a card as in the original, and down goes to the table
+    ArrowUp: () => {
+      if (handUp) cursor?.press();
+      else if (canPlay && (!cursor || rows[0].includes(cursor))) showHand();
+      else moveCursor(0, -1);
+    },
+    ArrowDown: () => (handUp ? showTable() : moveCursor(0, 1)),
+    Enter: () => {
+      if (director.busy) director.skip();
+      else if (viewedId !== null) (canActivateViewed ? activateViewed : closeViewer)();
+      else if (handUp && hasSelection) placeAnywhere();
+      else if (cursor) cursor.press();
+      else if (canPlay) showHand();
+    },
+    ' ': () => {
+      if (director.busy) director.skip();
+      else if (canPlay && hasSelection) placeAnywhere();
+      else if (canAct && !playStep && !asksStar) endTurn();
+    },
+    d: () => {
+      const slot = attackerSlot ?? me.monsters.findIndex((_, i) => cursor?.key === slotKey({ seat: view.yourSeat, slot: i }));
+      if (canAct && !playStep && me.monsters[slot] && !me.monsters[slot].attackedThisTurn) {
+        aiming = null;
+        onSend({ type: 'toggle_position', slot });
+      }
+    },
+    Escape: goBack,
+  };
+
+  function pressKey(event: KeyboardEvent) {
+    if (event.metaKey || event.ctrlKey || event.altKey || view.status === 'finished' || confirmingExit) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const card = Number(key) - 1;
+    const action = KEYS[key] ?? (handUp && hand[card] ? () => tapHandCard(card) : undefined);
+    if (!action) return;
+    // Enter and Space would also press whatever button was last clicked
+    event.preventDefault();
+    if (event.repeat && !key.startsWith('Arrow')) return;
+    if (hand[card]) cursorKey = `hand-${card}`;
+    usesKeys = true;
+    hoveredId = null;
+    action();
   }
 
   // --- Ending the turn by itself when there is nothing left to do ---
@@ -576,16 +697,26 @@
   function playGuide(): { title: string; detail?: string; cardId?: number } {
     if (!hasSelection) {
       const hurry = secondsLeft !== null && secondsLeft <= CLOCK_URGENT_SECONDS;
+      if (atTable) return { title: t.guide.lookAtTable };
       return { title: t.guide.chooseCard, detail: hurry ? t.guide.chooseCardHurry : t.guide.chooseCardHint };
     }
+    if (atTable) return { title: t.guide.placeCard };
     if (!single) return { title: t.guide.placeCards(selectedIds.length) };
     if (missing.length > 0) return { title: t.guide.placeCard, detail: t.guide.missingTributes(missing.join(', ')) };
-    const title = !canTurnOver ? t.guide.placeCard : turnedOver ? t.guide.placeHidden : t.guide.placeSeen;
+    const title = !canTurnOver ? t.guide.joinMore : turnedOver ? t.guide.placeHidden : t.guide.placeSeen;
     return { title, cardId: single.id };
   }
 
+  /** The card under the keyboard cursor, if I may know which one it is. */
+  const cursorCard = $derived.by(() => {
+    if (!usesKeys || !cursor) return null;
+    const [zone, seat, slot] = cursor.key.split('-');
+    if (zone === 'hand') return hand[Number(seat)]?.cardId ?? null;
+    const card = zone === 'monsters' || zone === 'magicTraps' ? view.players[Number(seat)][zone][Number(slot)] : null;
+    return card?.cardId ?? null;
+  });
   /** The card the guide describes in one line. */
-  const describedId = $derived(!hasSelection && !notice ? hoveredId : (guide.cardId ?? null));
+  const describedId = $derived(!hasSelection && !notice ? (hoveredId ?? cursorCard) : (guide.cardId ?? null));
 
   const viewedHint = $derived.by(() => {
     if (canActivateViewed) return t.guide.tapToActivate;
@@ -594,7 +725,7 @@
 </script>
 
 {#snippet dropZone(zone: Zone, slot: number)}
-  <button class="drop" onclick={() => place(zone, slot)} aria-label={t.actions.placeHere}></button>
+  <button class="drop" class:cursor={isCursor(slotKey({ seat: view.yourSeat, slot }, zone))} onclick={() => tapZone(zone, slot)} aria-label={t.actions.placeHere}></button>
 {/snippet}
 
 {#snippet monster(mon: SanitizedMonsterSlot | null, slot: number, mine: boolean)}
@@ -607,6 +738,7 @@
       {#key mon.uid}
         <button
           class="field-card {director.slotFx[cell] ?? ''}"
+          class:cursor={isCursor(cell)}
           class:rival={!mine}
           class:spent={mon.attackedThisTurn && view.activeSeat === seat && !isCharging(seat, slot)}
           class:focused={mine && attackerSlot === slot}
@@ -641,6 +773,7 @@
       {#key card.uid}
         <button
           class="field-card {director.slotFx[cell] ?? ''}"
+          class:cursor={isCursor(cell)}
           class:rival={!mine}
           class:open={mine && canPlace('magicTraps', slot)}
           disabled={!mine}
@@ -659,11 +792,7 @@
 {/snippet}
 
 <svelte:window
-  onkeydown={(e) => {
-    if (e.key !== 'Escape') return;
-    closeViewer();
-    aiming = equipping = null;
-  }}
+  onkeydown={pressKey}
   onpointermove={moveDrag}
   onpointerup={endDrag}
   onpointercancel={() => {
@@ -720,7 +849,7 @@
         {#each opp.monsters as mon, i}{@render monster(mon, i, false)}{/each}
         <LightSwords turns={opp.remainingTurnsNoAttack} />
         {#if attacker && oppIsOpen}
-          <button class="direct" onclick={() => attackTarget('direct')}>{t.actions.directAttack}</button>
+          <button class="direct" class:cursor={isCursor('direct')} onclick={() => attackTarget('direct')}>{t.actions.directAttack}</button>
         {/if}
       </div>
       <div class="middle"></div>
@@ -755,33 +884,29 @@
         {:else if guide.detail}<span>{guide.detail}</span>{/if}
       </div>
 
-      <div class="actions">
-        {#if choosing}
-          <button class="icon-btn" class:lit={peeking} onclick={togglePeek} aria-label={t.actions.seeTable} aria-pressed={peeking}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0z" /><circle cx="12" cy="12" r="3.2" /></svg>
-          </button>
+      <!-- What comes next is always in the middle, between the table and the hand -->
+      {#if canPlay}
+        {#if hasSelection && !atTable}
+          <button class="act main" onclick={placeAnywhere}>{t.actions.place}<kbd>Enter</kbd></button>
+        {:else if atTable}
+          <button class="act" onclick={showHand}>{t.actions.seeHand}<kbd>↑</kbd></button>
+        {:else}
+          <button class="act" onclick={showTable}>{t.actions.seeTable}<kbd>↓</kbd></button>
         {/if}
-        {#if secondsLeft !== null && view.status === 'active'}
-          <span
-            class="clock"
-            class:urgent={secondsLeft <= CLOCK_URGENT_SECONDS}
-            style="--left: {(secondsLeft * 1000) / TURN_DURATION_MS}"
-            title={t.guide.timeLeft}
-          >
-            <b>{secondsLeft}</b>
-          </span>
-        {/if}
-        {#if canAct && !playStep}
-          <button
-            class="act end"
-            class:main={readySlots.length === 0}
-            class:ghost={readySlots.length > 0}
-            onclick={endTurn}
-          >
-            {t.actions.endTurn}
-          </button>
-        {/if}
-      </div>
+      {:else if canAct && !playStep && !asksStar}
+        <button class="act end" class:main={readySlots.length === 0} onclick={endTurn}>{t.actions.endTurn}<kbd>{t.actions.space}</kbd></button>
+      {/if}
+
+      {#if secondsLeft !== null && view.status === 'active'}
+        <span
+          class="clock"
+          class:urgent={secondsLeft <= CLOCK_URGENT_SECONDS}
+          style="--left: {(secondsLeft * 1000) / TURN_DURATION_MS}"
+          title={t.guide.timeLeft}
+        >
+          <b>{secondsLeft}</b>
+        </span>
+      {/if}
     </div>
 
     {#if turned}
@@ -802,6 +927,7 @@
           <button
             class="hand-card"
             class:selected={order >= 0}
+            class:cursor={isCursor(`hand-${idx}`)}
             class:fusable={canPlay && fusable[idx]}
             class:hidden-face={order >= 0 && goesHidden}
             class:dragging={drag?.moved && drag.from === 'hand' && drag.idx === idx}
@@ -836,7 +962,7 @@
     <div class="star-pick" role="group" aria-label={t.guide.chooseStar}>
       <div>
         {#each getCard(starMonster.cardId).stars as star}
-          <button onclick={() => chooseStar(star)}>
+          <button class:cursor={isCursor(`star-${star}`)} onclick={() => chooseStar(star)}>
             <span class="sign"><StarIcon {star} /></span>
             <StarMatch {star} />
           </button>
@@ -952,19 +1078,6 @@
     font-size: 17px;
     cursor: pointer;
   }
-  .icon-btn svg {
-    display: block;
-    width: 24px;
-    margin: auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-  }
-  .icon-btn.lit {
-    border-color: var(--gold);
-    color: var(--gold);
-  }
-
   /* Board */
   main {
     grid-area: main;
@@ -1304,9 +1417,9 @@
     gap: 8px 10px;
   }
   .guide {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     min-height: 68px;
     padding: 7px 10px 7px 16px;
@@ -1350,36 +1463,49 @@
   .dots i:nth-child(3) {
     animation-delay: 0.3s;
   }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-shrink: 0;
-  }
   .act {
     position: relative;
     overflow: hidden;
-    min-height: 46px;
-    padding: 0 17px;
+    grid-column: 2;
+    min-width: min(300px, 30vw);
+    min-height: 54px;
+    padding: 0 22px;
     border-radius: 11px;
     border: 1.5px solid rgba(255, 255, 255, 0.2);
     background: rgba(255, 255, 255, 0.07);
     color: var(--text);
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 800;
     white-space: nowrap;
     cursor: pointer;
     transition: filter 0.15s, transform 0.1s;
   }
-  .act:hover:not(:disabled) {
+  .act:hover {
     filter: brightness(1.12);
   }
-  .act:active:not(:disabled) {
+  .act:active {
     transform: scale(0.96);
   }
-  .act:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+  kbd {
+    margin-left: 12px;
+    padding: 2px 8px;
+    border: 1px solid currentColor;
+    border-bottom-width: 3px;
+    border-radius: 6px;
+    font: 700 12px/1.3 inherit;
+    font-family: inherit;
+    opacity: 0.65;
+  }
+  @media (hover: none) {
+    kbd {
+      display: none;
+    }
+  }
+  /* Where the keyboard is */
+  .cursor {
+    outline: 4px solid #fff;
+    outline-offset: 3px;
+    filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.85));
   }
   .act.main {
     border-color: #fde9a9;
@@ -1388,9 +1514,10 @@
   }
   .clock {
     --ring: var(--gold);
+    grid-column: 3;
+    justify-self: end;
     display: grid;
     place-items: center;
-    flex-shrink: 0;
     width: 50px;
     height: 50px;
     border-radius: 50%;
@@ -1565,12 +1692,12 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .guide {
-      flex-direction: column;
-      align-items: stretch;
-      min-height: 108px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-height: 118px;
       padding: 8px 10px;
     }
     .guide-text {
+      grid-column: 1 / -1;
       align-items: center;
       text-align: center;
     }
@@ -1580,15 +1707,14 @@
     .guide-text strong {
       font-size: 16px;
     }
-    .actions {
-      justify-content: center;
-    }
     .act {
-      flex: 1 1 auto;
-      padding: 0 6px;
-      line-height: 1.15;
-      white-space: normal;
-      font-size: 13.5px;
+      grid-column: 1;
+      min-width: 0;
+      min-height: 50px;
+      font-size: 16px;
+    }
+    .clock {
+      grid-column: 2;
     }
     /* No room beside the board: it lies down on the rim below */
     .field {
