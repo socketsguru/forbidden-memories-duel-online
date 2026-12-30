@@ -3,6 +3,7 @@ import { DECK_BY_ID, getDeckSummaries } from '../../shared/decks';
 import type {
   CreateRoomRequest,
   CreateRoomResponse,
+  InvitationResponse,
   JoinRoomRequest,
   JoinRoomResponse,
   RoomErrorCode,
@@ -91,6 +92,12 @@ async function createRoom(request: Request, env: Env, origin: string): Promise<R
   return Response.json(res, { status: 201 });
 }
 
+async function showInvitation(env: Env, roomCode: string): Promise<Response> {
+  const result = await env.DUEL_ROOM.getByName(roomCode).invitation();
+  if ('error' in result) return errorResponse(result.error, result.error === 'room_not_found' ? 404 : 409);
+  return Response.json(result satisfies InvitationResponse);
+}
+
 async function joinRoom(request: Request, env: Env, roomCode: string): Promise<Response> {
   const body = await readJson<JoinRoomRequest>(request);
   if (!body) return errorResponse('bad_request', 400);
@@ -132,6 +139,11 @@ export default {
 
     if (pathname === '/api/rooms' && request.method === 'POST') {
       return createRoom(request, env, url.origin);
+    }
+
+    const roomMatch = pathname.match(/^\/api\/rooms\/(DUEL-[A-Z0-9]{4})$/i);
+    if (roomMatch && request.method === 'GET') {
+      return showInvitation(env, roomMatch[1].toUpperCase());
     }
 
     const joinMatch = pathname.match(/^\/api\/rooms\/(DUEL-[A-Z0-9]{4})\/join$/i);

@@ -5,7 +5,7 @@
   import { TERRAIN_PICTURES } from '../lib/media';
 
   /** The 3D table under the cards. It follows the CSS transform of `board`, so both move as one. */
-  let { board, terrain, turned, still = false }: { board: HTMLElement; terrain: Terrain; turned: boolean; still?: boolean } = $props();
+  let { board, terrain, turned, still = false, dim = false }: { board: HTMLElement; terrain: Terrain; turned: boolean; still?: boolean; dim?: boolean } = $props();
 
   const RISE_MS = 1300;
   const MAX_PIXELS = 2_600_000;
@@ -124,7 +124,7 @@
   });
 </script>
 
-{#if !failed}<canvas bind:this={canvas} aria-hidden="true"></canvas>{/if}
+{#if !failed}<canvas bind:this={canvas} class:dim aria-hidden="true"></canvas>{/if}
 
 <style>
   canvas {
@@ -134,5 +134,9 @@
     width: 100%;
     height: 118%;
     pointer-events: none;
+    transition: filter 0.25s;
+  }
+  .dim {
+    filter: brightness(0.4);
   }
 </style>

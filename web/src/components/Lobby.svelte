@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import type { DeckSummary } from '@shared/types';
   import { t } from '../lib/i18n';
   import { soundSettings, toggleMuted } from '../lib/sound.svelte';
@@ -8,6 +9,7 @@
   let {
     decks,
     invitedTo,
+    invitedBy,
     searching,
     errorMsg,
     busy,
@@ -20,6 +22,7 @@
   }: {
     decks: DeckSummary[];
     invitedTo: string | null;
+    invitedBy: string | null;
     searching: boolean;
     errorMsg: string;
     busy: boolean;
@@ -42,19 +45,45 @@
 
   let name = $state(savedName || randomName());
   /** Every visit deals a different handful of decks: you play with what luck gives you. */
-  const offered = decks
+  const shuffled = decks
     .map((deck) => ({ deck, order: Math.random() }))
     .sort((a, b) => a.order - b.order)
-    .slice(0, DECKS_OFFERED)
     .map(({ deck }) => deck);
+  /** Asking for another handful is hard on a phone, so there all the decks go round in a carousel. */
+  const phone = new MediaQuery('(max-width: 760px), (max-height: 500px)');
+  const offered = $derived(phone.current ? shuffled : shuffled.slice(0, DECKS_OFFERED));
+  let decksEl = $state<HTMLElement>();
   let deckId = $state<string | null>(null);
   let modesEl = $state<HTMLElement>();
 
   function chooseDeck(id: string) {
     deckId = id;
-    // On a phone the second step may be waiting below the edge of the screen
+    if (phone.current) return centerDeck(offered.findIndex((deck) => deck.id === id), 'smooth');
+    // In a low window the second step may be waiting below the edge of the screen
     modesEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+
+  // --- The carousel: the deck in the middle is the chosen one ---
+  const middleOf = (el: HTMLElement) => el.offsetLeft + el.offsetWidth / 2;
+
+  function centerDeck(index: number, behavior: ScrollBehavior) {
+    const deck = decksEl!.children[index] as HTMLElement;
+    decksEl!.scrollTo({ left: middleOf(deck) - decksEl!.clientWidth / 2, behavior });
+  }
+
+  function followCarousel() {
+    if (!phone.current || !decksEl) return;
+    const middle = decksEl.scrollLeft + decksEl.clientWidth / 2;
+    const distances = Array.from(decksEl.children, (deck) => Math.abs(middleOf(deck as HTMLElement) - middle));
+    deckId = offered[distances.indexOf(Math.min(...distances))].id;
+  }
+
+  $effect(() => {
+    if (!phone.current || !decksEl) return;
+    // It opens in the middle, so there is something to see on both sides
+    centerDeck(Math.floor(offered.length / 2), 'instant');
+    followCarousel();
+  });
   const notReady = $derived(busy || deckId === null);
   let friendOpen = $state(false);
   let typedCode = $state('');
@@ -108,8 +137,8 @@
 
   {#if errorMsg}<div class="error" role="alert">{errorMsg}</div>{/if}
 
-  <h2 class:done={deckId !== null}><b>1</b> {t.lobby.chooseDeck}</h2>
-  <div class="decks">
+  <h2 class:done={deckId !== null && !phone.current}><b>1</b> {t.lobby.chooseDeck}</h2>
+  <div class="decks" bind:this={decksEl} onscroll={followCarousel}>
     {#each offered as deck, i (deck.id)}
       <button
         class="deck"
@@ -124,12 +153,11 @@
     {/each}
   </div>
 
-  <h2 class:off={deckId === null}><b>2</b> {t.lobby.chooseMode}</h2>
+  <h2 class:off={deckId === null}><b>2</b> {invitedTo ? (invitedBy ? t.lobby.invitedBy(invitedBy) : t.lobby.invited) : t.lobby.chooseMode}</h2>
   {#if invitedTo}
     <section class="modes single" bind:this={modesEl}>
       <button class="mode" class:gold={deckId !== null} disabled={notReady} onclick={() => onJoinPrivate(invitedTo, player, deckId!)}>
         <strong>⚔ {t.lobby.joinDuel}</strong>
-        <span>{t.lobby.invitedTo(invitedTo)}</span>
       </button>
       <button class="btn" onclick={onDeclineInvite}>{t.lobby.notNow}</button>
     </section>
@@ -427,17 +455,6 @@
       flex: 1;
       width: 0;
     }
-    .decks {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .deck {
-      font-size: 13px;
-      padding-bottom: 8px;
-    }
-    .art {
-      margin-bottom: 7px;
-    }
     .modes,
     .modes.single {
       grid-template-columns: minmax(0, 1fr);
@@ -445,6 +462,96 @@
     }
     .mode {
       padding: 13px 16px;
+    }
+  }
+  /* The page itself scrolls on a phone, so pulling it down reloads it like any other */
+  @media (max-width: 760px), (max-height: 500px) {
+    :global(:is(html, body, #app):has(.lobby)) {
+      height: auto;
+      min-height: 100dvh;
+      overflow: visible;
+      overscroll-behavior-y: auto;
+    }
+    .lobby {
+      height: auto;
+      min-height: 100dvh;
+      overflow: clip visible;
+    }
+    .decks {
+      --w: min(46vw, 34vh, 210px);
+      display: flex;
+      gap: 6px;
+      margin-inline: -20px;
+      padding: 6px calc(50% - var(--w) / 2) 14px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .deck {
+      flex: 0 0 var(--w);
+      scroll-snap-align: center;
+      animation: none;
+      opacity: 0.55;
+      transform: scale(0.84);
+      transition: transform 0.25s, opacity 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+    .deck.selected {
+      opacity: 1;
+      transform: none;
+    }
+    .deck strong {
+      font-size: 19px;
+    }
+  }
+  /* Lying down everything fits without scrolling */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .lobby {
+      padding: 10px 20px;
+      gap: 8px;
+      justify-content: center;
+    }
+    header {
+      flex-direction: row;
+      align-items: center;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    h2 b {
+      width: 24px;
+      height: 24px;
+      font-size: 14px;
+    }
+    .username label,
+    .mode span {
+      display: none;
+    }
+    .decks {
+      --w: 27vh;
+      padding-block: 4px 8px;
+    }
+    .art {
+      margin-bottom: 5px;
+    }
+    .deck {
+      padding-bottom: 6px;
+    }
+    .deck strong {
+      font-size: 15px;
+    }
+    .modes {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      min-height: 0;
+    }
+    .modes.single {
+      grid-template-columns: 2fr 1fr;
+    }
+    .mode {
+      padding: 10px 14px;
     }
   }
 </style>

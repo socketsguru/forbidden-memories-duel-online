@@ -137,7 +137,8 @@ const FX_SOUNDS: Record<FxKind, { cast?: SoundName; hit?: SoundName }> = {
 function fxForCard(cardId: number): PendingFx | null {
   const burn = MAGIC_BURN_AMOUNTS[cardId];
   const heal = MAGIC_HEAL_AMOUNTS[cardId];
-  if (FX_BY_CARD[cardId]) return { kind: FX_BY_CARD[cardId], force: 3 };
+  // A feather is all it takes
+  if (FX_BY_CARD[cardId]) return { kind: FX_BY_CARD[cardId], force: FX_BY_CARD[cardId] === 'wind' ? 1 : 3 };
   if (burn) return { kind: 'fire', force: burn >= 1000 ? 4 : burn >= 500 ? 3 : burn >= 200 ? 2 : 1 };
   if (heal) return { kind: 'heal', force: heal >= 5000 ? 4 : heal >= 2000 ? 3 : heal >= 1000 ? 2 : 1 };
   if (MAGIC_DEBUFF_AMOUNTS[cardId]) return { kind: 'curse', force: forceOfBoost(MAGIC_DEBUFF_AMOUNTS[cardId]) };
@@ -280,7 +281,7 @@ export class Director {
       if (i > 0) await this.wait(FX[kind].stepMs);
       if (hit) playSound(hit, STRENGTH[force]);
       if (mark) this.slotFx = { ...this.slotFx, [cell]: mark };
-      if (kind !== 'heal') this.shake(kind === 'fire' ? force : 1);
+      if (kind !== 'heal' && kind !== 'wind') this.shake(kind === 'fire' ? force : 1);
     }
     return true;
   }

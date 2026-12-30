@@ -41,7 +41,7 @@ export const FX: Record<FxKind, FxTiming & { draw: (frame: Frame) => void }> = {
   vortex: { impactMs: 1150, stepMs: 110, tailMs: 1500, draw: drawVortex },
   fire: { impactMs: 640, stepMs: 0, tailMs: 1250, draw: drawFire },
   heal: { impactMs: 500, stepMs: 0, tailMs: 1000, draw: drawHeal },
-  wind: { impactMs: 450, stepMs: 190, tailMs: 600, draw: drawWind },
+  wind: { impactMs: 700, stepMs: 260, tailMs: 1050, draw: drawWind },
   curse: { impactMs: 350, stepMs: 230, tailMs: 750, draw: drawCurse },
   burst: { impactMs: 120, stepMs: 190, tailMs: 900, draw: drawBurst },
 };
@@ -182,8 +182,10 @@ function drawBurst(frame: Frame): void {
 
 /** Where the black hole stands: at the far edge of the table, half hidden behind it. */
 export function holePlace(board: Point): Point {
-  const reach = Math.min(board.w * 0.46, innerHeight * 0.52);
-  return { x: board.x, y: board.y - board.h / 2 - reach * 0.06, w: reach * 2, h: reach * 2 };
+  const horizon = board.y - board.h / 2;
+  // The arch of light must fit in the sky over the table
+  const reach = Math.min(board.w * 0.46, Math.max(board.w * 0.34, horizon * 1.95));
+  return { x: board.x, y: horizon - reach * 0.06, w: reach * 2, h: reach * 2 };
 }
 
 /** It rises like a black sun behind the rival's side, and everything on the table falls into it. */
@@ -197,8 +199,8 @@ function drawVortex({ ctx, time, total, targets, sinceHit, board, width, height 
   const y = place.y + (1 - risen) * place.h * 0.4;
 
   const dark = ctx.createRadialGradient(place.x, y, 0, place.x, y, Math.hypot(width, height) * 0.8);
-  dark.addColorStop(0, `rgba(10,2,28,${0.35 * risen * gone})`);
-  dark.addColorStop(1, `rgba(1,0,6,${0.86 * risen * gone})`);
+  dark.addColorStop(0, `rgba(14,8,4,${0.35 * risen * gone})`);
+  dark.addColorStop(1, `rgba(1,1,2,${0.88 * risen * gone})`);
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, width, height);
 
@@ -217,7 +219,7 @@ function drawVortex({ ctx, time, total, targets, sinceHit, board, width, height 
       fromY + (y - fromY) * n,
     ] as const;
     const alpha = Math.sin(Math.PI * k) * 0.55 * clamp01((time - 250) / 500) * gone;
-    ctx.strokeStyle = `rgba(${200 - k * 60},${150 - k * 40},255,${alpha})`;
+    ctx.strokeStyle = `rgba(255,${214 - k * 70},${160 - k * 90},${alpha})`;
     ctx.lineWidth = 0.6 + 2 * (1 - k);
     ctx.beginPath();
     ctx.moveTo(...at(Math.max(0, k - 0.05 - 0.1 * k)));
@@ -227,11 +229,11 @@ function drawVortex({ ctx, time, total, targets, sinceHit, board, width, height 
   // Each card gives a flash as it crosses the edge
   targets.forEach((_, i) => {
     const since = sinceHit[i] - SWALLOW_MS;
-    if (since > -60 && since < 260) glow(ctx, place.x, horizon, place.w * 0.2, '190,110,255', (1 - Math.abs(since) / 260) * 0.7 * gone);
+    if (since > -60 && since < 260) glow(ctx, place.x, horizon, place.w * 0.2, '255,190,110', (1 - Math.abs(since) / 260) * 0.7 * gone);
   });
   ctx.restore();
 
-  const pixels = Math.round(Math.min(900, place.w * Math.min(devicePixelRatio, 1.5)));
+  const pixels = Math.round(Math.min(760, place.w * Math.min(devicePixelRatio, 1.5)));
   const picture = paintBlaze(pixels, pixels, { mode: 'hole', progress: 0, seconds: time / 1000, seed: 0 });
   ctx.save();
   ctx.beginPath();
@@ -239,7 +241,7 @@ function drawVortex({ ctx, time, total, targets, sinceHit, board, width, height 
   ctx.clip();
   if (picture) ctx.drawImage(picture, place.x - size / 2, y - size / 2, size, size);
   else {
-    glow(ctx, place.x, y, size * 0.4, '150,70,255', 0.9);
+    glow(ctx, place.x, y, size * 0.4, '255,170,90', 0.9);
     ctx.fillStyle = '#000';
     ctx.beginPath();
     ctx.arc(place.x, y, size * 0.13, 0, TAU);
@@ -332,53 +334,90 @@ function drawHeal({ ctx, force, time, total, targets, board, width, height }: Fr
   }
 }
 
-/** A giant feather sweeps the whole row, zone by zone. */
+/** A feather standing on its quill: a curved shaft, a vane of barbs that splits here and there, and down at its foot. */
+function feather(ctx: CanvasRenderingContext2D, length: number): void {
+  const BARBS = 90;
+  const shaft = (n: number) => [Math.sin(n * 1.9) * length * 0.13, -n * length] as const;
+  const rand = seeded(4);
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    let split = 0;
+    for (let i = 0; i < BARBS; i++) {
+      const n = 0.12 + (i / BARBS) * 0.88;
+      const [x, y] = shaft(n);
+      if (rand() < 0.07) split = 0.35;
+      split *= 0.72;
+      const down = n < 0.3;
+      const wide = (side < 0 ? 0.15 : 0.095) * Math.min(1, (1 - n) * 3.2 + 0.12) * (down ? 0.75 + rand() * 0.5 : 1);
+      const reach = length * wide * (1 - split);
+      const lift = reach * (down ? 0.5 + rand() * 0.8 : 1.25);
+      const shade = 214 + Math.round(rand() * 34);
+      ctx.strokeStyle = `rgba(${shade},${shade + 5},255,${down ? 0.4 : 0.72})`;
+      ctx.lineWidth = length * (down ? 0.006 : 0.011);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + side * reach * 0.75, y - lift * 0.2, x + side * reach, y - lift);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,250,232,0.95)';
+  for (let i = 0; i < 12; i++) {
+    ctx.lineWidth = length * 0.018 * (1 - i / 13);
+    ctx.beginPath();
+    ctx.moveTo(...shaft(i / 12 - 0.06));
+    ctx.lineTo(...shaft((i + 1) / 12 - 0.06));
+    ctx.stroke();
+  }
+}
+
+/** One feather floats over the row on a breath of air, and whatever it brushes blows away as dust. */
 function drawWind({ ctx, time, total, targets, sinceHit, width }: Frame): void {
-  const first = targets[0];
+  const [first] = targets;
   const last = targets[targets.length - 1];
   const direction = last.x < first.x ? -1 : 1;
-  const fade = clamp01((total - time) / 300);
+  const fade = clamp01(time / 350) * clamp01((total - time) / 500);
   const rand = seeded(8);
+
   ctx.lineCap = 'round';
-  for (let p = 0; p < 60; p++) {
-    const travelled = -200 + (time - rand() * 420) * (0.9 + rand() * 1.2) * (width / 1000);
-    const x = direction > 0 ? travelled : width - travelled;
-    const y = first.y + (rand() - 0.5) * first.h * 3 + Math.sin(travelled / 90 + p) * 14;
-    ctx.strokeStyle = `rgba(215,255,240,${fade * (0.2 + rand() * 0.4)})`;
-    ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) {
+    const length = width * (0.1 + rand() * 0.14);
+    const x = first.x + direction * ((time - 500) * (0.28 + rand() * 0.2) - rand() * width * 0.4);
+    const y = first.y + (rand() - 0.5) * first.h * 1.9;
+    const sway = Math.sin(time / 420 + i) * first.h * 0.12;
+    ctx.strokeStyle = `rgba(230,245,255,${fade * (0.07 + rand() * 0.12)})`;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x - direction * 130, y);
+    ctx.quadraticCurveTo(x - direction * length * 0.5, y + sway, x - direction * length, y - sway * 0.4);
     ctx.stroke();
   }
 
-  const sweep = sinceHit[0] / Math.max(1, sinceHit[0] - sinceHit[targets.length - 1]);
-  const reach = targets.length > 1 ? last.x - first.x : 0;
-  const x = first.x + (targets.length > 1 ? sweep * reach : sinceHit[0] * 0.6);
-  const length = first.h * 3;
+  targets.forEach((target, i) => {
+    const k = sinceHit[i] / 950;
+    if (k <= 0 || k >= 1) return;
+    const grains = seeded(i + 3);
+    for (let grain = 0; grain < 34; grain++) {
+      const drift = k * (0.4 + grains()) * target.w;
+      const x = target.x + (grains() - 0.5) * target.w + direction * drift;
+      const y = target.y + (grains() - 0.5) * target.h - k * k * target.h * (0.2 + grains() * 0.5);
+      ctx.fillStyle = `rgba(255,${238 + grains() * 16},${205 + grains() * 40},${(1 - k) * 0.75})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.6 + grains() * 1.6, 0, TAU);
+      ctx.fill();
+    }
+  });
+
+  // It passes over each card right when that card is hit
+  const pace = targets.length > 1 ? (last.x - first.x) / (sinceHit[0] - sinceHit[targets.length - 1]) : direction * first.w * 0.0035;
+  const length = first.h * 0.95;
   ctx.save();
-  ctx.globalAlpha = fade * clamp01(time / 200);
-  ctx.translate(x, first.y + first.h * 0.3);
-  ctx.rotate(direction * (0.5 + Math.sin(time / 130) * 0.22));
-  const plume = ctx.createLinearGradient(-length * 0.16, 0, length * 0.16, 0);
-  plume.addColorStop(0, '#2f7f8f');
-  plume.addColorStop(0.5, '#d9fbff');
-  plume.addColorStop(1, '#3f9fb0');
-  ctx.fillStyle = plume;
-  ctx.shadowColor = '#9ff3ff';
-  ctx.shadowBlur = 24;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(-length * 0.26, -length * 0.35, -length * 0.16, -length * 0.8, length * 0.04, -length);
-  ctx.bezierCurveTo(length * 0.2, -length * 0.75, length * 0.2, -length * 0.3, 0, 0);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#1d5561';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, length * 0.14);
-  ctx.quadraticCurveTo(-length * 0.03, -length * 0.5, length * 0.04, -length * 0.96);
-  ctx.stroke();
+  ctx.globalAlpha = fade;
+  ctx.translate(first.x + sinceHit[0] * pace - direction * length * 0.45, first.y + first.h * 0.1 + Math.sin(time / 330) * first.h * 0.1);
+  ctx.rotate(direction * (0.95 + Math.sin(time / 380) * 0.22));
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = first.h * 0.12;
+  feather(ctx, length);
   ctx.restore();
 }
 

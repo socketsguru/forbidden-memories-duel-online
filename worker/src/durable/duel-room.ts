@@ -132,6 +132,14 @@ export class DuelRoom extends DurableObject<Env> {
     return { ok: true };
   }
 
+  /** Who challenges, or why nobody can join any more. */
+  invitation(): { host: string } | { error: RoomErrorCode } {
+    const room = this.loadRoom();
+    if (!room) return { error: 'room_not_found' };
+    if (room.state.mode !== 'pvp' || room.tokens[1] !== null) return { error: 'room_full' };
+    return { host: room.state.players[0].name };
+  }
+
   async joinSeatTwo(player1: SeatConfig): Promise<{ ok: true } | { ok: false; error: RoomErrorCode }> {
     const room = this.loadRoom();
     if (!room) return { ok: false, error: 'room_not_found' };

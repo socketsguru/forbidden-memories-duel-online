@@ -24,6 +24,14 @@ Mientras eliges cartas solo hay dos vistas, y la variable `atTable` dice cuál:
 
 Tocar el tablero lleva al tablero; tocar las cartas, o el tablero otra vez, regresa a la mano.
 
+## En celular
+
+Nunca hay dos filas de lo mismo: la mano es un abanico, los mazos un carrusel y los rivales una tira que se desliza. En el inicio se desplaza la página entera, y por eso jalar hacia abajo la recarga; durante un duelo eso está apagado.
+
+## Los efectos
+
+`lib/field-fx.ts` dibuja los de las magias sobre el tablero. El fuego y el agujero negro están en `lib/blaze.ts`, pintados por la tarjeta gráfica: el agujero sigue cada rayo de luz mientras la gravedad lo dobla, como en *Interstellar*, y de ahí sale el aro que lo rodea.
+
 ## El teclado
 
 En `DuelArena.svelte`, `spots` es la lista de todo lo que se puede tocar en ese momento, y `KEYS` dice qué hace cada tecla. Las teclas llaman a las mismas funciones que el ratón, así que no hay reglas repetidas.

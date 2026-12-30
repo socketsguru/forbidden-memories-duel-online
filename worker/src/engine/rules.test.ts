@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAllRituals, getCard, getCardCount, lookupFusion } from '../../../shared/catalog';
+import { getAllRituals, getCard, getCardCount, getRitual, lookupFusion } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
 import { RIVAL_LADDER, STARTER_DECKS } from '../../../shared/decks';
 import { animationMs } from '../../../shared/pacing';
@@ -396,6 +396,25 @@ describe('Rejected and edge-case plays', () => {
   it('saves for every rival a boss that no starter deck has', () => {
     const available = new Set(STARTER_DECKS.flatMap(({ cards }) => cards));
     for (const { id, bosses } of STARTER_DECKS) expect(bosses.some((boss) => !available.has(boss)), id).toBe(true);
+  });
+
+  it('lets every deck turn weak cards into a giant, with two or three of them', () => {
+    const GIANT = 2500;
+    const isWeak = (id: number) => (getCard(id).atk ?? 0) < GIANT;
+    for (const { id, cards } of STARTER_DECKS) {
+      const weak = cards.filter(isWeak);
+      const fuse = (made: number[]) =>
+        made.flatMap((a) => weak.flatMap((b) => lookupFusion(a, b) ?? [])).filter((result) => getCard(result).category === 'monster');
+      const once = [...new Set(fuse([...new Set(weak)]))];
+      const strongest = Math.max(...[...once, ...fuse(once)].map((result) => getCard(result).atk ?? 0));
+      expect(strongest, id).toBeGreaterThanOrEqual(GIANT);
+    }
+  });
+
+  it('never deals a ritual whose tributes are not in the deck', () => {
+    for (const { id, cards } of STARTER_DECKS) {
+      for (const card of cards) for (const tribute of getRitual(card)?.tributes ?? []) expect(cards, id).toContain(tribute);
+    }
   });
 
   it('meets every rival once on the way up', () => {

@@ -84,6 +84,24 @@
     letter-spacing: 0;
     opacity: 0.7;
   }
+  /* In the fan of a phone only the left side of a card is always in sight: its numbers go there */
+  @media ((orientation: landscape) and (max-height: 500px)), ((max-width: 640px) and (orientation: portrait)) {
+    .box:not(.spell) {
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .kind {
+      flex-direction: column;
+      gap: 1cqw;
+    }
+    .power {
+      flex-direction: column;
+      align-items: flex-start;
+      font-size: 13cqw;
+      line-height: 0.95;
+    }
+  }
   .up {
     color: #0b7a3e;
   }

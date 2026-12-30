@@ -26,6 +26,10 @@
     onClose: () => void;
   } = $props();
 
+  const openedAt = performance.now();
+  /** The second of two quick taps falls on the sheet that the first one opened: it means "use it". */
+  const isDoubleTap = () => performance.now() - openedAt < 350;
+
   const card = $derived(getCard(cardId));
   const stats = $derived(card.category === 'monster' ? computeStats(terrain, cardId) : null);
   const home = $derived(terrainsThatHelp(card.type));
@@ -33,7 +37,7 @@
 
 <button
   class="sheet"
-  onclick={(e) => ((e.target as Element).closest('.live') && onActivate ? onActivate() : onClose())}
+  onclick={(e) => (onActivate && (isDoubleTap() || (e.target as Element).closest('.live')) ? onActivate() : onClose())}
   aria-label={t.duel.closeCard}
 >
   <span class="view-card" class:live={onActivate}><CardView {cardId} size="large" /></span>

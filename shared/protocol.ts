@@ -75,6 +75,11 @@ export interface JoinRoomRequest {
   visitor?: string | null;
 }
 
+/** Who waits in a room, for the person they challenged. */
+export interface InvitationResponse {
+  host: string;
+}
+
 export interface JoinRoomResponse {
   roomCode: string;
   playerToken: string;

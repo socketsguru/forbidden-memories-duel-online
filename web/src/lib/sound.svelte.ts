@@ -176,8 +176,8 @@ const EFFECTS = {
     tone({ freq: 70, to: 210, duration: 0.95, type: 'sawtooth', gain: 0.16, hold: 0.6 });
   },
   wind: () => {
-    noise({ from: 350, to: 2400, duration: 1.1, gain: 0.8, hold: 0.5 });
-    noise({ from: 1800, to: 500, duration: 1.2, gain: 0.6, delay: 0.5, hold: 0.3 });
+    noise({ from: 500, to: 1700, duration: 1.1, gain: 0.3, hold: 0.5 });
+    noise({ from: 1500, to: 600, duration: 1.2, gain: 0.2, delay: 0.6, hold: 0.3 });
   },
   // Five blades: each one whistles down and rings as it hits the table
   swords: () => {

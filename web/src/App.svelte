@@ -4,6 +4,7 @@
   import type {
     ClientMessage,
     CreateRoomResponse,
+    InvitationResponse,
     JoinRoomResponse,
     RoomErrorCode,
     ServerMessage,
@@ -40,6 +41,8 @@
   let errorMsg = $state('');
   let busy = $state(false);
   let invitedTo = $state<string | null>(null);
+  /** The username of whoever sent the invitation. */
+  let invitedBy = $state<string | null>(null);
 
   const view = $derived(director.view);
 
@@ -88,7 +91,20 @@
   if (linkedRoom) {
     const token = sessionStorage.getItem(seatKey(linkedRoom));
     if (token) enterRoom(linkedRoom, token);
-    else invitedTo = linkedRoom;
+    else void openInvitation(linkedRoom);
+  }
+
+  async function openInvitation(roomCode: string) {
+    invitedTo = roomCode;
+    const answer = await fetch(`/api/rooms/${roomCode}`)
+      .then((res) => res.json() as Promise<InvitationResponse & { error?: RoomErrorCode }>)
+      .catch(() => null);
+    if (!answer || invitedTo !== roomCode) return;
+    // Better to know now than after choosing a deck
+    if (answer.error) {
+      declineInvite();
+      errorMsg = t.errors[answer.error];
+    } else invitedBy = answer.host;
   }
 
   function enterRoom(roomCode: string, token: string) {
@@ -225,6 +241,7 @@
   <Lobby
     {decks}
     {invitedTo}
+    {invitedBy}
     {searching}
     {errorMsg}
     {busy}

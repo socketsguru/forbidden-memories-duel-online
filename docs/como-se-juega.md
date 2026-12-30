@@ -22,6 +22,7 @@ Todo el duelo se puede jugar **solo con el ratón, solo con el teclado o solo co
 | Quiero… | Dedo o ratón | Teclado |
 |---|---|---|
 | Levantar una carta, o bajarla | Tocarla | `↑` y `↓`, o `1` a `5` |
+| Usar una carta de inmediato | Tocarla dos veces rápido | `Enter` |
 | Unir varias | Levantarlas en orden | Igual |
 | Llevarlas al tablero | **Colocar**, o arrastrarlas | `Enter` |
 | Escoger la zona | Tocarla | Flechas y `Enter` |
@@ -29,7 +30,7 @@ Todo el duelo se puede jugar **solo con el ratón, solo con el teclado o solo co
 | Ver el tablero o la mano | **Ver el tablero**, **Mis cartas** | `T` |
 | Atacar | Tocar tu monstruo y luego al rival, o arrastrarlo | Flechas y `Enter`, dos veces |
 | Cambiar entre ataque y defensa | Tocar tu monstruo y **Defender** | `D` |
-| Usar una magia, un equipo o un ritual ya colocado | Tocarlo y **Activar** | Flechas y `Enter` |
+| Usar una magia, un equipo o un ritual ya colocado | Tocarlo dos veces rápido, o tocarlo y **Activar** | Flechas y `Enter` |
 | Ver cualquier carta en grande | Dejar el dedo sobre ella, o clic derecho | `I` |
 | Regresar | Tocar fuera, o el botón | `Esc` |
 | Terminar el turno | **Fin de turno** | `F` |
@@ -37,7 +38,15 @@ Todo el duelo se puede jugar **solo con el ratón, solo con el teclado o solo co
 
 La barra espaciadora hace lo mismo que `Enter`.
 
-En celular funciona de pie y acostado. De pie, la mano ocupa dos filas para que se lean el ataque y la defensa. En tableta o media pantalla, las letras de las teclas siguen a la vista. Acostado, el tablero usa todo el alto y los botones quedan bajo el pulgar derecho.
+En celular funciona de pie y acostado. La mano se sostiene en abanico, siempre en una sola fila, y la carta que levantas sale completa. En tableta o media pantalla, las letras de las teclas siguen a la vista. Acostado, el tablero usa todo el alto y los botones quedan bajo el pulgar derecho.
+
+## A quién puedes elegir
+
+Cuando hay que señalar a alguien, el tablero se oscurece y la luz dice qué hacer:
+
+- **Dorado:** quien actúa, sea tu monstruo que ataca o la carta que vas a dar.
+- **Rojo:** a quién puedes atacar.
+- **Verde:** quién puede recibir el equipo.
 
 ## Pelear
 

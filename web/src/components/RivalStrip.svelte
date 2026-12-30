@@ -9,12 +9,19 @@
 
   const ladder = $derived([...decks].sort((a, b) => RIVAL_LADDER.indexOf(a.id) - RIVAL_LADDER.indexOf(b.id)));
   const next = $derived(ladder.find((deck) => !isBeaten(deck.id)));
+  let rowEl = $state<HTMLElement>();
+  // On a phone the row is longer than the screen: it opens at whoever waits for me now
+  $effect(() => {
+    const waiting = rowEl?.querySelector<HTMLElement>('.next');
+    if (waiting) rowEl!.scrollLeft = waiting.offsetLeft - rowEl!.clientWidth / 2 + waiting.offsetWidth / 2;
+  });
+
   const beaten = $derived(decks.filter((deck) => isBeaten(deck.id)).length);
 </script>
 
 <section class="rivals" aria-label={t.rivals.title}>
   <strong>{t.rivals.title} <b>{beaten}/{decks.length}</b></strong>
-  <div>
+  <div bind:this={rowEl}>
     {#each ladder as deck (deck.id)}
       {@const met = rivals[deck.id] !== undefined}
       <span
@@ -103,12 +110,24 @@
       align-items: flex-start;
       gap: 6px;
     }
+  }
+  @media (max-width: 760px), (max-height: 500px) {
+    .rivals {
+      min-width: 0;
+    }
     .rivals > div {
-      gap: 5px;
+      position: relative;
+      flex-wrap: nowrap;
+      max-width: 100%;
+      padding: 8px 14px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      mask-image: linear-gradient(90deg, transparent, #000 22px calc(100% - 22px), transparent);
     }
     .rival {
-      width: 40px;
-      height: 40px;
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
     }
   }
 </style>

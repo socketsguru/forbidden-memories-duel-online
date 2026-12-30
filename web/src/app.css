@@ -70,6 +70,8 @@ body,
   height: 100dvh;
   width: 100vw;
   overflow: hidden;
+  /* Pulling down must not reload the page in the middle of a duel */
+  overscroll-behavior: none;
 }
 
 body {

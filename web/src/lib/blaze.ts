@@ -153,45 +153,60 @@ vec4 ball() {
 float gas(float far, float angle) {
   float sum = 0.0;
   for (int i = 0; i < 2; i++) {
-    float turn = fract(seconds * 0.35 + float(i) * 0.5);
-    float a = angle + (turn + 3.0) * 1.5 / (far + 0.12);
+    float turn = fract(seconds * 0.22 + float(i) * 0.5);
+    float a = angle + (turn + 3.0) * 1.1 / (far + 0.12);
     vec2 q = vec2(cos(a), sin(a)) * far;
-    float streaks = fbm(vec2(far * 21.0, 2.0) + q * 2.6 + float(i) * 9.0);
-    sum += (0.35 + 0.65 * smoothstep(0.3, 0.7, streaks)) * (1.0 - abs(2.0 * turn - 1.0));
+    float streaks = fbm(vec2(far * 30.0, 2.0) + q * 2.2 + float(i) * 9.0);
+    sum += (0.3 + 0.7 * smoothstep(0.3, 0.7, streaks)) * (1.0 - abs(2.0 * turn - 1.0));
   }
   return sum;
 }
-vec3 plasma(float heat) {
-  vec3 color = mix(vec3(0.05, 0.0, 0.14), vec3(0.42, 0.1, 0.95), smoothstep(0.0, 0.4, heat));
-  color = mix(color, vec3(0.95, 0.6, 1.0), smoothstep(0.35, 0.8, heat));
-  return mix(color, vec3(1.0, 0.98, 1.0), smoothstep(0.75, 1.3, heat));
-}
 
-/** A black hole as light would really show it: the far side of its disk is bent over the top of the shadow. */
+/**
+ * A black hole as in Interstellar: every pixel follows its own ray of light, which the hole bends.
+ * That alone raises the far side of the disk over the shadow. One unit is the radius of the hole.
+ */
 vec4 hole() {
-  const float SHADOW = 0.26;
-  vec2 p = at * 2.0 - 1.0;
-  float far = length(p), angle = atan(p.y, p.x);
-  // The side of the disk that comes towards us shines more
-  float side = 1.0 - 0.5 * p.x / max(far, 0.05);
+  const float INNER = 2.4, OUTER = 8.6, CAMERA = 22.0, NEAR = 12.0;
+  vec2 p = (at * 2.0 - 1.0) * 10.0;
+  // The camera looks at the disk almost from its edge, and a little leaned
+  p = mat2(0.996, 0.087, -0.087, 0.996) * p;
+  vec3 eye = vec3(0.0, 0.105, -0.9945), up = vec3(0.0, 0.9945, 0.105);
+  vec3 ray = normalize(-eye * CAMERA + vec3(p.x, 0.0, 0.0) + up * p.y);
+  // Far from the hole light goes straight: that part is skipped
+  vec3 spot = eye * CAMERA + ray * (CAMERA - NEAR);
+  vec3 spin = cross(spot, ray);
+  float bend = -1.5 * dot(spin, spin);
 
-  float halo = (far - SHADOW) / 0.2;
-  float bent = smoothstep(0.0, 0.1, halo) * exp(-halo * 2.6) * gas(far, angle) * 1.5 * side;
-  float ring = exp(-pow((far - SHADOW * 1.04) * 70.0, 2.0)) * 1.3 * side;
-
-  vec2 flat_ = vec2(p.x, p.y * 6.5);
-  float reach = length(flat_);
-  float disk = smoothstep(SHADOW * 1.1, SHADOW * 1.45, reach) * pow(1.0 - smoothstep(0.3, 0.98, reach), 1.6)
-    * gas(reach, atan(flat_.y, flat_.x)) * 1.9 * side;
-  // Half of it passes in front of the shadow
-  float shadow = 1.0 - smoothstep(SHADOW - 0.012, SHADOW, far);
-  disk *= p.y < 0.0 ? 1.0 : 1.0 - shadow;
-
-  float glow = exp(-far * 4.6) * 0.5 * (1.0 - shadow);
-  float heat = (bent + ring) * (1.0 - shadow) + disk;
-  float edge = 1.0 - smoothstep(0.8, 1.0, far);
-  vec3 color = (plasma(heat) * smoothstep(0.02, 0.3, heat) + vec3(0.3, 0.12, 0.7) * glow) * edge;
-  return vec4(color, clamp(max(shadow, max(heat * 1.2, glow)), 0.0, 1.0) * edge);
+  vec3 light = vec3(0.0);
+  float cover = 0.0;
+  for (int i = 0; i < 110; i++) {
+    float far = length(spot);
+    if (far < 1.02) { cover = 1.0; break; }
+    if (cover > 0.98 || (far > NEAR && dot(spot, ray) > 0.0)) break;
+    float stride = clamp(far * 0.11, 0.06, 0.9);
+    ray += spot * (bend / pow(far, 5.0)) * stride;
+    vec3 next = spot + ray * stride;
+    if (spot.y * next.y < 0.0) {
+      vec3 hit = mix(spot, next, spot.y / (spot.y - next.y));
+      float reach = length(hit.xz);
+      if (reach > INNER && reach < OUTER) {
+        float outward = (reach - INNER) / (OUTER - INNER);
+        float body = smoothstep(0.0, 0.05, outward) * pow(1.0 - outward, 1.5) * gas(reach / OUTER, atan(hit.z, hit.x));
+        // The side that comes towards us shines more
+        float power = body * (1.0 - 0.28 * hit.x / reach) * mix(4.4, 1.5, sqrt(outward));
+        vec3 warm = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.42, 0.12), smoothstep(0.0, 0.85, outward));
+        light += (1.0 - cover) * warm * power;
+        cover += (1.0 - cover) * min(0.92, body * 1.5);
+      }
+    }
+    spot = next;
+  }
+  float far = length(p);
+  float haze = 0.34 * exp(-max(0.0, far - 2.6) * 0.62) * (1.0 - cover);
+  vec3 color = 1.0 - exp(-(light + vec3(1.0, 0.62, 0.32) * haze) * 1.25);
+  float edge = 1.0 - smoothstep(8.6, 9.9, far);
+  return vec4(color, clamp(max(cover, haze), 0.0, 1.0)) * edge;
 }
 
 void main() {

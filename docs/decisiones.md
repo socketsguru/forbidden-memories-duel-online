@@ -7,7 +7,9 @@ description: Por qué el juego es como es, para no deshacerlo sin querer.
 
 - **Rápido y con poco texto.** Siempre debe estar claro qué hacer y a quién se espera.
 - **Todo el duelo se puede jugar con el teclado,** como con el control del PS1.
+- **En celular, nunca dos filas.** Lo que no cabe se desliza o se encima.
 - **La mano va en grande.** Elegir varias cartas no debe sacarte de esa vista.
+- **Lo más divertido es unir cartas débiles hasta llegar a una muy fuerte.** Todo mazo debe tener ese camino.
 - **Las fusiones son un misterio.** No se anuncia el resultado ni se dan pistas.
 - **Tampoco hay pronósticos de pelea.** Se ve el ataque y la estrella de cada uno, y nada más.
 - **Todo entra boca abajo,** salvo que lo voltees. La carta oculta propia también muestra el dorso.

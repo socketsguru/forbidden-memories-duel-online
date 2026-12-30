@@ -50,6 +50,7 @@
   const CLOCK_URGENT_SECONDS = 10;
   const DRAG_START_PX = 12;
   const HOLD_TO_VIEW_MS = 450;
+  const DOUBLE_TAP_MS = 350;
   const NOTICE_MS = 2600;
   const SPIN_MS = 1200;
   const HAND_MOVE_MS = 340;
@@ -73,8 +74,8 @@
   let equipping = $state<number | null>(null);
   /** Monster whose guardian star was already asked for. */
   let starAskedFor = $state<string | null>(null);
-  /** From my attacker to everything it can attack, in screen pixels. */
-  let arrows = $state.raw<{ x1: number; y1: number; x2: number; y2: number }[]>([]);
+  /** The zone under the pointer, or under the card being dragged. */
+  let pointedCell = $state<string | undefined>();
   /** Why the last tap could not do what the player wanted. */
   let notice = $state<string | null>(null);
   let viewedId = $state<number | null>(null);
@@ -222,6 +223,18 @@
     return !bringsMonster && (mtFull || me.magicTraps[slot] === null);
   }
 
+  let lastTap = { idx: -1, at: 0 };
+
+  /** Two quick taps mean "I want to use this one": the finger does not have to travel to the button. */
+  function touchHandCard(idx: number) {
+    const now = performance.now();
+    const isDouble = lastTap.idx === idx && now - lastTap.at < DOUBLE_TAP_MS;
+    lastTap = { idx: handUp && !isDouble ? idx : -1, at: now };
+    if (!isDouble || dragJustEnded || !handUp) return tapHandCard(idx);
+    if (!selectedHand.includes(idx)) pickHandCard(idx);
+    showTable();
+  }
+
   /** The same tap raises a card and lowers it. */
   function tapHandCard(idx: number) {
     if (dragJustEnded || !canPlay) return;
@@ -325,6 +338,7 @@
       }
     }
     drag = { ...drag, x: event.clientX, y: event.clientY, moved };
+    if (moved) pointedCell = cellOf(document.elementFromPoint(event.clientX, event.clientY));
   }
 
   /** A drag also ends in a click on the same card; that one does not count as a tap. */
@@ -335,11 +349,12 @@
     if (!drag) return;
     const { moved, from } = drag;
     drag = null;
+    pointedCell = undefined;
     if (!moved) return;
     dragJustEnded = true;
     setTimeout(() => (dragJustEnded = false));
     const target = document.elementFromPoint(event.clientX, event.clientY);
-    const [zone, seat, slot] = target?.closest<HTMLElement>('[data-cell]')?.dataset.cell?.split('-') ?? [];
+    const [zone, seat, slot] = cellOf(target)?.split('-') ?? [];
     if (from === 'board') {
       if (oppIsOpen && event.clientY < rivalSideEdge()) attackTarget('direct');
       else if (zone === 'monsters' && Number(seat) === oppSeat && opp.monsters[Number(slot)]) attackTarget(Number(slot));
@@ -408,40 +423,16 @@
     if (defends || mon.mode === 'def') onSend({ type: 'toggle_position', slot });
   }
 
-  $effect(() => {
-    const slot = attackerSlot;
-    const isOpen = oppIsOpen;
-    if (slot === null || !boardEl) {
-      arrows = [];
-      return;
-    }
-    const centerOf = (selector: string) => {
-      const { x, y, width, height } = boardEl!.querySelector(selector)!.getBoundingClientRect();
-      return { x: x + width / 2, y: y + height / 2, height };
-    };
-    const trace = () => {
-      const from = centerOf(`[data-cell="monsters-${view.yourSeat}-${slot}"]`);
-      const targets = isOpen
-        ? ['.direct']
-        : opp.monsters.flatMap((m, i) => (m ? [`[data-cell="monsters-${oppSeat}-${i}"]`] : []));
-      arrows = targets.map(centerOf).map((to) => ({
-        x1: from.x,
-        y1: from.y - from.height * 0.52,
-        x2: to.x,
-        y2: to.y + to.height * (isOpen ? 0.3 : 0.8),
-      }));
-    };
-    trace();
-    addEventListener('resize', trace);
-    return () => removeEventListener('resize', trace);
-  });
-
   // --- An equip card from the field goes to the monster I choose ---
   const canReceive = (slot: number): boolean => {
     const card = equipping === null ? null : me.magicTraps[equipping]?.cardId;
     const mon = me.monsters[slot];
     return card != null && mon?.cardId != null && canJoin(card, mon.cardId);
   };
+
+  /** Somebody has to be chosen: light falls on whoever can be, and the rest of the table goes dark. */
+  const choosing = $derived(attacker !== null || equipping !== null);
+  const isPointed = (cell: string) => pointedCell === cell || isCursor(cell);
 
   const canEquipFrom = (slot: number): boolean => {
     const id = me.magicTraps[slot]?.cardId;
@@ -490,8 +481,9 @@
     closeViewer();
   }
 
-  /** Whatever a black hole takes does not burn. */
-  const burns = (cell: string) => director.slotFx[cell] === 'dying' && director.fieldFx?.kind !== 'vortex';
+  /** Whatever a black hole takes does not burn, nor does what a feather brushes: that turns to dust. */
+  const burns = (cell: string) =>
+    director.slotFx[cell] === 'dying' && director.fieldFx?.kind !== 'vortex' && director.fieldFx?.kind !== 'wind';
 
   // --- The rival has a face, and it shows how the duel goes ---
   const rivalFace = $derived(opp.isAi ? opp.deckId : 'human');
@@ -546,7 +538,8 @@
   // --- Any card can be seen big: right click, or hold it. Hovering only names it in the guide ---
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   const cardUnder = (event: Event) => (event.target as Element).closest<HTMLElement>('[data-card]')?.dataset;
-  const cellUnder = (event: Event) => (event.target as Element).closest<HTMLElement>('[data-cell]')?.dataset.cell;
+  const cellOf = (element: Element | null) => element?.closest<HTMLElement>('[data-cell]')?.dataset.cell;
+  const cellUnder = (event: Event) => cellOf(event.target as Element);
 
   function viewCard(id: string | undefined, cell = ''): boolean {
     if (!id || director.busy) return false;
@@ -581,6 +574,7 @@
     const cell = cellUnder(event);
     // The chosen cards follow the pointer from zone to zone
     if (placing && rows.flat().some(({ key }) => key === cell)) cursorKey = cell!;
+    pointedCell = cell;
     hoveredId = card?.card && card.hidden === undefined ? Number(card.card) : null;
   }
 
@@ -730,7 +724,7 @@
     }
     if (!canAct) return { title: t.guide.yourTurn };
     if (notice) return { title: notice };
-    if (equipping !== null) return { title: t.guide.chooseReceiver };
+    if (equipping !== null) return { title: t.guide.chooseReceiver, cardId: me.magicTraps[equipping]?.cardId ?? undefined };
     if (asksStar) return { title: t.guide.chooseStar };
     if (playStep) return playGuide();
     if (attacker) return { title: oppIsOpen ? t.guide.chooseDirect : t.guide.chooseTarget, detail: t.guide.chooseTargetHint };
@@ -763,7 +757,7 @@
     return card?.cardId ?? null;
   });
   /** The card the guide describes in one line. */
-  const describedId = $derived(!hasSelection && !notice ? (hoveredId ?? cursorCard) : (guide.cardId ?? null));
+  const describedId = $derived(!hasSelection && !notice ? (hoveredId ?? cursorCard ?? guide.cardId ?? null) : (guide.cardId ?? null));
 
   /** Why the hidden card being read cannot be used. */
   const viewedHint = $derived.by(() => {
@@ -808,8 +802,10 @@
           class:spent={mon.attackedThisTurn && view.activeSeat === seat && !isCharging(seat, slot)}
           class:focused={mine && attackerSlot === slot}
           class:ready={mine && attacker === null && readySlots.includes(slot)}
-          class:open={mine && (hasSelection || canReceive(slot))}
+          class:open={mine && hasSelection}
+          class:receiver={mine && canReceive(slot)}
           class:target={!mine && attacker !== null}
+          class:pointed={isPointed(cell)}
           data-card={mon.cardId}
           data-hidden={mon.faceUp ? undefined : ''}
           onpointerdown={(e) => mine && startDrag(e, 'board', slot)}
@@ -841,13 +837,14 @@
           class:cursor={isCursor(cell)}
           class:rival={!mine}
           class:open={mine && canPlace('magicTraps', slot)}
+          class:focused={mine && equipping === slot}
           disabled={!mine}
           data-card={card.cardId}
           data-hidden={card.faceUp ? undefined : ''}
           onpointerdown={(e) => mine && startDrag(e, 'set', slot)}
           onclick={() => tapSetCard(slot)}
         >
-          <span class="pose"><CardView cardId={card.cardId} faceDown={!card.faceUp} /></span>
+          <span class="pose"><CardView cardId={card.cardId} faceDown={!card.faceUp && !(mine && equipping === slot)} /></span>
           {#if burns(cell)}<Blaze mode="burn" ms={DYING_MS} />{/if}
         </button>
       {/key}
@@ -912,8 +909,8 @@
     {#if view.terrain !== 'normal'}
       <div class="field" title={describeTerrain(view.terrain)}><TerrainTypes terrain={view.terrain} stacked /></div>
     {/if}
-    {#if boardEl}<Ground board={boardEl} terrain={view.terrain} {turned} still={handUp} />{/if}
-    <div class="board" class:turned class:sinking={director.fieldFx?.kind === 'vortex'} bind:this={boardEl}>
+    {#if boardEl}<Ground board={boardEl} terrain={view.terrain} {turned} still={handUp} dim={choosing} />{/if}
+    <div class="board" class:turned class:sinking={director.fieldFx?.kind === 'vortex'} class:choosing class:windy={director.fieldFx?.kind === 'wind'} bind:this={boardEl}>
       <div class="lane">{#each opp.magicTraps as card, i}{@render magic(card, i, false)}{/each}</div>
       <div class="lane" data-cell="side-{oppSeat}">
         {#each opp.monsters as mon, i}{@render monster(mon, i, false)}{/each}
@@ -996,7 +993,7 @@
         {/each}
       </div>
     {:else}
-      <div class="hand" class:idle={!canPlay} class:resting={!playStep} bind:this={handEl}>
+      <div class="hand" class:idle={!canPlay} class:resting={!playStep} style="--n: {Math.max(2, hand.length)}" bind:this={handEl}>
         {#each hand as { key, cardId }, idx (key)}
           {@const order = selectedHand.indexOf(idx)}
           <button
@@ -1007,7 +1004,7 @@
             class:dragging={drag?.moved && drag.from === 'hand' && drag.idx === idx}
             style="--i: {idx}"
             onpointerdown={(e) => startDrag(e, 'hand', idx)}
-            onclick={() => tapHandCard(idx)}
+            onclick={() => touchHandCard(idx)}
             data-card={cardId}
           >
             <CardFace {cardId} terrain={view.terrain} />
@@ -1017,17 +1014,6 @@
       </div>
     {/if}
   </section>
-
-  {#if arrows.length > 0}
-    <svg class="arrows" aria-hidden="true">
-      <defs>
-        <marker id="arrow-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
-          <path d="M0 0 L10 5 L0 10 Z" />
-        </marker>
-      </defs>
-      {#each arrows as { x1, y1, x2, y2 }}<line {x1} {y1} {x2} {y2} marker-end="url(#arrow-tip)" />{/each}
-    </svg>
-  {/if}
 
   {#if asksStar && starMonster?.cardId != null}
     <div class="star-pick" role="group" aria-label={t.guide.chooseStar}>
@@ -1042,9 +1028,10 @@
     </div>
   {/if}
 
-  {#if drag?.moved && drag.from !== 'board'}
-    {@const id = drag.from === 'hand' ? hand[drag.idx]?.cardId : me.magicTraps[drag.idx]?.cardId}
-    {#if id != null}<div class="drag-ghost" style="left: {drag.x}px; top: {drag.y}px"><CardView cardId={id} faceDown={drag.from === 'hand' && goesHidden} /></div>{/if}
+  {#if drag?.moved}
+    {@const id = { hand: hand[drag.idx], board: me.monsters[drag.idx], set: me.magicTraps[drag.idx] }[drag.from]?.cardId}
+    {@const hidden = drag.from === 'hand' ? goesHidden : drag.from === 'board' && !me.monsters[drag.idx]?.faceUp}
+    {#if id != null}<div class="drag-ghost" style="left: {drag.x}px; top: {drag.y}px"><CardView cardId={id} faceDown={hidden} /></div>{/if}
   {/if}
 
   {#if viewedId !== null}
@@ -1188,7 +1175,7 @@
   }
   /* The table leans back to leave room for the black hole behind it */
   .board.sinking {
-    --tilt: 54deg;
+    --tilt: 58deg;
   }
   .turned {
     flex-direction: column-reverse;
@@ -1323,8 +1310,76 @@
   .ready .pose {
     animation: ready 1.6s ease-in-out infinite;
   }
+  /* Whoever can be chosen stands on a pool of light that lies on the ground; everybody else waits in the dark */
+  .choosing .field-card:not(.focused, .target, .receiver) .pose {
+    filter: brightness(0.38) saturate(0.6);
+  }
+  .choosing .field-card:not(.focused, .target, .receiver) :is(.stat, .star-tag) {
+    opacity: 0.45;
+  }
+  .focused,
+  .target,
+  .receiver {
+    --light: 255 205 92;
+  }
   .target {
-    box-shadow: 0 0 0 4px #ff5570, 0 0 26px 4px rgba(255, 60, 90, 0.8);
+    --light: 255 62 84;
+  }
+  .receiver {
+    --light: 74 255 158;
+  }
+  :is(.target, .receiver) .pose {
+    border-radius: 5px;
+    box-shadow: 0 0 0 3px rgb(var(--light)), 0 0 18px 4px rgb(var(--light) / 0.75);
+  }
+  :is(.focused, .target, .receiver)::before {
+    content: '';
+    position: absolute;
+    inset: -24% -46%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(var(--light) / 0.95) 45%, rgb(var(--light) / 0.4) 70%, transparent);
+    transform: translateZ(-5px);
+    pointer-events: none;
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+  .focused::before {
+    transform: translateZ(calc(var(--ch) * -0.27));
+  }
+  /* The one about to be chosen is held between four corners, like under the cursor of the original */
+  :is(.target, .receiver)::after {
+    --arm: 24%;
+    --line: linear-gradient(rgb(var(--light)), rgb(var(--light)));
+    content: '';
+    position: absolute;
+    inset: -9% -26%;
+    background:
+      var(--line) 0 0 / var(--arm) 4px, var(--line) 0 0 / 4px var(--arm),
+      var(--line) 100% 0 / var(--arm) 4px, var(--line) 100% 0 / 4px var(--arm),
+      var(--line) 0 100% / var(--arm) 4px, var(--line) 0 100% / 4px var(--arm),
+      var(--line) 100% 100% / var(--arm) 4px, var(--line) 100% 100% / 4px var(--arm);
+    background-repeat: no-repeat;
+    transform: translateZ(12px);
+    pointer-events: none;
+    opacity: 0;
+  }
+  :is(.target, .receiver).pointed::after {
+    opacity: 1;
+    animation: lock-on 0.22s ease-out;
+  }
+  /* A finger does not hover: every one that can be chosen shows its corners */
+  @media (hover: none) {
+    :is(.target, .receiver)::after {
+      opacity: 1;
+      animation: lock-on 1.4s ease-in-out infinite alternate;
+    }
+  }
+  :is(.target, .receiver).pointed {
+    transform: translateZ(calc(var(--ch) * 0.14));
+    outline: none;
+    filter: none;
+  }
+  .pointed:is(.target, .receiver)::before {
+    transform: translateZ(calc(var(--ch) * -0.13));
   }
   .open {
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
@@ -1402,33 +1457,13 @@
     font-size: 58px;
     line-height: 1;
   }
-  /* What my monster can attack: arrows over the board, nothing over the art */
-  .arrows {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    width: 100vw;
-    height: 100dvh;
-    pointer-events: none;
-    filter: drop-shadow(0 0 7px rgba(255, 40, 70, 0.95));
-  }
-  .arrows line {
-    stroke: #ff5570;
-    stroke-width: 6;
-    stroke-linecap: round;
-    stroke-dasharray: 3 14;
-    animation: march 0.5s linear infinite;
-  }
-  .arrows path {
-    fill: #ff5570;
-  }
   .direct {
     position: absolute;
-    inset: 4% 0;
+    inset: -10% -6%;
     z-index: 4;
-    border: 3px dashed #ff8fa3;
-    border-radius: 14px;
-    background: rgba(214, 24, 60, 0.34);
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 50, 76, 0.62) 30%, rgba(255, 50, 76, 0.28) 70%, transparent);
     color: #fff;
     font-size: calc(var(--ch) * 0.26);
     font-weight: 900;
@@ -1436,9 +1471,10 @@
     transform: translateZ(8px);
     pointer-events: auto;
     cursor: pointer;
+    animation: breathe 1.4s ease-in-out infinite;
   }
   .direct:hover {
-    background: rgba(214, 24, 60, 0.58);
+    animation: none;
   }
   .drag-ghost {
     position: fixed;
@@ -1456,6 +1492,9 @@
   .field-card.dying .stat,
   .field-card.dying .star-tag {
     opacity: 0;
+  }
+  .windy .field-card.dying {
+    animation: dust 0.8s ease-in both;
   }
   .field-card.flip {
     animation: flip 0.48s ease-out both;
@@ -1714,8 +1753,10 @@
     position: absolute;
     inset: 0 0 -18px;
   }
-  .arena:not(.by-keys) .hand:not(.idle) .hand-card:hover {
-    transform: translateY(-8px);
+  @media (hover: hover) {
+    .arena:not(.by-keys) .hand:not(.idle) .hand-card:hover {
+      transform: translateY(-8px);
+    }
   }
   .arena .hand:not(.idle) .hand-card.selected {
     transform: translateY(-14px);
@@ -1797,12 +1838,15 @@
       --side: 224px;
       --gap: 8px;
       --hh: 24vh;
-      --big: min((100dvh - 36px) / 2, (100vw - var(--side) - 60px) / 3 / 0.686);
+      --edge-l: max(8px, env(safe-area-inset-left));
+      --edge-r: max(8px, env(safe-area-inset-right));
+      --room: calc(100vw - var(--edge-l) - var(--edge-r) - var(--side) - 26px);
+      --big: min(100dvh - 86px, var(--room) / 3.9 / 0.686);
       --rise: 0px;
       grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) var(--side);
       grid-template-areas: 'main head' 'main me' 'main guide';
       gap: 6px;
-      padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+      padding: 6px var(--edge-r) 6px var(--edge-l);
     }
     header,
     .dock {
@@ -1816,10 +1860,10 @@
       display: none;
     }
     .tools {
-      grid-area: guide;
-      place-self: start center;
+      grid-area: main;
+      place-self: start;
+      flex-direction: column;
       z-index: 22;
-      margin-top: 9px;
     }
     .tools .icon-btn {
       height: 36px;
@@ -1845,7 +1889,7 @@
       grid-area: guide;
       grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
       gap: 8px;
-      padding: 50px 10px 10px;
+      padding: 10px;
     }
     .guide-text {
       grid-column: 1 / -1;
@@ -1877,13 +1921,11 @@
     /* There is no room for both: the hand comes over the table to choose, and leaves it whole to fight */
     .hand {
       grid-area: main;
-      flex-wrap: wrap;
       align-self: center;
-      align-content: center;
+      align-items: center;
       justify-self: center;
-      /* Three above and two below */
-      max-width: calc(3.5 * var(--big) * 0.686);
       height: auto;
+      padding-top: 30px;
     }
     .arena:not(.hand-first) .hand {
       transform: translateY(100vh);
@@ -1891,11 +1933,11 @@
   }
   @media (max-width: 640px) and (orientation: portrait) {
     .arena {
-      /* Two rows of cards fit where one would be too small to read */
       --gap: 8px;
+      --room: calc(100vw - 40px);
       --hh: min(21vh, (100vw - 48px) / 5 / 0.686);
-      --big: min(24vh, (100vw - 40px) / 3 / 0.686);
-      --rise: calc(2 * var(--big) + var(--gap) - var(--hh));
+      --big: min(30vh, var(--room) / 3 / 0.686);
+      --rise: calc(var(--big) * 1.1 - var(--hh));
     }
     header {
       grid-template-columns: minmax(0, 1fr) auto;
@@ -1918,9 +1960,6 @@
     }
     .hand-first .board {
       --tilt: 40deg;
-    }
-    .hand-first .hand {
-      flex-wrap: wrap;
     }
     .dock {
       grid-template-columns: minmax(0, 1fr);
@@ -1972,6 +2011,30 @@
     }
   }
 
+  /* Five cards do not fit side by side on a phone and stay readable: they are held like a real hand, one over the next */
+  @media ((orientation: landscape) and (max-height: 500px)), ((max-width: 640px) and (orientation: portrait)) {
+    .hand-first .hand {
+      --cw: calc(var(--big) * 0.686);
+      gap: 0;
+    }
+    .hand-first .hand-card {
+      rotate: calc((var(--i) - (var(--n) - 1) / 2) * 1.6deg);
+      transform-origin: 50% 100%;
+    }
+    .hand-first .hand-card + .hand-card {
+      margin-left: calc(min(var(--cw) + 8px, (var(--room) - var(--cw)) / (var(--n) - 1)) - var(--cw));
+    }
+    /* It rises over its text box, so the numbers of the next card stay in sight */
+    .arena.hand-first .hand:not(.idle) .hand-card.selected {
+      z-index: 2;
+      rotate: 0deg;
+      transform: translateY(-24%);
+    }
+    .hand-first .order {
+      left: 26px;
+    }
+  }
+
   @keyframes appear {
     from { opacity: 0; }
   }
@@ -2008,14 +2071,20 @@
     78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     to { opacity: 0; transform: translate(-50%, -80%) scale(0.9); }
   }
+  @keyframes breathe {
+    50% { opacity: 0.5; }
+  }
+  @keyframes lock-on {
+    from { opacity: 0.35; scale: 1.25; }
+  }
+  @keyframes dust {
+    to { opacity: 0; filter: blur(5px) brightness(1.5); transform: translate3d(22%, -14%, 40px) rotate(7deg); }
+  }
   @keyframes dot {
     50% { opacity: 0.25; }
   }
   @keyframes ready {
     50% { outline: 3px solid rgba(255, 211, 92, 0.95); filter: brightness(1.14); }
-  }
-  @keyframes march {
-    to { stroke-dashoffset: -17; }
   }
   @keyframes star-pick {
     from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
