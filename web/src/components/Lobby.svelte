@@ -48,6 +48,13 @@
     .slice(0, DECKS_OFFERED)
     .map(({ deck }) => deck);
   let deckId = $state<string | null>(null);
+  let modesEl = $state<HTMLElement>();
+
+  function chooseDeck(id: string) {
+    deckId = id;
+    // On a phone the second step may be waiting below the edge of the screen
+    modesEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
   const notReady = $derived(busy || deckId === null);
   let friendOpen = $state(false);
   let typedCode = $state('');
@@ -109,7 +116,7 @@
         class:selected={deckId === deck.id}
         style="--tone: {deck.color}; --i: {i}"
         aria-pressed={deckId === deck.id}
-        onclick={() => (deckId = deck.id)}
+        onclick={() => chooseDeck(deck.id)}
       >
         <span class="art"><CardView cardId={deck.coverCardId} size="large" /></span>
         <strong>{t.decks[deck.id]}</strong>
@@ -119,7 +126,7 @@
 
   <h2 class:off={deckId === null}><b>2</b> {t.lobby.chooseMode}</h2>
   {#if invitedTo}
-    <section class="modes single">
+    <section class="modes single" bind:this={modesEl}>
       <button class="mode" class:gold={deckId !== null} disabled={notReady} onclick={() => onJoinPrivate(invitedTo, player, deckId!)}>
         <strong>⚔ {t.lobby.joinDuel}</strong>
         <span>{t.lobby.invitedTo(invitedTo)}</span>
@@ -127,7 +134,7 @@
       <button class="btn" onclick={onDeclineInvite}>{t.lobby.notNow}</button>
     </section>
   {:else}
-    <section class="modes">
+    <section class="modes" bind:this={modesEl}>
       <div class="mode-col">
         <button class="mode" class:gold={deckId !== null} disabled={notReady} onclick={() => onPlayAi(player, deckId!)}>
           <strong>🤖 {t.lobby.vsAi}</strong>
@@ -198,6 +205,9 @@
     justify-content: safe center;
     gap: 18px;
     overflow-y: auto;
+  }
+  .lobby > :global(*) {
+    flex-shrink: 0;
   }
   header {
     display: flex;

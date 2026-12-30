@@ -1,0 +1,43 @@
+---
+title: La pantalla
+description: Cómo está armada la interfaz del duelo y dónde se toca cada cosa.
+---
+
+| Quiero cambiar… | Archivo en `web/src/` |
+|---|---|
+| El inicio: mazos y modos | `components/Lobby.svelte` |
+| La fila de rivales vencidos | `components/RivalStrip.svelte`, `lib/rivals.svelte.ts` |
+| El duelo: tablero, mano, reloj, teclas | `components/DuelArena.svelte` |
+| Las peleas, fusiones y equipos | `components/Stage.svelte` |
+| La carta de la mano, con ataque y defensa grandes | `components/CardFace.svelte` |
+| La carta en grande con su detalle | `components/CardSheet.svelte` |
+| Los puntos de vida | `components/LpMeter.svelte` |
+| El final del duelo | `components/EndScreen.svelte` |
+| Cualquier texto | `lib/i18n/es.ts` |
+
+## La mano y el tablero
+
+Mientras eliges cartas solo hay dos vistas, y la variable `atTable` dice cuál:
+
+- **La mano en grande**, con el tablero desenfocado detrás. Es la normal, y elegir varias cartas no te saca de ella.
+- **El tablero al frente**, para estudiarlo o señalar una zona.
+
+Tocar el tablero lleva al tablero; tocar las cartas, o el tablero otra vez, regresa a la mano.
+
+## El teclado
+
+En `DuelArena.svelte`, `spots` es la lista de todo lo que se puede tocar en ese momento, y `KEYS` dice qué hace cada tecla. Las teclas llaman a las mismas funciones que el ratón, así que no hay reglas repetidas.
+
+## El terreno en 3D
+
+`components/Ground.svelte` dibuja el suelo con WebGL2, sin bibliotecas. Copia la inclinación del tablero de CSS, y por eso las cartas y el suelo giran juntos.
+
+- `lib/ground/shaders.ts`: relieve, colores, agua, luz y sombras.
+- `lib/ground/props.ts`: árboles, rocas, pasto, cristales y columnas.
+- `lib/ground/renderer.ts`: los dibuja.
+
+El suelo es casi plano debajo de las cartas y solo crece al centro y a los lados. Se redibuja cuando algo cambia; los terrenos con movimiento van a 30 cuadros por segundo y se detienen mientras la mano está en grande. Sin WebGL2 se ve la textura plana.
+
+## Traducir
+
+Los textos están en `lib/i18n/es.ts`. Para agregar un idioma, copia ese archivo, tradúcelo y regístralo en `lib/i18n/catalogs.ts`: el juego elige según el navegador. Los nombres de las cartas se quedan en inglés.

@@ -27,7 +27,7 @@
     align-items: center;
     gap: 0.28em;
   }
-  @media (min-width: 641px) {
+  @media (min-width: 641px), (orientation: landscape) {
     .stacked,
     .stacked > span {
       flex-direction: column;

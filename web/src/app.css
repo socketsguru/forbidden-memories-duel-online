@@ -86,6 +86,10 @@ input,
 select {
   font: inherit;
 }
+/* Two quick taps turn a card over: phones must not take them for a zoom */
+button {
+  touch-action: manipulation;
+}
 
 .btn {
   cursor: pointer;

@@ -1,0 +1,32 @@
+---
+title: Decisiones
+description: Por qué el juego es como es, para no deshacerlo sin querer.
+---
+
+## La experiencia
+
+- **Rápido y con poco texto.** Siempre debe estar claro qué hacer y a quién se espera.
+- **Todo el duelo se puede jugar con el teclado,** como con el control del PS1.
+- **La mano va en grande.** Elegir varias cartas no debe sacarte de esa vista.
+- **Las fusiones son un misterio.** No se anuncia el resultado ni se dan pistas.
+- **Tampoco hay pronósticos de pelea.** Se ve el ataque y la estrella de cada uno, y nada más.
+- **Todo entra boca abajo,** salvo que lo voltees. La carta oculta propia también muestra el dorso.
+- **Los nombres de las cartas van en inglés,** aunque el juego se traduzca. Yami tampoco se traduce.
+
+## Fiel al PS1
+
+- **Al pelear, las cartas no se mueven.** El tajo, el destello y los puntos perdidos salen en el mismo instante.
+- **Hay que jugar una carta por turno.**
+- **Los símbolos hablan.** Estrellas y terrenos se explican con dibujos, no con palabras ni números.
+
+## Los rivales
+
+- **Sin selector de dificultad.** La máquina siempre juega lo mejor que sabe.
+- **Cada rival tiene cartas que nadie más tiene.**
+- **Se vencen en orden,** del más fácil al más difícil.
+
+## El código
+
+- **Lo más simple que funcione.** Sin bibliotecas que no hagan falta.
+- **Código y comentarios en inglés;** los textos del juego, solo en `es.ts`.
+- **Sin cuentas ni datos personales.** El avance vive en el navegador.

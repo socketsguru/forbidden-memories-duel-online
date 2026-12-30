@@ -14,9 +14,7 @@
     "test": "vitest run",
     "cf-typegen": "wrangler types",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:docs": "npm --prefix docs-site run deploy",
     "stats": "node scripts/stats.ts",
-    "measure": "node scripts/measure-decks.ts",
     "build:music": "node scripts/build-music.mjs",
     "build:brand": "node scripts/build-brand.mjs"
   },

@@ -36,6 +36,7 @@
     height: 100%;
     border-radius: 5%/3.5%;
     user-select: none;
+    -webkit-touch-callout: none;
     pointer-events: none;
   }
   img.card {

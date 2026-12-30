@@ -9,6 +9,5 @@ coverage/
 # Instrument samples used to render the music: 206 MB, see music/README.md
 music/soundfont/*.sf2
 
-# The private documentation: this repository is public. See it at https://yugi-docs.pages.dev
-docs/
-docs-site/
+docs-site/dist/
+docs-site/.astro/

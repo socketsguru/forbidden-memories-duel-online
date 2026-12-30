@@ -1496,7 +1496,7 @@
     font-family: inherit;
     opacity: 0.65;
   }
-  @media (hover: none) {
+  @media (hover: none), (max-height: 500px) {
     kbd {
       display: none;
     }
@@ -1657,7 +1657,90 @@
       gap: 7px;
     }
   }
-  @media (max-width: 640px) {
+  /* A phone lying down: the table takes the whole height, and what to read and press stays under the right thumb */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .arena {
+      --side: 224px;
+      --gap: 8px;
+      --hh: 24vh;
+      --big: min((100dvh - 36px) / 2, (100vw - var(--side) - 60px) / 3 / 0.686);
+      --rise: 0px;
+      grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) var(--side);
+      grid-template-areas: 'main head' 'main me' 'main guide';
+      gap: 6px;
+      padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+    }
+    header,
+    .dock {
+      display: contents;
+    }
+    .dock > :global(*) {
+      position: relative;
+      z-index: 21;
+    }
+    .rival-hand {
+      display: none;
+    }
+    .tools {
+      grid-area: guide;
+      place-self: start center;
+      z-index: 22;
+      margin-top: 9px;
+    }
+    .tools .icon-btn {
+      height: 36px;
+    }
+    /* The cards spread less, so the outer ones do not fall off the edge */
+    .lane {
+      gap: calc(var(--ch) * 0.36);
+    }
+    .field {
+      top: auto;
+      bottom: 4px;
+      left: 0;
+      padding: 3px 2px;
+      font-size: 17px;
+      pointer-events: none;
+    }
+    .guide {
+      grid-area: guide;
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+      gap: 8px;
+      padding: 50px 10px 10px;
+    }
+    .guide-text {
+      grid-column: 1 / -1;
+      align-self: center;
+      text-align: center;
+    }
+    .guide-text > span {
+      white-space: normal;
+    }
+    .act {
+      grid-column: 1;
+      min-width: 0;
+      padding: 0 8px;
+      font-size: 16px;
+    }
+    .clock {
+      grid-column: 2;
+    }
+    /* There is no room for both: the hand comes over the table to choose, and leaves it whole to fight */
+    .hand {
+      grid-area: main;
+      flex-wrap: wrap;
+      align-self: center;
+      align-content: center;
+      justify-self: center;
+      /* Three above and two below */
+      max-width: calc(3.5 * var(--big) * 0.686);
+      height: auto;
+    }
+    .arena:not(.hand-first) .hand {
+      transform: translateY(100vh);
+    }
+  }
+  @media (max-width: 640px) and (orientation: portrait) {
     .arena {
       /* Two rows of cards fit where one would be too small to read */
       --gap: 8px;

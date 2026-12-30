@@ -1,0 +1,10 @@
+{
+  "navigation": {
+    "groups": [
+      { "group": "El juego", "pages": ["como-se-juega", "mazos-y-rivales"] },
+      { "group": "Por dentro", "pages": ["arquitectura", "un-turno", "la-pantalla", "cartas-y-fusiones"] },
+      { "group": "Operación", "pages": ["publicar", "imagenes-y-musica", "consumo", "metricas", "problemas"] },
+      { "group": "Proyecto", "pages": ["decisiones", "pendientes"] }
+    ]
+  }
+}
