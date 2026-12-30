@@ -714,7 +714,7 @@
       </div>
       <div class="lane">{#each me.magicTraps as card, i}{@render magic(card, i, true)}{/each}</div>
     </div>
-    {#if director.lpHit}
+    {#if director.lpHit && !director.lpHit.told}
       {#key director.lpHit.id}
         <div class="lp-number" class:gain={director.lpHit.delta > 0} style="--force: {director.lpHit.force}">
           {director.lpHit.delta > 0 ? '+' : '−'}{Math.abs(director.lpHit.delta)}

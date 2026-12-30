@@ -27,13 +27,17 @@ const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
   lp: 1400,
   end: 500,
 };
+/** An attack that fails bounces before the blow comes back. */
+const COUNTER_MS = 780;
 const LINE_UP_MS = 1200;
 const COMBINATION_STEP_MS = 2700;
 
+function eventMs(event: DuelEvent): number {
+  if (event.kind === 'combine') return LINE_UP_MS + event.steps.length * COMBINATION_STEP_MS;
+  if (event.kind === 'clash' && event.attackerPower < event.defenderPower) return EVENT_MS.clash + COUNTER_MS;
+  return EVENT_MS[event.kind];
+}
+
 export function animationMs(beats: Pick<StateBeat, 'event'>[]): number {
-  return beats.reduce(
-    (total, { event }) =>
-      total + (event.kind === 'combine' ? LINE_UP_MS + event.steps.length * COMBINATION_STEP_MS : EVENT_MS[event.kind]),
-    0
-  );
+  return beats.reduce((total, { event }) => total + eventMs(event), 0);
 }

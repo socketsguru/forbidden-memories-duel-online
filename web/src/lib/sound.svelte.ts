@@ -200,6 +200,12 @@ const EFFECTS = {
     noise({ from: 5200, to: 160, duration: 0.34, gain: 0.7, filter: 'lowpass' });
     tone({ freq: 190, to: 38, duration: 0.42, gain: 0.8 });
   },
+  // A blow that rings against something harder
+  block: () => {
+    noise({ from: 5200, to: 1500, duration: 0.16, gain: 0.7, filter: 'highpass' });
+    chord([1240, 1860, 2790], 0.004, { duration: 0.55, type: 'triangle', gain: 0.2 });
+    tone({ freq: 240, to: 120, duration: 0.2, type: 'square', gain: 0.14 });
+  },
   shatter: () => {
     noise({ from: 2600, to: 7200, duration: 0.36, gain: 0.26, filter: 'highpass' });
     noise({ from: 800, to: 90, duration: 0.42, gain: 0.4, filter: 'lowpass' });

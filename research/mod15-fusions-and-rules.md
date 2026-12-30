@@ -1,6 +1,6 @@
 # Mod 15: fusiones y reglas de Forbidden Memories
 
-Fecha: 2026-12-28.
+Actualizado: 2026-12-29.
 
 Etiquetas usadas:
 
@@ -10,9 +10,10 @@ Etiquetas usadas:
 
 ## 1. Resumen
 
-- **No encontré una tabla completa del Mod 15 descargable limpiamente.** Lo guardado del Mod 15 es parcial: 12 recetas.
+- **No encontré una tabla completa del Mod 15 descargable limpiamente.** Lo guardado son las 25 recetas que se comprobaron una por una.
 - **La base vanilla está completa y verificada [V]:** 25.131 fusiones, 4.041 pares de equipo y 24 rituales.
-- **BEUD en Mod 15 = Blue-Eyes White Dragon + Elegant Egotist**, no 2x Elegant Egotist. Lo dicen dos fuentes de la comunidad.
+- **BEUD en Mod 15 = Blue-Eyes White Dragon + Elegant Egotist**, no 2x Elegant Egotist [V en TEA].
+- **Revisión de referencia: la que muestra TEA Online.** Es posterior a la de 2015: ya funcionan recetas que el foro daba por rotas.
 - **Para tener la tabla completa:** extraerla del `WA_MRG.MRG` de tu propia copia del Mod 15 (sección 5).
 
 ## 2. Fuentes
@@ -22,9 +23,9 @@ Etiquetas usadas:
 | [falsepopsky/YGO-FM-Database](https://github.com/falsepopsky/YGO-FM-Database/tree/development/data) | Cartas, fusiones y equipos vanilla | [V] GPL-3.0. Sin datos de Mod 15 |
 | [Solumin/YGO-FM-FusionCalc](https://github.com/Solumin/YGO-FM-FusionCalc/tree/master/data) | Origen del anterior. `Cards.json` incluye rituales | [V] Fusiones y equipos idénticos. Sin licencia declarada |
 | [krystalgamer/...-Recompiled](https://github.com/krystalgamer/Yu-Gi-Oh-Forbidden-Memories-Recompiled/tree/master/notes/research/fusion-and-drop-tables) | Tablas extraídas del disco NTSC-U, extractor y [reglas del motor](https://github.com/krystalgamer/Yu-Gi-Oh-Forbidden-Memories-Recompiled/blob/master/notes/research/the-game.md) | [V] Mejor referencia de vanilla |
-| [TEA Online](https://www.basededatostea.xyz/extend) | Fusiones, equipos, rituales y drops por mod, según [YGOFMVN](https://ygofmvn.blogspot.com/2018/01/forbidden-memories-mod-15.html) | API protegida, ver 2.1 |
+| [TEA Online](https://www.basededatostea.xyz/extend) | Fusiones, equipos, rituales y drops por mod, según [YGOFMVN](https://ygofmvn.blogspot.com/2018/01/forbidden-memories-mod-15.html) | [V] Consultada a mano, carta por carta. API protegida, ver 2.1 |
 | [FAQ del Mod 15 (Pastebin)](https://pastebin.com/ZWxwkrsH) | Cambios y algunas fusiones | Leído directamente |
-| [Hilo de Neoseeker](https://www.neoseeker.com/forums/3085/t2111952-yu-gi-oh-forbidden-memories-mod-2015/) | Lista más amplia de fusiones confirmadas por usuarios | Bloquea clientes automáticos. **Solo vi extractos del buscador** |
+| [Hilo de Neoseeker](https://forums.neoseeker.com/3085/t2111952-yu-gi-oh-forbidden-memories-mod-2015/) | Fusiones probadas jugando la versión de 2015 | Leídas las 13 páginas |
 | [Droplist Mod 15 (Google Sheets)](https://docs.google.com/spreadsheets/d/1VeL6MZhGPNq3oxxulfZwADrW_RXrrucal307eBCYoI8/edit) | Drops, passwords y costos. Sin fusiones | Público, incompleto |
 | [fmdrops-yugioh](https://github.com/brandaobrunobr-lgtm/fmdrops-yugioh) | Tabla del **Mod 13** extraída de ISO y su extractor | Útil como referencia, no es Mod 15 |
 
@@ -35,42 +36,61 @@ Etiquetas usadas:
 - [Un script de terceros](https://github.com/Gabmelom/forbidden-memories-mod13-db) usa además `/api/v2/cards/getData?v=<mod>&card=<id>`, con cookie de sesión, y contempla bloqueos 403.
 - Una petición simple a `/api/v1/Version` devolvió `404 {"ok":false,"sms":"Forbidden"}`.
 - Las consultas de cartas llevan una firma MD5 por petición, con hora y un texto ofuscado. Es un control contra la extracción automática y **no lo eludí**.
-- Pendiente [?]: el ID de versión del Mod 15 en TEA.
-- Opciones: consultar la web a mano, o pedir un export al administrador.
+- Se consulta a mano: cada carta muestra todas sus fusiones. Para la tabla entera habría que pedir un export al administrador.
 
 ### 2.2 Qué es "Mod 15"
 
 - Es el mod de 2015 de **arukadopsx** (foro VCGI). El 15 viene del año [R].
 - No es lo mismo que el mod "15 card drop", que da 15 cartas por duelo.
-- Hay varias revisiones: YGOFMVN enlaza un archivo `MOD15(11-07-16)`, se reporta una actualización de 2016 que corrigió fusiones y equipos, y una versión "final" de 2023 [R]. **Hay que fijar cuál será la referencia de la beta.**
+- Hay varias revisiones: YGOFMVN enlaza un archivo `MOD15(11-07-16)`, se reporta una actualización de 2016 que corrigió fusiones y equipos, y una versión "final" de 2023 [R]. **La referencia es la que muestra TEA Online.**
 
 ## 3. Fusiones del Mod 15 frente a vanilla
 
-Ninguna de estas 12 parejas fusiona en vanilla [V].
+Ninguna de estas 25 parejas fusiona en vanilla [V].
 
-| Receta Mod 15 | Resultado | Pastebin | Neoseeker | También en Mod 13 |
-|---|---|---|---|---|
-| Blue-eyes White Dragon (1) + Elegant Egotist (318) | Blue-eyes Ultimate Dragon (380) | sí | sí | no |
-| Ancient Brain (175) + Tainted Wisdom (162) | Skull Knight (707) | sí | sí | sí |
-| Two-headed King Rex (32) + Crawling Dragon #2 (81) | Bracchio-raidus (509) | sí | sí | sí |
-| Queen of Autumn Leaves (638) + Elegant Egotist (318) | Cosmo Queen (708) | "receta desconocida" | sí | no |
-| Larvae Moth (56) + Cocoon of Evolution (72) | Great Moth (57) | – | sí | sí |
-| Great Moth (57) + Cocoon of Evolution (72) | Perfectly Ultimate Great Moth (67) | – | sí | sí |
-| Beautiful Headhuntress (234) + Sonic Maid (299) | Warrior of Tradition (618) | – | sí | sí |
-| Crass Clown (95) + Dream Clown (120) | Bickuribox (385) | – | sí | sí |
-| Millennium Golem (453) + Yami (335) | Kazejin (372) | – | sí | no |
-| Millennium Golem (453) + Umi (334) | Suijin (373) | – | sí | no |
-| Millennium Golem (453) + Raigeki (337) | Sanga of the Thunder (371) | – | sí | no |
-| Millennium Golem (453) + Judge Man (33) | Sengenjin (703) | – | sí | no |
+| Receta Mod 15 | Resultado | Fuentes |
+|---|---|---|
+| Blue-eyes White Dragon (1) + Elegant Egotist (318) | Blue-eyes Ultimate Dragon (380) | pastebin, neoseeker, tea-online |
+| Tainted Wisdom (162) + Ancient Brain (175) | Skull Knight (707) | pastebin, neoseeker, mod13-iso |
+| Two-headed King Rex (32) + Crawling Dragon #2 (81) | Bracchio-raidus (509) | pastebin, neoseeker, mod13-iso |
+| Elegant Egotist (318) + Queen of Autumn Leaves (638) | Cosmo Queen (708) | neoseeker, tea-online |
+| Elegant Egotist (318) + Ryu-kishin Powered (377) | Zera The Mant (360) | tea-online |
+| Elegant Egotist (318) + B. Dragon Jungle King (571) | Tri-horned Dragon (705) | tea-online |
+| Larvae Moth (56) + Cocoon of Evolution (72) | Great Moth (57) | neoseeker, mod13-iso |
+| Great Moth (57) + Cocoon of Evolution (72) | Perfectly Ultimate Great Moth (67) | neoseeker, mod13-iso |
+| Beautiful Headhuntress (234) + Sonic Maid (299) | Warrior of Tradition (618) | neoseeker, mod13-iso |
+| Crass Clown (95) + Dream Clown (120) | Bickuribox (385) | neoseeker, mod13-iso |
+| Yami (335) + Millennium Golem (453) | Kazejin (372) | neoseeker |
+| Umi (334) + Millennium Golem (453) | Suijin (373) | neoseeker |
+| Raigeki (337) + Millennium Golem (453) | Sanga of the Thunder (371) | neoseeker |
+| Judge Man (33) + Millennium Golem (453) | Sengenjin (703) | neoseeker |
+| Bottom Dweller (439) + Tongyo (543) | Deepsea Shark (437) | neoseeker, tea-online, mod13-iso |
+| Winged Dragon #1 (7) + Fairy Dragon (603) | Kaiser Dragon (427) | neoseeker, tea-online, mod13-iso |
+| Giga-tech Wolf (412) + Cannon Soldier (512) | Labyrinth Tank (370) | neoseeker, tea-online, mod13-iso |
+| Mystic Lamp (387) + Hyosube (647) | Roaring Ocean Snake (223) | neoseeker, tea-online, mod13-iso |
+| Temple of Skulls (146) + Takuhee (581) | Skullbird (521) | neoseeker, tea-online, mod13-iso |
+| Labyrinth Wall (366) + Shadow Ghoul (368) | Wall Shadow (369) | neoseeker, tea-online |
+| Hercules Beetle (52) + Cocoon of Evolution (72) | Javelin Beetle (717) | neoseeker, tea-online |
+| Red-eyes B. Dragon (82) + Dark-piercing Light (350) | Blue-eyes White Dragon (1) | neoseeker, tea-online |
+| Niwatori (538) + Blue-winged Crown (636) | Punished Eagle (465) | tea-online, mod13-iso |
+| Queen's Double (635) + Hibikime (649) | Empress Judge (572) | tea-online, mod13-iso |
+| Guardian of the Labyrinth (236) + Protector of the Throne (280) | Giltia the D. Knight (389) | tea-online, mod13-iso |
 
-### 3.1 Los casos que recordabas
+### 3.1 Comprobaciones
 
-- **BEUD [R, dos fuentes]:** es BEWD + Elegant Egotist. No hallé ninguna mención de 2x Elegant Egotist. En vanilla BEUD solo sale del ritual con tres BEWD [V].
-- **Great Moth y PUGM [R]:** son dos pasos con Cocoon. El extracto dice "Moth (500/400)". Lo interpreto como Larvae Moth porque coinciden sus stats y la receta del Mod 13.
-- **Petit Moth + Cocoon → Larvae Moth [?]:** existe en Mod 13. Sin confirmar en Mod 15.
-- **Gate Guardian [?]:** no encontré fusión directa. Lo reportado es que sus tres piezas se obtienen por fusión con Millennium Golem. Se presume que el ritual sigue igual.
-- **Rituales y equipos del Mod 15 [?]:** no hay evidencia de cambios en rituales. Se reportan correcciones de equipos en 2016, sin detalle.
-- **Metalmorph + Metalmorph → Curse of Millennium Shield:** alguien lo reportó como novedad, pero ya existe en vanilla [V].
+- **Tabla de control [V]:** las listas completas de Cocoon of Evolution, Red-eyes B. Dragon, Shadow Ghoul, Kaiser Dragon y Skullbird (124 fusiones) son idénticas en TEA y en el juego.
+- **Rituales [V]:** TEA lista los mismos 24. Solo se compararon los nombres, no los tributos.
+- **Equipos [?]:** se reportan correcciones en 2016, sin detalle. El juego usa los de vanilla.
+
+### 3.2 Descartadas
+
+No existen en la revisión de referencia:
+
+- Con Umi: Kairyu-shin, Takriminos, Sea King Dragon y Spike Seadra (Aqua Dragon).
+- Petit Moth + Cocoon of Evolution, Feral Imp + Snakeyashi, Faith Bird + Skull Red Bird, Water Magician + Behegon, Witch of the Black Forest + Lady of Faith.
+- Ryu-kishin + Frenzied Panda, M-warrior #1 + #2, Trakadon + Flame Viper, Ocubeam + Mega Thunderball, Lord of the Lamp + Dimensional Invader.
+- Summoned Skull + Koumori Dragon = Cocoon of Evolution: funcionaba en 2015 según el foro.
+- Conservan su resultado vanilla: Mystical Elf + Curtain of the Dark Ones, The Snake Hair + Dragon Zombie, Rhaimundos + Fireyarou, Firegrass + Petit Dragon, Armaill + One-eyed Shield Dragon, Fusionist + Enchanting Mermaid, Petit Angel + Mystical Sheep #2.
 
 ## 4. Archivos y capa de overrides
 
@@ -79,17 +99,11 @@ Ninguna de estas 12 parejas fusiona en vanilla [V].
 | `vanilla-fusions.json` | 25.131 tripletas `[a, b, resultado]`, con `a <= b` |
 | `vanilla-equips.json` | 34 equipos → IDs compatibles, más el bonus |
 | `vanilla-rituals.json` | 24 rituales con IDs y nombres de `cards.yaml` |
-| `mod15-overrides.json` | **Parcial** (`complete: false`): 12 fusiones y 29 candidatas del Mod 13 |
+| `mod15-overrides.json` | **Parcial** (`complete: false`): las 25 fusiones de la sección 3 |
 
 Son JSON normalizados en lugar de copias de los `.js` originales, que solo declaran variables globales.
 
-Reglas de carga propuestas:
-
-1. Cargar vanilla en un `Map` con clave `min(a,b):max(a,b)`.
-2. Aplicar `remove` (hoy vacío) y luego `fusions`. El override gana.
-3. **No aplicar `candidates`** hasta confirmarlas. Siete de ellas reemplazan un resultado vanilla (`vanillaResult` no nulo).
-4. Conservar `status` y `sources`: `corroborated` (dos fuentes), `reported` (una), `candidate` (solo Mod 13).
-5. Cuando exista la tabla real, generar el diff completo y cambiar `complete` a `true`.
+`npm run compile-data` carga vanilla y aplica encima `remove` y `fusions`. `status` indica cuántas fuentes hay: `corroborated` (dos o más) o `reported` (una).
 
 ## 5. Cómo obtener la tabla completa
 
@@ -188,7 +202,7 @@ El terreno es común a ambos lados y dura hasta que otro lo reemplace. Modifica 
 | Cartas | Efecto |
 |---|---|
 | Raigeki (337) | Destruye todos los monstruos rivales |
-| Dark Hole (336) | Destruye las cartas en juego de ambos lados, según su texto. Alcance exacto por probar [?] |
+| Dark Hole (336) | Destruye todas las cartas en juego de ambos lados |
 | Dragon Capture Jar (329) | Destruye los Dragon rivales |
 | Harpie's Feather Duster (672) | Destruye las mágicas y trampas rivales |
 | Crush Card (661) | Destruye monstruos rivales con ATK ≥ 1500 |
@@ -224,21 +238,7 @@ Se activan solas. Se dispara una por ataque: la de menor umbral que cubra al ata
 - No hay tributos por nivel, y un monstruo recién jugado puede atacar.
 - Se gana por LP a 0, por mazo agotado del rival al robar, o con las cinco piezas de Exodia en la mano.
 
-## 9. Discrepancias en `cards.yaml` (no modificado)
+## 9. Pendiente
 
-Comparado con el catálogo extraído del disco:
-
-| ID | Carta | Campo | Actual | Disco |
-|---|---|---|---|---|
-| 467 | Crimson Sunbird | `type` | Pyro | Winged Beast |
-| 624 | High Tide Gyojin | `level` | 4 | 5 |
-| 641 | Invader of the Throne | `level` | 4 | 5 |
-
-Nombres, ATK, DEF y Guardian Stars coinciden en el resto. El tipo de Crimson Sunbird afecta al bonus de campo.
-
-## 10. Pendientes
-
-1. Elegir la revisión del Mod 15.
-2. Extraer sus tablas de fusiones, equipos y rituales, y reemplazar `mod15-overrides.json`.
-3. Abrir el hilo de Neoseeker en un navegador: el extracto visible se corta en una receta de Red-eyes B. Dragon.
-4. Revisar licencias antes de publicar: falsepopsky es GPL-3.0 y Solumin no declara licencia.
+- La tabla completa del Mod 15 (fusiones y equipos) solo sale de una copia propia del disco, con los pasos de la sección 5.
+- Licencias: falsepopsky es GPL-3.0 y Solumin no declara ninguna. Extraer las tablas de una copia propia también dejaría de depender de ellos.

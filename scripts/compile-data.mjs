@@ -46,7 +46,7 @@ const cards = rawCards.map((c) => {
 });
 cards.sort((a, b) => a.id - b.id);
 
-// 2. Compile fusions = vanilla + Mod 15 overrides (excluding unconfirmed candidates)
+// 2. Compile fusions = vanilla + Mod 15 overrides
 const vanillaFusions = JSON.parse(fs.readFileSync(path.join(dataDir, 'vanilla-fusions.json'), 'utf8'));
 const mod15 = JSON.parse(fs.readFileSync(path.join(dataDir, 'mod15-overrides.json'), 'utf8'));
 
