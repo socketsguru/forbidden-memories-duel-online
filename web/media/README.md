@@ -10,7 +10,8 @@ mismo nombre, borra el anterior y publica con `npm run deploy`. No hay que tocar
 | `types/` | Logos de los 20 tipos | `Dragon`, `Spellcaster`, `Winged Beast`… | Dibujos propios |
 | `stars/` | Estrellas guardianas | `Sun`, `Moon`, `Mercury`… | Dibujos propios |
 | `categories/` | Magia, trampa, equipo y ritual | `magic`, `trap`, `equip`, `ritual` | Dibujos propios |
-| `terrain/` | Textura del suelo de cada terreno | `normal`, `forest`, `wasteland`, `mountain`, `sogen`, `umi`, `yami` | `scripts/render-terrains.mjs` |
+| `terrain/` | Textura del suelo de cada terreno | `normal`, `forest`, `wasteland`, `mountain`, `sogen`, `umi`, `yami` | Fotos de [Poly Haven](https://polyhaven.com/textures), dominio público (CC0) |
+| `terrain-relief/` | Relieve de esa misma foto: hacia dónde mira cada punto y qué tan alto está | Igual que `terrain/` | Igual. Las dos salen de `node scripts/build-terrains.mjs <carpeta>` |
 | `music/` | Canción de cada momento | El terreno, o `menu`, `victory`, `defeat` | Temas propios: [music/README.md](../../music/README.md) |
 | `rivals/` | Retrato de cada rival | El mazo: `dragons` es Kaiba, `yami` es Yugi… (`shared/decks.ts`) | Vacía: los dibuja `web/src/lib/portraits.ts` |
 | `sounds/` | Efectos de sonido | El efecto: `strike`, `fusion`, `thunder`… (`EFFECTS` en `web/src/lib/sound.svelte.ts`) | Vacía: los sintetiza ese mismo archivo |
@@ -21,7 +22,7 @@ mismo nombre, borra el anterior y publica con `npm run deploy`. No hay que tocar
 
 | Qué | Dónde |
 | --- | --- |
-| Relieve, colores y agua de los terrenos | `web/src/lib/ground/shaders.ts` |
+| Montañas, luz, sombras y agua de los terrenos | `web/src/lib/ground/shaders.ts` |
 | Árboles, rocas, pasto, cristales y columnas | `web/src/lib/ground/props.ts` |
 | Fuego de las cartas y explosiones | `web/src/lib/blaze.ts` |
 | Rayos, agujero negro, viento, curación | `web/src/lib/field-fx.ts` |

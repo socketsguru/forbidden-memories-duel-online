@@ -1,5 +1,5 @@
 import type { Terrain } from '@shared/types';
-import { TERRAIN_PICTURES } from '../media';
+import { TERRAIN_PICTURES, TERRAIN_RELIEFS } from '../media';
 import { GROVES, type Layout, type ShapeName, plant, shapeCorners } from './props';
 import { GROUND_FRAGMENT, GROUND_VERTEX, HEIGHT_FRAGMENT, PROP_FRAGMENT, PROP_VERTEX, SCREEN_VERTEX, TERRAINS } from './shaders';
 
@@ -14,7 +14,10 @@ const COLUMNS = 220;
 /** Depth of the slab, in cards. */
 const THICKNESS = 0.42;
 /** Towards the light as the player sees it: from the upper left. It stays there while the table turns. */
-const SUN = [-0.52, -0.5, 0.69];
+const SUN = [-0.58, -0.46, 0.6];
+/** How many cards long the photograph of each terrain is. */
+const REACH: Record<Terrain, number> = { normal: 3.1, forest: 2.4, wasteland: 3, mountain: 2.8, sogen: 3.4, umi: 2.6, yami: 3 };
+const MATTERS = ['paint', 'rock', 'leaves'];
 
 /** Everything about where the board is on the screen, in pixels of the canvas box. */
 export interface Camera {
@@ -76,6 +79,7 @@ interface Crowd {
   count: number;
   sway: number;
   glow: number;
+  matter: number;
 }
 
 export class GroundRenderer {
@@ -87,6 +91,7 @@ export class GroundRenderer {
   private readonly heights: WebGLTexture;
   private readonly shade: WebGLTexture;
   private readonly picture: WebGLTexture;
+  private readonly relief: WebGLTexture;
   private readonly heightsTarget: WebGLFramebuffer;
   private heightsSize: [number, number] = [0, 0];
   private slab: { vao: WebGLVertexArrayObject; count: number; buffers: WebGLBuffer[] } | null = null;
@@ -114,16 +119,22 @@ export class GroundRenderer {
     this.heights = this.texture();
     this.shade = this.texture();
     this.picture = this.texture();
+    this.relief = this.texture();
     this.heightsTarget = gl.createFramebuffer();
   }
 
-  /** Raises another terrain, or the same one over a board of another shape. `onPicture` tells when its texture arrives. */
+  /** Raises another terrain, or the same one over a board of another shape. `onPicture` tells when its photographs arrive. */
   build(terrain: Terrain, layout: Layout, onPicture: () => void): void {
+    const { gl } = this;
     this.terrain = terrain;
     this.layout = layout;
     this.buildSlab(layout);
     this.buildCrowds(terrain, layout);
-    this.loadPicture(terrain, onPicture);
+    this.loadPhoto(TERRAIN_PICTURES[terrain], 1, this.picture, gl.SRGB8_ALPHA8, onPicture);
+    this.loadPhoto(TERRAIN_RELIEFS[terrain], 3, this.relief, gl.RGBA8, () => {
+      this.drawHeights(0);
+      onPicture();
+    });
     this.drawHeights(0);
   }
 
@@ -137,7 +148,7 @@ export class GroundRenderer {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    for (const [slot, texture] of [this.heights, this.picture, this.shade].entries()) {
+    for (const [slot, texture] of [this.heights, this.picture, this.shade, this.relief].entries()) {
       gl.activeTexture(gl.TEXTURE0 + slot);
       gl.bindTexture(gl.TEXTURE_2D, texture);
     }
@@ -146,6 +157,8 @@ export class GroundRenderer {
     // The light belongs to the room, not to the table: it is turned into the space of the board
     const sun = [0, 4, 8].map((column) => SUN.reduce((sum, n, row) => sum + n * board[column + row], 0));
     const strength = Math.hypot(...sun) || 1;
+    const eye = [2, 6, 10].map((n) => board[n]);
+    const nearness = Math.hypot(...eye) || 1;
     const shared = {
       board,
       centre: camera.centre,
@@ -154,17 +167,20 @@ export class GroundRenderer {
       perspective: camera.perspective,
       size: [layout.width, layout.height],
       sun: sun.map((n) => n / strength),
+      toEye: eye.map((n) => n / nearness),
+      reach: REACH[this.terrain],
       unit,
       seconds,
       growth,
     };
     const kind = TERRAINS.indexOf(this.terrain);
-    this.groundProgram.use({ ...shared, thickness: THICKNESS, accent }, { heights: 0, picture: 1, shade: 2, kind });
+    const maps = { heights: 0, picture: 1, shade: 2, relief: 3, kind };
+    this.groundProgram.use({ ...shared, thickness: THICKNESS, accent }, maps);
     gl.bindVertexArray(slab.vao);
     gl.drawElements(gl.TRIANGLES, slab.count, gl.UNSIGNED_INT, 0);
 
-    for (const { vao, corners, count, sway, glow } of this.crowds) {
-      this.propProgram.use({ ...shared, sway, glow }, { heights: 0 });
+    for (const { vao, corners, count, sway, glow, matter } of this.crowds) {
+      this.propProgram.use({ ...shared, sway, glow }, { ...maps, matter });
       gl.bindVertexArray(vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, count);
     }
@@ -188,12 +204,14 @@ export class GroundRenderer {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.heights, 0);
     }
     gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.relief);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.heightsTarget);
     gl.viewport(0, 0, ...size);
     gl.disable(gl.DEPTH_TEST);
     this.heightProgram.use(
-      { size: [width, height], rows: [monstersRow, spellsRow, column], seconds },
-      { kind: TERRAINS.indexOf(this.terrain) }
+      { size: [width, height], rows: [monstersRow, spellsRow, column], seconds, reach: REACH[this.terrain] },
+      { relief: 3, kind: TERRAINS.indexOf(this.terrain) }
     );
     gl.bindVertexArray(this.screen);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -258,7 +276,7 @@ export class GroundRenderer {
       this.attribute(this.propProgram, 'place', 4, 28, 0, 1);
       this.attribute(this.propProgram, 'tint', 3, 28, 16, 1);
       if (grove.shade) this.darken(shade, places, layout, grove.shade);
-      return { vao, corners: corners.length / 9, count: places.length / 7, sway: grove.sway ?? 0, glow: grove.glow ?? 0 };
+      return { vao, corners: corners.length / 9, count: places.length / 7, sway: grove.sway ?? 0, glow: grove.glow ?? 0, matter: MATTERS.indexOf(grove.matter ?? 'paint') };
     });
 
     gl.activeTexture(gl.TEXTURE2);
@@ -274,7 +292,7 @@ export class GroundRenderer {
     const rows = shade.length / SHADE_WIDTH;
     for (let i = 0; i < places.length; i += 7) {
       const [x, y, size] = places.subarray(i, i + 3);
-      const reach = size * 0.75 * scale;
+      const reach = size * 0.5 * scale;
       const cx = (x + width / 2) * scale;
       const cy = (y + height / 2) * scale;
       for (let row = Math.max(0, Math.floor(cy - reach)); row <= Math.min(rows - 1, cy + reach); row++) {
@@ -287,17 +305,24 @@ export class GroundRenderer {
     }
   }
 
-  private loadPicture(terrain: Terrain, onLoad: () => void): void {
-    const { gl } = this;
+  /** Repeated without seams, and sharp even where the table moves away. */
+  private loadPhoto(url: string, slot: number, texture: WebGLTexture, format: number, onLoad: () => void): void {
+    const { gl, terrain } = this;
     const image = new Image();
     image.onload = () => {
       if (this.terrain !== terrain || gl.isContextLost()) return;
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, this.picture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+      gl.activeTexture(gl.TEXTURE0 + slot);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const sharper = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (sharper) gl.texParameteri(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       onLoad();
     };
-    image.src = TERRAIN_PICTURES[terrain];
+    image.src = url;
   }
 
   private texture(): WebGLTexture {

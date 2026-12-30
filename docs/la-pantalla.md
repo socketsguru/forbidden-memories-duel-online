@@ -36,6 +36,8 @@ En `DuelArena.svelte`, `spots` es la lista de todo lo que se puede tocar en ese 
 - `lib/ground/props.ts`: árboles, rocas, pasto, cristales y columnas.
 - `lib/ground/renderer.ts`: los dibuja.
 
+El color sale de una fotografía real. Su relieve mueve el suelo de verdad, y por eso cada grieta y cada piedra tiene sombra. No usa un motor como Unity o Godot: el navegador alcanza, y cada duelo solo descarga su terreno, menos de 1 MB.
+
 El suelo es casi plano debajo de las cartas y solo crece al centro y a los lados. Se redibuja cuando algo cambia; los terrenos con movimiento van a 30 cuadros por segundo y se detienen mientras la mano está en grande. Sin WebGL2 se ve la textura plana.
 
 ## Traducir

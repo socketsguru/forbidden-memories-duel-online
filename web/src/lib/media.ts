@@ -25,6 +25,10 @@ export const CATEGORY_ICONS = byName(
 export const TERRAIN_PICTURES = byName(
   import.meta.glob<string>('../../media/terrain/*.{svg,png,webp,jpg}', { eager: true, query: '?url', import: 'default' })
 );
+/** What the light and the 3D table read of each of those pictures. */
+export const TERRAIN_RELIEFS = byName(
+  import.meta.glob<string>('../../media/terrain-relief/*.webp', { eager: true, query: '?url', import: 'default' })
+);
 /** By deck id. A rival without a picture here is drawn by portraits.ts. */
 export const RIVAL_PICTURES = byName(
   import.meta.glob<string>('../../media/rivals/*.{svg,png,webp,jpg}', { eager: true, query: '?url', import: 'default' })

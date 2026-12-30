@@ -17,7 +17,8 @@ No importa si cambia el formato: imágenes `svg`, `png`, `webp` o `jpg`; audio `
 | `types/` | Logos de los 20 tipos | `Dragon`, `Spellcaster`… |
 | `stars/` | Estrellas guardianas | `Sun`, `Moon`… |
 | `categories/` | Magia, trampa, equipo y ritual | `magic`, `trap`, `equip`, `ritual` |
-| `terrain/` | Textura de cada suelo | `normal`, `forest`, `umi`… |
+| `terrain/` | Foto de cada suelo | `normal`, `forest`, `umi`… |
+| `terrain-relief/` | Relieve de esa foto, para la luz y las sombras | Igual |
 | `music/` | Canción de cada momento | El terreno, o `menu`, `victory`, `defeat` |
 | `rivals/` | Retrato de cada rival | El mazo: `dragons` es Kaiba |
 | `sounds/` | Efectos de sonido | `strike`, `fusion`, `thunder`… |
@@ -41,3 +42,23 @@ El fuego, los rayos, las peleas y el relieve de los terrenos son código y no se
 Reemplaza primero `cards/back`, `types/`, `stars/` y `music/`, que son lo que más se nota. Las cartas pueden entrar de una en una: un archivo en `cards/` siempre gana sobre el de internet.
 
 Mientras no llegue el permiso, el proyecto no incluye música ni sprites sacados del disco.
+
+## Cambiar el suelo de un terreno
+
+Las fotos actuales son de [Poly Haven](https://polyhaven.com/textures), de dominio público (CC0):
+
+| Terreno | Foto |
+|---|---|
+| Normal | `stone_tiles_02` |
+| Forest | `forrest_ground_01` |
+| Wasteland | `mud_cracked_dry_03` |
+| Mountain | `rock_face_03` |
+| Sogen | `aerial_grass_rock` |
+| Umi | `coast_sand_01` |
+| Yami | `dark_rock` |
+
+Para usar otra, descarga sus mapas de color, relieve (*Normal GL*), sombras (*ARM*) y altura (*Displacement*) en JPG. Guárdalos en una carpeta como `forest.color.jpg`, `forest.normal.jpg`, `forest.arm.jpg` y `forest.height.jpg`, y corre:
+
+```sh
+node scripts/build-terrains.mjs <carpeta>
+```
