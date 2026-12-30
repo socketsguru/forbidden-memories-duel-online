@@ -12,13 +12,12 @@ import {
 import rawArtUrls from '@shared/generated/card-art-urls.json';
 import type { Terrain } from '@shared/types';
 import { t } from './i18n';
+import { CARD_PICTURES } from './media';
 
 const ART_URLS = rawArtUrls as Record<string, string>;
 
 export function getArtUrl(cardId: number, size: 'small' | 'large'): string {
-  const file = ART_URLS[String(cardId)]?.split('/').pop();
-  // Cards that only ever existed on the PS1 disc ship with the app
-  return file ? `/art/${size}/${file}` : `/art-ps1/${cardId}.jpg`;
+  return CARD_PICTURES[cardId] ?? `/art/${size}/${ART_URLS[cardId]?.split('/').pop()}`;
 }
 
 /** Card names are never translated: every language shows the original English one. */
@@ -33,8 +32,6 @@ export function starName(star: string): string {
 export function typeName(type: string): string {
   return t.monsterTypes[type] ?? type;
 }
-
-export const CATEGORY_ICONS = { magic: '🔮', trap: '🪤', equip: '🗡️', ritual: '🕯️' };
 
 /** 'Dragón' for a monster, 'Trampa' for a trap. */
 export function cardKind(cardId: number): string {

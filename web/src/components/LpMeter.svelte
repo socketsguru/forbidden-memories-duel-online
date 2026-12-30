@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing';
   import { Tween } from 'svelte/motion';
   import { t } from '../lib/i18n';
+  import { CARD_BACK } from '../lib/media';
   import Portrait, { type Mood } from './Portrait.svelte';
 
   let {
@@ -33,7 +34,7 @@
   <div class="top">
     <span class="name">{player.name}</span>
     {#if !connected}<span class="off">{t.duel.disconnected}</span>{/if}
-    <span class="deck" title={t.duel.deckCount}><img src="/card-back.webp" alt="" /> {player.deckCount}</span>
+    <span class="deck" title={t.duel.deckCount}><img src={CARD_BACK} alt="" /> {player.deckCount}</span>
   </div>
   <div class="row">
     <div class="bar"><div class="fill" style="width: {(lp.current / STARTING_LP) * 100}%"></div></div>

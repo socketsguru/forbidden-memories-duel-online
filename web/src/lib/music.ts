@@ -1,24 +1,9 @@
 import type { Terrain } from '@shared/types';
+import { SONGS } from './media';
 import { audioOutput } from './sound.svelte';
 
+/** Every moment has the song of its name in web/media/music; it repeats until the moment changes. */
 export type MusicSection = 'menu' | Terrain | 'victory' | 'defeat';
-
-/**
- * The song of every moment. To change one, replace its file in web/public/music with another of the same name,
- * or drop in a file of any format and write its name here. They all repeat until the moment changes.
- */
-export const SONGS: Record<MusicSection, string> = {
-  menu: 'menu.mp3',
-  normal: 'normal.mp3',
-  forest: 'forest.mp3',
-  wasteland: 'wasteland.mp3',
-  mountain: 'mountain.mp3',
-  sogen: 'sogen.mp3',
-  umi: 'umi.mp3',
-  yami: 'yami.mp3',
-  victory: 'victory.mp3',
-  defeat: 'defeat.mp3',
-};
 
 const VOLUME = 0.3;
 const FADE_SECONDS = 0.7;
@@ -53,7 +38,7 @@ export function playMusic(section: MusicSection | null): void {
   playing = null;
   if (!section) return;
 
-  const element = new Audio(`/music/${SONGS[section]}`);
+  const element = new Audio(SONGS[section]);
   element.loop = true;
   const gain = context.createGain();
   gain.gain.setValueAtTime(0, context.currentTime);

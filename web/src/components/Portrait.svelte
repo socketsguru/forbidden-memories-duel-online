@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { RIVAL_PICTURES } from '../lib/media';
   import { PORTRAITS } from '../lib/portraits';
 
   export type Mood = 'calm' | 'thinking' | 'hurt' | 'happy' | 'beaten';
@@ -37,6 +38,9 @@
   const [cloth, trim] = $derived(COLLARS[face.collar ?? 'open']);
 </script>
 
+{#if RIVAL_PICTURES[who]}
+  <img class="portrait {still ? 'still' : mood}" src={RIVAL_PICTURES[who]} alt="" />
+{:else}
 <svg class="portrait {still ? 'still' : mood}" viewBox="0 0 100 100" aria-hidden="true">
   <defs>
     <radialGradient id="{uid}-sky" cx="50%" cy="38%" r="75%">
@@ -110,6 +114,7 @@
     </g>
   </g>
 </svg>
+{/if}
 
 <style>
   .portrait {

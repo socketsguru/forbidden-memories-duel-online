@@ -1,5 +1,5 @@
 /**
- * Plays music/scores.mjs with recorded instruments and saves web/public/music/*.mp3.
+ * Plays music/scores.mjs with recorded instruments and saves web/media/music/*.mp3.
  * Needs a Mac with Xcode's command line tools, ffmpeg and the SoundFont of music/README.md.
  * Usage: npm run build:music [-- theme ...]
  */
@@ -46,7 +46,7 @@ async function build(name) {
   const bytes = readFileSync(raw);
   const samples = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
   writeFileSync(pcm, master(fold(samples, Math.round(song.seconds * RATE) * 2)));
-  await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 's16le', '-ar', String(RATE), '-ac', '2', '-i', pcm, '-b:a', '128k', `web/public/music/${name}.mp3`]);
+  await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 's16le', '-ar', String(RATE), '-ac', '2', '-i', pcm, '-b:a', '128k', `web/media/music/${name}.mp3`]);
   console.log(`${name}: ${Math.round(song.seconds)} s`);
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getAllRituals, getCard, getCardCount, lookupFusion } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
-import { STARTER_DECKS } from '../../../shared/decks';
+import { RIVAL_LADDER, STARTER_DECKS } from '../../../shared/decks';
 import { animationMs } from '../../../shared/pacing';
 import type { GameState, MonsterSlot } from '../../../shared/types';
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle, chooseForcedPlay } from './ai';
@@ -394,6 +394,10 @@ describe('Rejected and edge-case plays', () => {
   it('saves for every rival a boss that no starter deck has', () => {
     const available = new Set(STARTER_DECKS.flatMap(({ cards }) => cards));
     for (const { id, bosses } of STARTER_DECKS) expect(bosses.some((boss) => !available.has(boss)), id).toBe(true);
+  });
+
+  it('meets every rival once on the way up', () => {
+    expect([...RIVAL_LADDER].sort()).toEqual(STARTER_DECKS.map(({ id }) => id).sort());
   });
 
   it('gives every rival its bosses early, and never to a person', () => {

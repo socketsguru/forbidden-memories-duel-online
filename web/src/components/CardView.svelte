@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getCard } from '@shared/catalog';
   import { getArtUrl } from '../lib/game-data';
+  import { CARD_BACK } from '../lib/media';
 
   let {
     cardId,
@@ -18,7 +19,7 @@
 </script>
 
 {#if faceDown || !card}
-  <img class="card" src="/card-back.webp" alt="" draggable="false" />
+  <img class="card" src={CARD_BACK} alt="" draggable="false" />
 {:else if artUrl && artUrl !== failedUrl}
   <img class="card" src={artUrl} alt={card.name} draggable="false" onerror={() => (failedUrl = artUrl)} />
 {:else}

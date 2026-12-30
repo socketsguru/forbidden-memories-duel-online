@@ -8,13 +8,16 @@
   import { canActivateSet, findFusable, missingTributes, monsterStats } from '../lib/duel-helpers';
   import { cardName, describeTerrain } from '../lib/game-data';
   import { t } from '../lib/i18n';
+  import { CARD_BACK } from '../lib/media';
   import { playSound, soundSettings, toggleMuted } from '../lib/sound.svelte';
   import Blaze from './Blaze.svelte';
+  import CardFace from './CardFace.svelte';
   import CardLine from './CardLine.svelte';
   import CardSheet from './CardSheet.svelte';
   import CardView from './CardView.svelte';
   import FieldFx from './FieldFx.svelte';
   import EndScreen from './EndScreen.svelte';
+  import Ground from './Ground.svelte';
   import LightSwords from './LightSwords.svelte';
   import LpMeter from './LpMeter.svelte';
   import type { Mood } from './Portrait.svelte';
@@ -49,16 +52,20 @@
   const HOLD_TO_VIEW_MS = 450;
   const NOTICE_MS = 2600;
   const SPIN_MS = 1200;
-  const RELIEF_LAYERS = [0, 1, 2, 3];
+  const HAND_MOVE_MS = 340;
+  /** Right after a card is chosen the hand moves away: a second tap on the same spot must not land on the table. */
+  const PLACE_GUARD_MS = 350;
   /** What can be made out of a rival's hidden card: a horned head, or the sparkle of a spell. */
   const BEAST_SHAPE =
     'M3 3c.4 4 2 6 4.400 6.800C6.400 11.600 6.200 13.600 7 15.600L9.500 21h5l2.500-5.400c.8-2 .6-4-.4-5.800C19 9 20.600 7 21 3c-2 2.400-4.400 3.400-6.600 3.600a7 7 0 0 0-4.800 0C7.400 6.400 5 5.400 3 3zM8.600 12.200l2.700 1.300-1.900 1.100zM15.400 12.200l-2.700 1.300 1.900 1.100z';
   const SPELL_SHAPE = 'M12 2l2.300 7.700L22 12l-7.700 2.300L12 22l-2.300-7.700L2 12l7.700-2.300z';
 
-
   let selectedHand = $state<number[]>([]);
   /** The selected card is turned over: it will be placed hidden. */
   let turnedOver = $state(false);
+  let pickedAt = 0;
+  /** The hand steps back for a moment, to study the table before choosing. */
+  let peeking = $state(false);
   let drag = $state<{ from: 'hand' | 'board'; idx: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
   /** My monster that is choosing its target. */
   let aiming = $state<number | null>(null);
@@ -104,6 +111,7 @@
     void view.gameId;
     selectedHand = [];
     turnedOver = false;
+    peeking = false;
     drag = null;
   });
 
@@ -213,13 +221,40 @@
   }
 
   /**
-   * Until a card is chosen the turn happens in the hand: the table lies back in the dark, like in the original,
-   * and touching it only makes the hand call for attention.
+   * Until a card is chosen the turn happens in the hand: it grows over the table, which lies back out of focus.
+   * Touching the table brings it to the front, and touching it again returns to the hand.
    */
-  const handFirst = $derived(myTurn && playStep && selectedHand.length === 0);
+  const choosing = $derived(canPlay && selectedHand.length === 0);
+  const handUp = $derived(choosing && !peeking);
 
+  function togglePeek() {
+    playSound('flip');
+    peeking = !peeking;
+  }
+
+  /** Cards glide between their two sizes instead of jumping. */
+  let handSpots: [Element, DOMRect][] = [];
+  $effect.pre(() => {
+    void handUp;
+    handSpots = [...(handEl?.querySelectorAll('.hand-card') ?? [])].map((card) => [card, card.getBoundingClientRect()]);
+  });
+  $effect(() => {
+    void handUp;
+    for (const [card, before] of handSpots) {
+      const after = card.getBoundingClientRect();
+      if (after.width === 0) continue;
+      const move = `translate(${before.x - after.x}px, ${before.y - after.y}px) scale(${before.width / after.width})`;
+      card.animate(
+        { transform: [move, 'none'], transformOrigin: ['0 0', '0 0'] },
+        { duration: HAND_MOVE_MS, easing: 'cubic-bezier(0.3, 0.9, 0.3, 1)' }
+      );
+    }
+  });
+
+  /** Nothing else can be done before playing a card. */
   function callHand() {
     playSound('nudge');
+    peeking = false;
     handEl?.querySelectorAll('.hand-card').forEach((card, i) => {
       card.animate({ transform: ['none', 'translateY(-30px)', 'none'] }, { duration: 380, delay: i * 55, easing: 'ease-out' });
     });
@@ -229,12 +264,13 @@
     notice = null;
     equipping = null;
     playSound('tap');
+    pickedAt = performance.now();
     turnedOver = true;
     selectedHand = [...selectedHand, idx];
   }
 
   function place(zone: Zone, slot: number) {
-    if (!canPlace(zone, slot)) return;
+    if (!canPlace(zone, slot) || performance.now() - pickedAt < PLACE_GUARD_MS) return;
     playSound('set');
     const joined = zone === 'monsters' ? me.monsters[slot] : null;
     onSend({
@@ -324,7 +360,8 @@
   }
 
   function tapOwnMonster(slot: number) {
-    if (dragJustEnded || handFirst) return;
+    if (dragJustEnded) return;
+    if (choosing) return callHand();
     if (canPlace('monsters', slot)) return place('monsters', slot);
     const mon = me.monsters[slot];
     if (!mon || !canAct || hasSelection) return;
@@ -394,7 +431,8 @@
   // --- A hidden spell or trap opens big; tapping it there turns it over and activates it ---
   function tapSetCard(slot: number) {
     if (canPlace('magicTraps', slot)) return place('magicTraps', slot);
-    if (hasSelection || handFirst) return;
+    if (choosing) return callHand();
+    if (hasSelection) return;
     playSound('flip');
     viewedSlot = slot;
     viewedId = me.magicTraps[slot]?.cardId ?? null;
@@ -430,7 +468,7 @@
   const isCharging = (seat: number, slot: number) =>
     director.charge?.seat === seat && director.charge.attackerSlot === slot;
 
-  // --- When a monster charges, its card walks into the battle zone and waits there for the outcome ---
+  // --- When a monster charges, its card glides into the battle zone and waits there for the outcome ---
   $effect(() => {
     const charge = director.charge;
     if (!charge || !boardEl) return;
@@ -443,10 +481,9 @@
     const to = spotOf(charge.seat === 0 ? 1 : 0, charge.targetSlot === 'direct' ? 2 : charge.targetSlot);
     const middle = boardEl.querySelector<HTMLElement>('.middle')!;
     const y = middle.offsetTop + middle.offsetHeight / 2 - from.h / 2 - from.y;
-    const back = `0px ${-Math.sign(y) * 14}px 0px`;
     const step = from.cell.querySelector('.field-card')?.animate(
-      { translate: ['0px 0px 0px', back, `${(to.x - from.x) * 0.6}px ${y}px 40px`], offset: [0, 0.35, 1] },
-      { duration: 560, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' }
+      { translate: ['0px 0px 0px', `${(to.x - from.x) * 0.6}px ${y}px 60px`] },
+      { duration: 560, easing: 'ease-in-out', fill: 'forwards' }
     );
     return () => step?.cancel();
   });
@@ -480,7 +517,7 @@
     const id = cardUnder(event)?.card;
     if (id && event.button === 0) holdTimer = setTimeout(() => viewCard(id), HOLD_TO_VIEW_MS);
     const touched = event.target as Element;
-    if (handFirst && canPlay && touched.closest('main') && !touched.closest('.rival')) callHand();
+    if (choosing && event.button === 0 && touched.closest('main') && (handUp || !id)) togglePeek();
     if (!touched.closest('.field-card, .drop, .direct, .hand, .guide, .sheet, .star-pick')) {
       aiming = null;
       equipping = null;
@@ -638,7 +675,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="arena"
-  class:hand-first={handFirst}
+  class:hand-first={handUp}
   style="--fx-force: {director.slotForce}"
   bind:this={arenaEl}
   onpointerdown={touchArena}
@@ -656,7 +693,7 @@
       mood={rivalMood}
     />
     <div class="rival-hand" class:away={!myTurn} title={t.duel.rivalHand}>
-      {#each { length: opp.handCount } as _, i (i)}<i></i>{/each}
+      {#each { length: opp.handCount } as _, i (i)}<img src={CARD_BACK} alt="" />{/each}
     </div>
     <div class="tools">
       <button class="icon-btn" onclick={toggleMuted} aria-label={soundSettings.muted ? t.duel.unmute : t.duel.mute}>
@@ -676,21 +713,8 @@
     {#if view.terrain !== 'normal'}
       <div class="field" title={describeTerrain(view.terrain)}><TerrainTypes terrain={view.terrain} stacked /></div>
     {/if}
+    {#if boardEl}<Ground board={boardEl} terrain={view.terrain} {turned} still={handUp} />{/if}
     <div class="board" class:turned bind:this={boardEl}>
-      <div class="surface">
-        {#key view.terrain}
-          <div class="ground" style="background-image: url(/terrain/{view.terrain}-0.webp)"></div>
-        {/key}
-      </div>
-      {#key view.terrain}
-        {#each RELIEF_LAYERS.slice(1) as layer}
-          <div class="ground relief {view.terrain}" style="--layer: {layer}; background-image: url(/terrain/{view.terrain}-{layer}.webp)"></div>
-        {/each}
-      {/key}
-      <div class="edge near"></div>
-      <div class="edge far"></div>
-      <div class="edge left"></div>
-      <div class="edge right"></div>
       <div class="lane">{#each opp.magicTraps as card, i}{@render magic(card, i, false)}{/each}</div>
       <div class="lane" data-cell="side-{oppSeat}">
         {#each opp.monsters as mon, i}{@render monster(mon, i, false)}{/each}
@@ -732,6 +756,11 @@
       </div>
 
       <div class="actions">
+        {#if choosing}
+          <button class="icon-btn" class:lit={peeking} onclick={togglePeek} aria-label={t.actions.seeTable} aria-pressed={peeking}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0z" /><circle cx="12" cy="12" r="3.2" /></svg>
+          </button>
+        {/if}
         {#if secondsLeft !== null && view.status === 'active'}
           <span
             class="clock"
@@ -782,7 +811,7 @@
             data-card={cardId}
           >
             <span class="turnable">
-              <span class="side"><CardView {cardId} /></span>
+              <span class="side"><CardFace {cardId} terrain={view.terrain} /></span>
               <span class="side reverse"><CardView cardId={null} /></span>
             </span>
             {#if order >= 0 && selectedHand.length > 1}<span class="order">{order + 1}</span>{/if}
@@ -859,6 +888,11 @@
     gap: 8px;
     padding: 10px;
     overflow: hidden;
+    --gap: clamp(6px, 1.2vw, 16px);
+    /* Height of the cards of my hand: at rest, and while choosing one */
+    --hh: clamp(104px, 21vh, 190px);
+    --big: max(var(--hh), min(45vh, (100vw - 48px - 4 * var(--gap)) / 5 / 0.686));
+    --rise: calc(var(--big) - var(--hh));
   }
 
   /* Light says where to play: while a card is being chosen, everything but the hand stays in the dark */
@@ -874,6 +908,15 @@
   .hand-first .shade {
     opacity: 1;
   }
+  main {
+    transition: filter 0.3s;
+  }
+  .hand-first main {
+    filter: blur(3px);
+  }
+  .hand-first .board :is(.field-card, .drop) {
+    pointer-events: none;
+  }
 
   header {
     grid-area: head;
@@ -888,12 +931,11 @@
   .rival-hand.away {
     visibility: hidden;
   }
-  .rival-hand i {
+  .rival-hand img {
     width: 22px;
     height: 32px;
     margin-right: -6px;
     border-radius: 2px;
-    background: url(/card-back.webp) center / cover;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
   }
   .tools {
@@ -910,6 +952,18 @@
     font-size: 17px;
     cursor: pointer;
   }
+  .icon-btn svg {
+    display: block;
+    width: 24px;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .icon-btn.lit {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
 
   /* Board */
   main {
@@ -921,13 +975,11 @@
     perspective: 1150px;
     perspective-origin: 50% 22%;
   }
-  /* A thick slab seen from above, like the original table. Everything on it lives in the same 3D space */
+  /* What lies on the table. The slab itself is drawn by Ground, with the camera and the transform given here */
   .board {
     --tilt: 30deg;
     --ch: min(24.2cqh, 17.4cqw);
     --cw: calc(var(--ch) * 0.686);
-    --thick: calc(var(--ch) * 0.42);
-    --relief: calc(var(--ch) * 0.13);
     position: relative;
     width: min(94cqw, calc(var(--ch) * 6.5));
     height: 103cqh;
@@ -940,7 +992,6 @@
     transform-style: preserve-3d;
     transform: rotateX(var(--tilt));
     transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
-    /* The slab and the zones share one plane, where the browser cannot tell which is on top: only cards react */
     pointer-events: none;
   }
   .field-card,
@@ -955,67 +1006,6 @@
   }
   .turned .lane {
     flex-direction: row-reverse;
-  }
-  .turned .ground {
-    rotate: 180deg;
-  }
-  .surface {
-    /* The ground lies deeper than the zones, so its relief never touches the cards */
-    transform: translateZ(calc(var(--relief) * -1));
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    border: 2px solid var(--slot-border);
-    background: var(--mat-bg);
-    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45), 0 0 60px var(--terrain-glow);
-  }
-  .edge {
-    position: absolute;
-    inset: 100% 0 auto;
-    height: var(--thick);
-    transform-origin: top;
-    transform: rotateX(-90deg);
-    border: 2px solid rgba(0, 0, 0, 0.5);
-    border-top-color: var(--accent);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 22%, rgba(0, 0, 0, 0.55)),
-      repeating-linear-gradient(90deg, transparent 0 calc(10% - 3px), rgba(0, 0, 0, 0.5) calc(10% - 3px) 10%),
-      color-mix(in srgb, var(--accent) 38%, #1a130d);
-  }
-  .near {
-    box-shadow: 0 30px 60px 20px rgba(0, 0, 0, 0.6);
-  }
-  .far {
-    inset: 0 0 auto;
-  }
-  .left,
-  .right {
-    inset: 0 auto 0 0;
-    width: var(--thick);
-    height: auto;
-    transform-origin: left;
-    transform: rotateY(90deg);
-    background: color-mix(in srgb, var(--accent) 22%, #120d09);
-  }
-  .right {
-    left: 100%;
-  }
-  .ground {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center;
-    filter: brightness(1.45) saturate(1.1);
-    animation: spread 1.1s ease-out;
-  }
-  .relief {
-    transform: translateZ(calc(var(--relief) * (var(--layer) / 3.2 - 1)));
-    pointer-events: none;
-  }
-  /* Water and mist never stay still */
-  .relief.umi,
-  .relief.yami {
-    animation: spread 1.1s ease-out, drift calc(3s + var(--layer) * 1.1s) ease-in-out infinite;
   }
   .lane {
     position: relative;
@@ -1044,12 +1034,6 @@
     width: 88%;
     /* The battle zone: monsters meet here, and the future 3D fights will too */
     height: calc(var(--ch) * 0.62);
-    border-block: 2px solid var(--accent);
-    background: radial-gradient(ellipse, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%);
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    align-items: center;
   }
   /* The terrain lives in the corner, like the FIELD box of the original: the centre belongs to the battles */
   .field {
@@ -1428,20 +1412,26 @@
     animation: dot 1s infinite;
   }
 
+  /* It keeps its place in the page: when the cards grow, they spill upwards over the table */
   .hand {
-    --hh: clamp(104px, 21vh, 190px);
+    --card: var(--hh);
     grid-column: 1 / -1;
     display: flex;
     justify-content: center;
-    gap: clamp(6px, 1.2vw, 16px);
-    min-height: var(--hh);
-    padding-top: 14px;
-    transform-origin: 50% 100%;
+    align-content: flex-end;
+    align-items: flex-end;
+    gap: var(--gap);
+    height: calc(var(--hh) + 14px);
     transition: filter 0.35s, transform 0.45s cubic-bezier(0.3, 0.9, 0.3, 1);
   }
   .hand-first .hand {
-    transform: scale(1.1);
-    filter: drop-shadow(0 -6px 34px rgba(255, 214, 120, 0.5));
+    --card: var(--big);
+  }
+  .dock > :global(:not(.hand)) {
+    transition: translate 0.34s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  .hand-first .dock > :global(:not(.hand)) {
+    translate: 0 calc(var(--rise) * -1);
   }
   .hand.idle {
     filter: brightness(0.6) saturate(0.7);
@@ -1476,8 +1466,8 @@
     position: relative;
     touch-action: none;
     flex-shrink: 0;
-    height: var(--hh);
-    width: calc(var(--hh) * 0.686);
+    height: var(--card);
+    width: calc(var(--card) * 0.686);
     padding: 0;
     border: 0;
     border-radius: 7px;
@@ -1541,6 +1531,13 @@
     }
   }
   @media (max-width: 640px) {
+    .arena {
+      /* Two rows of cards fit where one would be too small to read */
+      --gap: 8px;
+      --hh: min(21vh, (100vw - 48px) / 5 / 0.686);
+      --big: min(24vh, (100vw - 40px) / 3 / 0.686);
+      --rise: calc(2 * var(--big) + var(--gap) - var(--hh));
+    }
     header {
       grid-template-columns: minmax(0, 1fr) auto;
     }
@@ -1562,7 +1559,7 @@
       --tilt: 40deg;
     }
     .hand-first .hand {
-      transform: scale(1.03);
+      flex-wrap: wrap;
     }
     .dock {
       grid-template-columns: minmax(0, 1fr);
@@ -1605,9 +1602,6 @@
     .star-tag {
       font-size: 12px;
     }
-    .hand {
-      --hh: min(21vh, calc((100vw - 48px) / 5 / 0.686));
-    }
   }
 
   @keyframes appear {
@@ -1622,10 +1616,6 @@
   }
   @keyframes deal {
     from { opacity: 0; transform: translate(40vw, -20vh) rotate(24deg); }
-  }
-  @keyframes spread {
-    from { clip-path: circle(0 at 50% 50%); }
-    to { clip-path: circle(75% at 50% 50%); }
   }
   @keyframes shatter {
     30% { filter: brightness(3); transform: scale(1.08); }
@@ -1658,9 +1648,6 @@
   }
   @keyframes star-pick {
     from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
-  }
-  @keyframes drift {
-    50% { translate: 7px -5px; }
   }
   @keyframes awaken {
     12%, 28% { transform: translateZ(14px) rotate(-5deg); }

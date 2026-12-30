@@ -140,7 +140,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Mako Tsunami',
     color: '#22d3ee',
     coverCardId: 73,
-    bosses: [718, 373], // Fortress Whale, Suijin
+    bosses: [710, 718], // Crab Turtle, Fortress Whale
     cards: [
       ...repeat(73, 3),  // Kairyu-Shin
       ...repeat(443, 3), // Sea King Dragon
@@ -488,6 +488,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
 export const DECK_BY_ID = new Map<string, DeckDefinition>(
   STARTER_DECKS.map((d) => [d.id, d])
 );
+
+/** Rivals from the easiest to the hardest, measured in thousands of simulated duels. They are met in this order. */
+export const RIVAL_LADDER = [
+  'wings', 'aqua', 'dinosaurs', 'beasts', 'plants', 'fairies', 'machines', 'fiends',
+  'zombies', 'yami', 'insects', 'spellcasters', 'rocks', 'warriors', 'dragons',
+];
 
 export function getDeckSummaries(): DeckSummary[] {
   return STARTER_DECKS.map(({ id, color, coverCardId, rivalName }) => ({ id, color, coverCardId, rivalName }));

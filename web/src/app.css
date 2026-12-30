@@ -8,7 +8,6 @@
   --muted: #b0a390;
   --accent: #e4b552;
   --terrain-glow: rgba(228, 181, 82, 0.14);
-  --mat-bg: radial-gradient(circle at 50% 50%, #241c1a 0%, #100d13 78%);
   --slot-border: rgba(228, 181, 82, 0.32);
   --slot-bg: rgba(12, 9, 14, 0.56);
   --buff: #38d399;
@@ -21,7 +20,6 @@ body[data-terrain='yami'] {
   --bg-1: #1b0e2e;
   --accent: #c084fc;
   --terrain-glow: rgba(168, 85, 247, 0.32);
-  --mat-bg: radial-gradient(circle at 50% 50%, #2b1447 0%, #10071f 75%);
   --slot-border: rgba(192, 132, 252, 0.44);
 }
 body[data-terrain='sogen'] {
@@ -29,7 +27,6 @@ body[data-terrain='sogen'] {
   --bg-1: #2a2c10;
   --accent: #d9f99d;
   --terrain-glow: rgba(190, 242, 100, 0.24);
-  --mat-bg: radial-gradient(circle at 50% 50%, #4b491c 0%, #1f220d 78%);
   --slot-border: rgba(217, 249, 157, 0.4);
 }
 body[data-terrain='wasteland'] {
@@ -37,7 +34,6 @@ body[data-terrain='wasteland'] {
   --bg-1: #3b2410;
   --accent: #f59e0b;
   --terrain-glow: rgba(245, 158, 11, 0.28);
-  --mat-bg: radial-gradient(circle at 50% 50%, #6b4119 0%, #2b1908 78%);
   --slot-border: rgba(251, 191, 36, 0.44);
 }
 body[data-terrain='mountain'] {
@@ -45,7 +41,6 @@ body[data-terrain='mountain'] {
   --bg-1: #29221d;
   --accent: #fdba74;
   --terrain-glow: rgba(249, 115, 22, 0.24);
-  --mat-bg: radial-gradient(circle at 50% 50%, #4a3931 0%, #1c191a 78%);
   --slot-border: rgba(253, 186, 116, 0.42);
 }
 body[data-terrain='forest'] {
@@ -53,7 +48,6 @@ body[data-terrain='forest'] {
   --bg-1: #0c2b17;
   --accent: #4ade80;
   --terrain-glow: rgba(74, 222, 128, 0.26);
-  --mat-bg: radial-gradient(circle at 50% 50%, #144b27 0%, #071e10 78%);
   --slot-border: rgba(74, 222, 128, 0.42);
 }
 body[data-terrain='umi'] {
@@ -61,7 +55,6 @@ body[data-terrain='umi'] {
   --bg-1: #072642;
   --accent: #38bdf8;
   --terrain-glow: rgba(56, 189, 248, 0.28);
-  --mat-bg: radial-gradient(circle at 50% 50%, #0d4b75 0%, #051c33 78%);
   --slot-border: rgba(56, 189, 248, 0.45);
 }
 

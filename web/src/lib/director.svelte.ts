@@ -22,8 +22,8 @@ import { type SoundName, playSound } from './sound.svelte';
 
 export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip' | 'awaken';
 
-/** Only an attack that fails goes through `block` and `counter`: it bounces, and the blow comes back. */
-export type ClashPhase = 'face' | 'star' | 'strike' | 'block' | 'counter' | 'end';
+/** Only an attack that fails goes through `block` and `counter`: it is stopped, and the blow comes back. */
+export type ClashPhase = 'face' | 'star' | 'strike' | 'block' | 'counter' | 'hit' | 'burn';
 
 export type Scene =
   | {
@@ -75,7 +75,7 @@ export interface LpHit {
 /** Life points that each side of a battle between monsters loses. A defending monster shields its player. */
 export function lossOf({ attackerPower, defenderPower, defenderMode }: ClashEvent): { attacker: number; defender: number } {
   const margin = attackerPower - defenderPower;
-  return { attacker: Math.max(0, -margin), defender: defenderMode === 'atk' ? Math.max(0, margin) : 0 };
+  return { attacker: Math.max(0, -margin), defender: defenderMode === 'def' ? 0 : Math.max(0, margin) };
 }
 
 /** How violent a blow looks and sounds, from 1 to 4. */
@@ -106,12 +106,13 @@ const ORBIT_MS = 1300;
 const REJECT_MS = 900;
 const EQUIP_MS = 1000;
 /** A defeated card burns away, and a direct blow bursts. */
-export const BURN_MS = 1500;
-const LUNGE_MS = 260;
-/** An attack that was not strong enough bounces off. */
-const BLOCK_MS = 520;
-/** The attacker is thrown back, but survives. */
-const KNOCK_MS = 1200;
+export const BURN_MS = 1300;
+/** Cards never move in a battle: the one that strikes just lights up. */
+const PRESENCE_MS = 280;
+/** The slash and the points lost, seen together. */
+const HIT_MS = 950;
+/** An attack that was not strong enough is stopped. */
+const BLOCK_MS = 560;
 export const DYING_MS = 950;
 export const BLAST_MS = 1050;
 
@@ -522,8 +523,8 @@ export class Director {
       await this.wait(1000);
     }
     show('strike');
-    playSound('strike');
-    await this.wait(LUNGE_MS);
+    playSound('charge');
+    await this.wait(PRESENCE_MS);
 
     const stopped = clash.destroyed === 'attacker' || clash.destroyed === 'none';
     if (!direct && stopped) {
@@ -535,24 +536,29 @@ export class Director {
         return;
       }
       show('counter');
-      playSound('strike');
-      await this.wait(LUNGE_MS);
+      playSound('charge');
+      await this.wait(PRESENCE_MS);
     }
 
-    show('end');
-    if (clash.destroyed !== 'none') playSound('fire');
-    if (!direct) {
-      this.lossTold = lossOf(clash).attacker + lossOf(clash).defender > 0;
-      if (stopped) this.shake(force);
-      await this.wait(clash.destroyed === 'none' ? KNOCK_MS : BURN_MS);
-    } else {
+    show('hit');
+    playSound('strike');
+    this.lossTold = lossOf(clash).attacker + lossOf(clash).defender > 0;
+    if (direct) {
       // The stronger the monster, the more blows it lands, each one harder
       for (let blow = 1; blow <= force; blow++) {
         this.shake(blow);
         if (blow > 1) playSound(blow === 4 ? 'thunder' : 'strike');
         await this.wait(170);
       }
-      await this.wait(BLAST_MS - 350);
+      await this.wait(BLAST_MS - 170);
+    } else {
+      this.shake(force);
+      await this.wait(HIT_MS);
+      if (clash.destroyed !== 'none') {
+        show('burn');
+        playSound('fire');
+        await this.wait(BURN_MS);
+      }
     }
     this.scene = null;
   }

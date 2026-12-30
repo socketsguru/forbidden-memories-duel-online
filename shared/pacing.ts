@@ -23,12 +23,12 @@ const EVENT_MS: Record<Exclude<DuelEvent['kind'], 'combine'>, number> = {
   stats: 1200,
   destroy: 1800,
   seal: 2900,
-  clash: 3500,
+  clash: 3900,
   lp: 1400,
   end: 500,
 };
-/** An attack that fails bounces before the blow comes back. */
-const COUNTER_MS = 780;
+/** An attack that fails is stopped before the blow comes back. */
+const COUNTER_MS = 840;
 const LINE_UP_MS = 1200;
 const COMBINATION_STEP_MS = 2700;
 

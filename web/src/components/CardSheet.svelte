@@ -1,8 +1,9 @@
 <script lang="ts">
   import { computeStats, getCard } from '@shared/catalog';
   import type { Terrain } from '@shared/types';
-  import { CATEGORY_ICONS, cardKind, terrainsThatHelp } from '../lib/game-data';
+  import { cardKind, terrainsThatHelp } from '../lib/game-data';
   import { t } from '../lib/i18n';
+  import { CATEGORY_ICONS } from '../lib/media';
   import CardEffect from './CardEffect.svelte';
   import CardView from './CardView.svelte';
   import StarIcon from './StarIcon.svelte';
@@ -37,7 +38,7 @@
 >
   <span class="view-card" class:live={onActivate}><CardView {cardId} size="large" /></span>
   <span class="facts">
-    <span class="panel kind"><i>{#if card.category === 'monster'}<TypeIcon type={card.type} />{:else}{CATEGORY_ICONS[card.category]}{/if}</i> {cardKind(cardId)}</span>
+    <span class="panel kind"><i>{#if card.category === 'monster'}<TypeIcon type={card.type} />{:else}<img src={CATEGORY_ICONS[card.category]} alt="" />{/if}</i> {cardKind(cardId)}</span>
     {#if stats}
       <span class="panel">
         <small>{t.sheet.guardianStar}</small>
@@ -112,8 +113,9 @@
     font-size: 22px;
     font-weight: 800;
   }
-  .kind i {
-    font-style: normal;
+  .kind img {
+    display: block;
+    width: 1.25em;
   }
   .grow {
     flex: 1;

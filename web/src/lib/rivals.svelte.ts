@@ -1,4 +1,4 @@
-import type { DeckSummary } from '@shared/types';
+import { RIVAL_LADDER } from '@shared/decks';
 
 /** Machine rivals this browser has met, by deck id. It is the only progress there is until accounts exist. */
 const STORAGE_KEY = 'fm_rivals';
@@ -33,10 +33,7 @@ export function isBeaten(deckId: string): boolean {
   return (rivals[deckId]?.wins ?? 0) > 0;
 }
 
-/** Someone still undefeated, chosen by luck; anybody once they have all fallen. */
-export function nextRival(decks: DeckSummary[], except: string): string {
-  const others = decks.filter((deck) => deck.id !== except);
-  const pending = others.filter((deck) => !isBeaten(deck.id));
-  const pool = pending.length > 0 ? pending : isBeaten(except) ? others : decks.filter((deck) => deck.id === except);
-  return pool[Math.floor(Math.random() * pool.length)].id;
+/** The easiest one still undefeated; anybody once they have all fallen. */
+export function nextRival(): string {
+  return RIVAL_LADDER.find((id) => !isBeaten(id)) ?? RIVAL_LADDER[Math.floor(Math.random() * RIVAL_LADDER.length)];
 }

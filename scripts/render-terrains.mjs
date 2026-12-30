@@ -1,4 +1,4 @@
-// Renders the board textures (web/public/terrain/*.webp) from procedural SVG filters.
+// Renders the board textures (web/media/terrain/*.webp) from procedural SVG filters.
 // Needs Google Chrome and cwebp. Usage: node scripts/render-terrains.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const CHROME = process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const OUT_DIR = path.resolve(import.meta.dirname, '../web/public/terrain');
+const OUT_DIR = path.resolve(import.meta.dirname, '../web/media/terrain');
 const WIDTH = 1200;
 const HEIGHT = 720;
 

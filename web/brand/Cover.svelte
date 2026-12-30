@@ -35,7 +35,7 @@
     inset: 0;
     background:
       linear-gradient(rgba(13, 9, 20, 0.35), rgba(13, 9, 20, 0.2) 45%, #0d0914 88%),
-      url(/terrain/normal.webp) center / 700px;
+      url(../media/terrain/normal.webp) center / 700px;
   }
   canvas {
     position: absolute;

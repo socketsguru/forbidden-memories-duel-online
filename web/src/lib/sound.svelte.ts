@@ -1,4 +1,6 @@
-/** All sound effects are synthesized with Web Audio: nothing to download, nothing to license. */
+/** Sound effects are synthesized with Web Audio, unless web/media/sounds has a recording with the same name. */
+
+import { SOUNDS } from './media';
 
 const STORAGE_KEY = 'fm_muted';
 const MASTER_VOLUME = 0.5;
@@ -253,6 +255,12 @@ export type SoundName = keyof typeof EFFECTS;
 /** `strength` tells a spark from an inferno. */
 export function playSound(name: SoundName, strength = 1): void {
   if (soundSettings.muted || context?.state !== 'running' || document.hidden) return;
+  if (SOUNDS[name]) {
+    const recording = new Audio(SOUNDS[name]);
+    recording.volume = Math.min(1, MASTER_VOLUME * strength);
+    void recording.play();
+    return;
+  }
   level = strength;
   EFFECTS[name]();
 }

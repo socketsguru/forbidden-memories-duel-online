@@ -101,6 +101,7 @@ export const es = {
   actions: {
     endTurn: 'Terminar turno',
     placeHere: 'Colocar aquí',
+    seeTable: 'Ver el tablero',
     directAttack: 'ATAQUE DIRECTO',
     starMatch: (weaker: string, stronger: string) => `Fuerte contra ${weaker}, débil contra ${stronger}`,
   },

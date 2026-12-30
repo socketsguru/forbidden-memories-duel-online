@@ -7,6 +7,7 @@ Duelos 1 contra 1 al estilo del Forbidden Memories de PS1, contra la máquina o 
 | Carpeta | Qué hay |
 | --- | --- |
 | `web/` | La pantalla del juego (Svelte 5 + Vite). `web/brand/` es la portada que se ve al compartir el enlace |
+| `web/media/` | **Todas las imágenes, música y sonidos**, y cómo reemplazarlos: [web/media/README.md](web/media/README.md) |
 | `worker/` | El servidor (Cloudflare Workers): reglas, salas, rivales de la máquina y panel de métricas |
 | `shared/` | Lo que usan los dos: cartas, mazos, combinaciones y tiempos |
 | `data/` | Datos originales de las cartas; `npm run compile-data` los convierte en `shared/generated/` |

@@ -175,7 +175,7 @@
   }
 
   function createRoom(mode: GameMode, name: string, deckId: string) {
-    const rivalDeckId = mode === 'ai' ? nextRival(decks, deckId) : undefined;
+    const rivalDeckId = mode === 'ai' ? nextRival() : undefined;
     return requestRoom('/api/rooms', { mode, name, deckId, rivalDeckId });
   }
 
