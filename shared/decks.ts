@@ -10,6 +10,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Seto Kaiba',
     color: '#38bdf8',
     coverCardId: 555,
+    bosses: [380, 1], // Blue-eyes Ultimate Dragon and a second Blue-eyes
     cards: [
       ...repeat(1, 1), // Blue-eyes White Dragon
       ...repeat(82, 1), // Red-eyes B. Dragon
@@ -46,6 +47,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Weevil Underwood',
     color: '#4ade80',
     coverCardId: 56, // Larvae Moth
+    bosses: [67], // Perfectly Ultimate Great Moth
     cards: [
       ...repeat(56, 3),  // Larvae Moth
       ...repeat(72, 3),  // Cocoon of Evolution
@@ -74,6 +76,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Rex Raptor',
     color: '#f59e0b',
     coverCardId: 509, // Bracchio-raidus
+    bosses: [705], // Tri-horned Dragon
     cards: [
       ...repeat(32, 3),  // Two-headed King Rex
       ...repeat(81, 3),  // Crawling Dragon #2
@@ -102,6 +105,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Yugi Muto',
     color: '#c084fc',
     coverCardId: 83, // Castle of Dark Illusions: the sign on it reads "yami"
+    bosses: [364, 35], // Black Luster Soldier, Dark Magician
     cards: [
       ...repeat(35, 1),  // Dark Magician
       ...repeat(22, 1),  // Summoned Skull
@@ -136,6 +140,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Mako Tsunami',
     color: '#22d3ee',
     coverCardId: 73,
+    bosses: [718, 373], // Fortress Whale, Suijin
     cards: [
       ...repeat(73, 3),  // Kairyu-Shin
       ...repeat(443, 3), // Sea King Dragon
@@ -165,6 +170,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Joey Wheeler',
     color: '#facc15',
     coverCardId: 364, // Black Luster Soldier
+    bosses: [713, 82], // Meteor B. Dragon, Red-eyes B. Dragon
     cards: [
       ...repeat(378, 2), // Swordstalker
       ...repeat(15, 2),  // Flame Swordsman
@@ -198,6 +204,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Téa Gardner',
     color: '#f9a8d4',
     coverCardId: 608,
+    bosses: [358, 35], // Seiyaryu, Dark Magician
     cards: [
       ...repeat(90, 3),  // Gyakutenno Megami
       ...repeat(126, 3), // Orion the Battle King
@@ -225,8 +232,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Bandit Keith',
     color: '#94a3b8',
     coverCardId: 438, // Metal Fish
+    bosses: [392], // Metalzoa
     cards: [
-      ...repeat(407, 2), // Machine King
+      ...repeat(407, 3), // Machine King
       ...repeat(645, 3), // Royal Guard
       ...repeat(409, 2), // Metal Dragon
       ...repeat(415, 3), // Mechanicalchacer
@@ -237,7 +245,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(405, 2), // Saber Slasher
       ...repeat(124, 2), // Ancient Tool
       ...repeat(512, 1), // Cannon Soldier
-      ...repeat(413, 2), // Cyber Soldier
+      ...repeat(413, 1), // Cyber Soldier
       ...repeat(325, 2), // Machine Conversion Factory
       ...repeat(305, 2), // Laser Cannon Armor
       ...repeat(657, 1), // Megamorph
@@ -256,20 +264,21 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Bonz',
     color: '#a3e635',
     coverCardId: 97,
+    bosses: [217], // B. Skull Dragon
     cards: [
       ...repeat(99, 3),  // Pumpking the King of Ghosts
       ...repeat(97, 3),  // Dragon Zombie
       ...repeat(368, 2), // Shadow Ghoul
       ...repeat(96, 2),  // Armored Zombie
       ...repeat(98, 2),  // Clown Zombie
-      ...repeat(30, 2),  // Zombie Warrior
+      ...repeat(30, 3),  // Zombie Warrior
       ...repeat(59, 2),  // Mammoth Graveyard
       ...repeat(10, 2),  // Blackland Fire Dragon
       ...repeat(36, 2),  // The Snake Hair
       ...repeat(241, 2), // Dark Assailant
       ...repeat(322, 1), // Violet Crystal
       ...repeat(303, 2), // Dark Energy
-      ...repeat(657, 2), // Megamorph
+      ...repeat(657, 1), // Megamorph
       ...repeat(331, 3), // Wasteland
       ...repeat(337, 1), // Raigeki
       ...repeat(336, 1), // Dark Hole
@@ -286,6 +295,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Tristan Taylor',
     color: '#fb923c',
     coverCardId: 714, // Firewing Pegasus
+    bosses: [703], // Sengenjin
     cards: [
       ...repeat(403, 3), // Leogun
       ...repeat(575, 2), // Ancient One of the Deep Forest
@@ -319,6 +329,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Ishizu Ishtar',
     color: '#34d399',
     coverCardId: 489, // Barrel Lily
+    bosses: [708], // Cosmo Queen
     cards: [
       ...repeat(594, 3), // Rose Spectre of Dunn
       ...repeat(638, 3), // Queen of Autumn Leaves
@@ -339,8 +350,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(698, 1), // Cosmo Queen's Prayer
       ...repeat(266, 1), // Princess of Tsurugi
       ...repeat(635, 1), // Queen's Double
-      ...repeat(318, 2), // Elegant Egotist (+ Queen of Autumn Leaves -> Cosmo Queen)
-      ...repeat(158, 1), // Man Eater
+      ...repeat(318, 1), // Elegant Egotist (+ Queen of Autumn Leaves -> Cosmo Queen)
+      ...repeat(158, 2), // Man Eater
     ],
   },
   {
@@ -348,6 +359,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Shadi',
     color: '#d6a77a',
     coverCardId: 453,
+    bosses: [374], // Gate Guardian
     cards: [
       ...repeat(453, 3), // Millennium Golem
       ...repeat(426, 2), // Stone D.
@@ -378,11 +390,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Mai Valentine',
     color: '#a78bfa',
     coverCardId: 636, // Blue-winged Crown
+    bosses: [386, 657], // Harpie's Pet Dragon, Megamorph
     cards: [
       ...repeat(521, 3), // Skullbird
       ...repeat(577, 3), // Crow Goblin
       ...repeat(464, 3), // Wing Eagle
-      ...repeat(491, 2), // Peacock
+      ...repeat(491, 1), // Peacock
       ...repeat(636, 3), // Blue-winged Crown
       ...repeat(522, 3), // Monstrous Bird
       ...repeat(467, 1), // Crimson Sunbird
@@ -398,7 +411,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(340, 1), // Goblin's Secret Remedy
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
-      ...repeat(465, 1), // Punished Eagle
+      ...repeat(465, 2), // Punished Eagle
     ],
   },
   {
@@ -406,6 +419,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Arkana',
     color: '#818cf8',
     coverCardId: 42, // Illusionist Faceless Mage
+    bosses: [722, 35], // Magician of Black Chaos, Dark Magician
     cards: [
       // The five pieces of Exodia win the duel when they meet in the hand
       ...repeat(17, 1), // Right Leg of the Forbidden One
@@ -441,6 +455,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Yami Bakura',
     color: '#ef4444',
     coverCardId: 360, // Zera The Mant
+    bosses: [360, 22], // Zera The Mant, Summoned Skull
     cards: [
       ...repeat(22, 1), // Summoned Skull
       ...repeat(377, 3), // Ryu-kishin Powered

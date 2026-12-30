@@ -13,7 +13,6 @@ export type TurnPhase = 'play' | 'battle' | 'ended';
 
 export type BattleMode = 'atk' | 'def';
 
-export type AiDifficulty = 'easy' | 'medium' | 'hard';
 
 export type GameMode = 'pvp' | 'ai';
 
@@ -70,7 +69,6 @@ export interface GameState {
   gameId: string;
   status: GameStatus;
   mode: GameMode;
-  aiDifficulty: AiDifficulty;
   turnNumber: number;
   activeSeat: 0 | 1;
   phase: TurnPhase;
@@ -202,7 +200,6 @@ export interface PlayerView {
   roomCode: string;
   status: GameStatus;
   mode: GameMode;
-  aiDifficulty: AiDifficulty;
   yourSeat: 0 | 1;
   turnNumber: number;
   activeSeat: 0 | 1;
@@ -229,6 +226,8 @@ export interface DeckSummary {
 
 export interface DeckDefinition extends DeckSummary {
   cards: number[];
+  /** Cards only the machine holds when it plays this deck: they replace its weakest monsters and come early. */
+  bosses: number[];
 }
 
 export interface PlayPayload {

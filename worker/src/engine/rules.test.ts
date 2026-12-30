@@ -200,10 +200,9 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     expect(state.players[1].remainingTurnsNoAttack).toBe(3);
   });
 
-  it('executes imperfect AI turn cleanly without throwing', () => {
+  it('executes an AI turn cleanly without throwing', () => {
     const state = createGame({
       mode: 'ai',
-      aiDifficulty: 'medium',
       player0: { id: 'p0', name: 'Human', deckId: 'dragons' },
       player1: { id: 'ai', name: 'Bot', deckId: 'insects' },
     });
@@ -364,34 +363,47 @@ describe('Rejected and edge-case plays', () => {
   });
 
   it('plays complete AI duels without ever getting stuck', () => {
-    for (const aiDifficulty of ['easy', 'medium', 'hard'] as const) {
-      for (const deck of STARTER_DECKS) {
-        const state = createGame({
-          mode: 'ai',
-          aiDifficulty,
-          player0: { id: 'a', name: 'A', deckId: deck.id },
-          player1: { id: 'b', name: 'B', deckId: 'insects' },
-        });
-        let steps = 0;
-        while (state.status === 'active') {
-          expect(++steps).toBeLessThan(2000);
-          const seat = state.activeSeat;
-          if (!state.playedThisTurn) {
-            playFromHand(state, seat, chooseAiPlay(state, seat));
-            continue;
-          }
-          const toggle = chooseAiToggle(state, seat);
-          if (toggle !== null) {
-            toggleMonsterPosition(state, seat, toggle);
-            continue;
-          }
-          const decision = chooseAiAttack(state, seat);
-          if (decision) attack(state, seat, decision.attackerSlot, decision.targetSlot);
-          else endTurn(state, seat);
-          drainBeats(state);
+    for (const deck of STARTER_DECKS) {
+      const state = createGame({
+        mode: 'ai',
+        player0: { id: 'a', name: 'A', deckId: deck.id },
+        player1: { id: 'b', name: 'B', deckId: 'insects' },
+      });
+      let steps = 0;
+      while (state.status === 'active') {
+        expect(++steps).toBeLessThan(2000);
+        const seat = state.activeSeat;
+        if (!state.playedThisTurn) {
+          playFromHand(state, seat, chooseAiPlay(state, seat));
+          continue;
         }
-        expect(state.winnerSeat).not.toBeNull();
+        const toggle = chooseAiToggle(state, seat);
+        if (toggle !== null) {
+          toggleMonsterPosition(state, seat, toggle);
+          continue;
+        }
+        const decision = chooseAiAttack(state, seat);
+        if (decision) attack(state, seat, decision.attackerSlot, decision.targetSlot);
+        else endTurn(state, seat);
+        drainBeats(state);
       }
+      expect(state.winnerSeat).not.toBeNull();
+    }
+  });
+
+  it('saves for every rival a boss that no starter deck has', () => {
+    const available = new Set(STARTER_DECKS.flatMap(({ cards }) => cards));
+    for (const { id, bosses } of STARTER_DECKS) expect(bosses.some((boss) => !available.has(boss)), id).toBe(true);
+  });
+
+  it('gives every rival its bosses early, and never to a person', () => {
+    for (const { id, bosses } of STARTER_DECKS) {
+      const seat = { id: 'x', name: 'X', deckId: id };
+      const { players } = createGame({ mode: 'ai', player0: seat, player1: seat });
+      const [person, rival] = players.map(({ deck, hand }) => [...hand, ...[...deck].reverse()]);
+      expect(rival).toHaveLength(person.length);
+      for (const boss of bosses) expect(rival.slice(5, 5 + 5 + bosses.length)).toContain(boss);
+      expect([...person].sort()).toEqual([...STARTER_DECKS.find((d) => d.id === id)!.cards].sort());
     }
   });
 

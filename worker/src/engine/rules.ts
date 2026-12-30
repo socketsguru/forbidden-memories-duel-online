@@ -6,6 +6,7 @@ import {
   MAGIC_DESTROY_BY_TYPE,
   MAGIC_HEAL_AMOUNTS,
   STARTING_LP,
+  STAR_BONUS,
   TRAP_ATTACK_THRESHOLDS,
   computeStats,
   getCard,
@@ -17,9 +18,9 @@ import {
 import { canJoin, resolveCombination } from '../../../shared/combination';
 import { DECK_BY_ID } from '../../../shared/decks';
 import type {
-  AiDifficulty,
   BattleMode,
   ClashEvent,
+  DeckDefinition,
   DuelEvent,
   GameMode,
   GameState,
@@ -38,6 +39,8 @@ import type {
 } from '../../../shared/types';
 
 export const HAND_SIZE = 5;
+/** Bosses wait among this many cards right after the opening hand of the machine. */
+const BOSS_DRAW_WINDOW = 5;
 export const BOARD_SLOTS = 5;
 const SWORDS_SEAL_TURNS = 3;
 
@@ -126,6 +129,20 @@ function drawUpToHandSize(state: GameState, seat: Seat): boolean {
   return !checkExodia(state, seat);
 }
 
+/** The deck of a rival played by the machine: its bosses arrive in the first turns, never in the opening hand. */
+function rivalDeck({ cards, bosses }: DeckDefinition): number[] {
+  const deck = shuffleCards(cards);
+  const strength = (id: number) => (isMonster(id) && !EXODIA_IDS.some((piece) => piece === id) ? getCard(id).atk ?? 0 : Infinity);
+  for (const _ of bosses) {
+    deck.splice(deck.reduce((min, id, i) => (strength(id) < strength(deck[min]) ? i : min), 0), 1);
+  }
+  // Cards are drawn from the end
+  for (const boss of bosses) {
+    deck.splice(deck.length - HAND_SIZE - secureRandomInt(BOSS_DRAW_WINDOW), 0, boss);
+  }
+  return deck;
+}
+
 function makePlayer(id: string, name: string, deckId: string, isAi: boolean): PlayerState {
   const deckDef = DECK_BY_ID.get(deckId);
   if (!deckDef) {
@@ -136,7 +153,7 @@ function makePlayer(id: string, name: string, deckId: string, isAi: boolean): Pl
     name: name.trim() || 'Duelista',
     deckId: deckDef.id,
     lp: STARTING_LP,
-    deck: shuffleCards(deckDef.cards),
+    deck: isAi ? rivalDeck(deckDef) : shuffleCards(deckDef.cards),
     hand: [],
     monsters: [null, null, null, null, null],
     magicTraps: [null, null, null, null, null],
@@ -148,7 +165,6 @@ function makePlayer(id: string, name: string, deckId: string, isAi: boolean): Pl
 
 export function createGame(options: {
   mode: GameMode;
-  aiDifficulty?: AiDifficulty;
   firstSeat?: Seat;
   player0: { id: string; name: string; deckId: string };
   player1?: { id: string; name: string; deckId: string };
@@ -166,7 +182,6 @@ export function createGame(options: {
     gameId: makeUid(),
     status: isAi || options.player1 ? 'active' : 'waiting',
     mode: options.mode,
-    aiDifficulty: options.aiDifficulty ?? 'medium',
     turnNumber: 1,
     activeSeat: options.firstSeat ?? 0,
     phase: 'play',
@@ -640,8 +655,8 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
   // Guardian Star matchup (+500 to the advantaged monster only)
   const attackerHasStar = hasStarAdvantage(attacker.guardianStar, defender.guardianStar);
   const defenderHasStar = hasStarAdvantage(defender.guardianStar, attacker.guardianStar);
-  const attackerPower = getEffectiveStats(state, attacker, attackerHasStar ? 500 : 0).atk;
-  const defenderStats = getEffectiveStats(state, defender, defenderHasStar ? 500 : 0);
+  const attackerPower = getEffectiveStats(state, attacker, attackerHasStar ? STAR_BONUS : 0).atk;
+  const defenderStats = getEffectiveStats(state, defender, defenderHasStar ? STAR_BONUS : 0);
   const defending = defender.mode === 'def';
   const defenderPower = defending ? defenderStats.def : defenderStats.atk;
   const margin = attackerPower - defenderPower;
@@ -764,7 +779,6 @@ export function sanitizeForPlayer(state: GameState, viewerSeat: Seat, room: Room
     gameId: state.gameId,
     status: state.status,
     mode: state.mode,
-    aiDifficulty: state.aiDifficulty,
     yourSeat: viewerSeat,
     turnNumber: state.turnNumber,
     activeSeat: state.activeSeat,

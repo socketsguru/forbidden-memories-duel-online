@@ -72,7 +72,6 @@ export class Matchmaker extends DurableObject<Env> {
     const [p0, p1] = pair.map(({ ws, att }) => ({ ws, seat: { ...att, token: generateToken() } }));
     const roomCode = await openRoom(this.env, {
       mode: 'pvp',
-      aiDifficulty: 'medium',
       player0: p0.seat,
       player1: p1.seat,
     });

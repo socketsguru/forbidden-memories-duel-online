@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
+  import { t } from '../lib/i18n';
 
   /** Swords of Revealing Light: five swords in a ring around the sealed monsters until the last turn is over. */
   let { turns }: { turns: number } = $props();
@@ -16,6 +17,7 @@
 
 <div class="swords">
   {#if turns > 0}
+    <b class="count" title={t.duel.turnsLeft(turns)}>{turns}</b>
     {#each SWORDS as { left, bottom }, i}
       <div class="spot" style="left: {left}%; bottom: {bottom}%; --delay: {i * 160}ms" out:fade={{ duration: 700 }}>
         <svg viewBox="0 0 60 200" aria-hidden="true">
@@ -47,6 +49,20 @@
   }
   .swords {
     inset: 0;
+  }
+  .count {
+    position: absolute;
+    left: 103%;
+    bottom: 2%;
+    width: 1.7em;
+    line-height: 1.7em;
+    border-radius: 50%;
+    background: #0d3344;
+    box-shadow: 0 0 0 2px #8fe9ff, 0 0 14px #6fdcff;
+    color: #e9fcff;
+    font-size: 15px;
+    text-align: center;
+    transform: translate(-50%, 50%) translateZ(24px);
   }
   /* Leans back towards the camera, so it stands on the board instead of lying on it */
   .spot {

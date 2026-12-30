@@ -1,6 +1,5 @@
 import {
   FIELD_RULES,
-  FIELD_SPELL_TO_TERRAIN,
   MAGIC_BURN_AMOUNTS,
   MAGIC_DEBUFF_AMOUNTS,
   MAGIC_DESTROY_BY_TYPE,
@@ -35,17 +34,7 @@ export function typeName(type: string): string {
   return t.monsterTypes[type] ?? type;
 }
 
-const TYPE_ICONS: Record<string, string> = {
-  Dragon: '🐲', Spellcaster: '🧙', 'Beast-Warrior': '🐗', Fiend: '😈', Plant: '🌿', Zombie: '💀', Dinosaur: '🦖', Warrior: '⚔️',
-  'Winged Beast': '🦅', Beast: '🐺', Rock: '🪨', Pyro: '🔥', Thunder: '⚡', Insect: '🪲', Reptile: '🦎', Fish: '🐟', Aqua: '💧',
-  'Sea Serpent': '🐍', Fairy: '👼', Machine: '⚙️',
-};
-const CATEGORY_ICONS = { magic: '🔮', trap: '🪤', equip: '🗡️', ritual: '🕯️' };
-
-export function cardIcon(cardId: number): string {
-  const { category, type } = getCard(cardId);
-  return category === 'monster' ? TYPE_ICONS[type] : CATEGORY_ICONS[category];
-}
+export const CATEGORY_ICONS = { magic: '🔮', trap: '🪤', equip: '🗡️', ritual: '🕯️' };
 
 /** 'Dragón' for a monster, 'Trampa' for a trap. */
 export function cardKind(cardId: number): string {
@@ -65,19 +54,17 @@ export function terrainName(terrain: Terrain): string {
   return t.terrains[terrain];
 }
 
+/** The symbols of a terrain in words, for screen readers. */
 export function describeTerrain(terrain: Terrain): string {
   const { plus, minus } = FIELD_RULES[terrain];
-  const boost = plus.length > 0 ? `+500 ${plus.map(typeName).join(', ')}` : '';
-  const penalty = minus.length > 0 ? ` · −500 ${minus.map(typeName).join(', ')}` : '';
-  return boost + penalty;
+  const names = (types: string[]) => types.map(typeName).join(', ');
+  return `${terrainName(terrain)}: ${t.effects.terrain(names(plus), names(minus))}`;
 }
 
 /** One short line telling what a non-monster card does. */
 export function describeEffect(cardId: number): string {
   if (getCard(cardId).category === 'equip') return t.effects.equip(getEquipBonus(cardId));
 
-  const terrain = FIELD_SPELL_TO_TERRAIN[cardId];
-  if (terrain) return describeTerrain(terrain);
   const ritual = getRitual(cardId);
   if (ritual) return t.effects.ritual(ritual.tributes.map(cardName).join(' + '));
   if (MAGIC_HEAL_AMOUNTS[cardId]) return t.effects.heal(MAGIC_HEAL_AMOUNTS[cardId]);

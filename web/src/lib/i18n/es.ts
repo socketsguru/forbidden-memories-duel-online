@@ -95,7 +95,7 @@ export const es = {
     leave: 'Salir del duelo',
     closeCard: 'Cerrar carta',
     skip: 'Saltar animación',
-    turnsLeft: (turns: number) => (turns === 1 ? 'último turno' : `${turns} turnos`),
+    turnsLeft: (turns: number) => (turns === 1 ? 'Último turno sin atacar' : `${turns} turnos sin atacar`),
   },
 
   actions: {
@@ -198,6 +198,7 @@ export const es = {
   },
 
   effects: {
+    terrain: (helped: string, hurt: string) => `favorece a ${helped}${hurt && `, castiga a ${hurt}`}`,
     equip: (bonus: number) => `+${bonus} a un monstruo compatible`,
     ritual: (tributes: string) => `Sacrifica ${tributes}`,
     heal: (amount: number) => `Recuperas ${amount} puntos de vida`,

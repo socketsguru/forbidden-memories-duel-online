@@ -154,6 +154,9 @@ export function getFieldModifier(terrain: Terrain, cardType: string): number {
   return 0;
 }
 
+/** What the favored guardian star adds to its monster. */
+export const STAR_BONUS = 500;
+
 export function hasStarAdvantage(starA: string, starB: string): boolean {
   if (!starA || !starB) return false;
   return beatsMap[starA] === starB;

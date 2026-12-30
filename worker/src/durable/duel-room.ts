@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMessage, RoomErrorCode, ServerMessage } from '../../../shared/protocol';
 import { TURN_DURATION_MS, TURN_GRACE_MS, animationMs } from '../../../shared/pacing';
-import type { AiDifficulty, GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
+import type { GameMode, GameState, PlayerView, StateBeat } from '../../../shared/types';
 import { chooseAiAttack, chooseAiPlay, chooseAiToggle, chooseForcedPlay } from '../engine/ai';
 import { type Visitors, recordDuelEnd, recordDuelStart } from '../metrics';
 import {
@@ -37,7 +37,6 @@ interface SeatConfig {
 export interface RoomInitConfig {
   roomCode: string;
   mode: GameMode;
-  aiDifficulty: AiDifficulty;
   player0: SeatConfig;
   player1?: SeatConfig;
 }
@@ -114,7 +113,6 @@ export class DuelRoom extends DurableObject<Env> {
     if (this.loadRoom()) return { ok: false };
     const state = createGame({
       mode: config.mode,
-      aiDifficulty: config.aiDifficulty,
       firstSeat: config.mode === 'pvp' ? randomSeat() : 0,
       player0: config.player0,
       player1: config.player1,
@@ -314,7 +312,6 @@ export class DuelRoom extends DurableObject<Env> {
 
     room.state = createGame({
       mode: state.mode,
-      aiDifficulty: state.aiDifficulty,
       firstSeat: state.winnerSeat === 0 ? 1 : 0,
       player0: state.players[0],
       player1: state.players[1],

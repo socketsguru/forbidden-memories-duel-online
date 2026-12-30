@@ -6,10 +6,11 @@
   import type { DeckSummary, PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot, Zone } from '@shared/types';
   import { DYING_MS, type Director, slotKey } from '../lib/director.svelte';
   import { canActivateSet, findFusable, missingTributes, monsterStats } from '../lib/duel-helpers';
-  import { cardName, describeEffect, describeTerrain, starName, terrainName, typeName } from '../lib/game-data';
+  import { cardName, describeTerrain } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import { playSound, soundSettings, toggleMuted } from '../lib/sound.svelte';
   import Blaze from './Blaze.svelte';
+  import CardLine from './CardLine.svelte';
   import CardSheet from './CardSheet.svelte';
   import CardView from './CardView.svelte';
   import FieldFx from './FieldFx.svelte';
@@ -19,6 +20,7 @@
   import type { Mood } from './Portrait.svelte';
   import Stage from './Stage.svelte';
   import StarIcon from './StarIcon.svelte';
+  import TerrainTypes from './TerrainTypes.svelte';
   import StarMatch from './StarMatch.svelte';
 
   let {
@@ -48,7 +50,6 @@
   const NOTICE_MS = 2600;
   const SPIN_MS = 1200;
   const RELIEF_LAYERS = [0, 1, 2, 3];
-  const SWORDS_ID = 348;
   /** What can be made out of a rival's hidden card: a horned head, or the sparkle of a spell. */
   const BEAST_SHAPE =
     'M3 3c.4 4 2 6 4.400 6.800C6.400 11.600 6.200 13.600 7 15.600L9.500 21h5l2.500-5.400c.8-2 .6-4-.4-5.800C19 9 20.600 7 21 3c-2 2.400-4.400 3.400-6.600 3.600a7 7 0 0 0-4.800 0C7.400 6.400 5 5.400 3 3zM8.600 12.200l2.700 1.300-1.900 1.100zM15.400 12.200l-2.700 1.300 1.900 1.100z';
@@ -514,7 +515,7 @@
   });
 
   // --- The guide always answers "what now?" or "who are we waiting for?" ---
-  const guide = $derived.by((): { title: string; detail?: string; waiting?: boolean } => {
+  const guide = $derived.by((): { title: string; detail?: string; cardId?: number; waiting?: boolean } => {
     if (view.status === 'finished') return { title: t.guide.finished };
     if (!myTurn) {
       if (!view.connected[oppSeat]) {
@@ -535,7 +536,7 @@
     return { title: t.guide.endingTurn };
   });
 
-  function playGuide(): { title: string; detail?: string } {
+  function playGuide(): { title: string; detail?: string; cardId?: number } {
     if (!hasSelection) {
       const hurry = secondsLeft !== null && secondsLeft <= CLOCK_URGENT_SECONDS;
       return { title: t.guide.chooseCard, detail: hurry ? t.guide.chooseCardHurry : t.guide.chooseCardHint };
@@ -543,16 +544,11 @@
     if (!single) return { title: t.guide.placeCards(selectedIds.length) };
     if (missing.length > 0) return { title: t.guide.placeCard, detail: t.guide.missingTributes(missing.join(', ')) };
     const title = !canTurnOver ? t.guide.placeCard : turnedOver ? t.guide.placeHidden : t.guide.placeSeen;
-    return { title, detail: summarize(single.id) };
+    return { title, cardId: single.id };
   }
 
-  /** One line with everything the original showed under the hand. */
-  function summarize(cardId: number): string {
-    const card = getCard(cardId);
-    if (card.category !== 'monster') return `${card.name}: ${describeEffect(cardId)}`;
-    const { atk, def } = computeStats(view.terrain, cardId);
-    return `${card.name} · ${typeName(card.type)} · ⚔ ${atk} 🛡 ${def} · ${card.stars.map(starName).join(' / ')}`;
-  }
+  /** The card the guide describes in one line. */
+  const describedId = $derived(!hasSelection && !notice ? hoveredId : (guide.cardId ?? null));
 
   const viewedHint = $derived.by(() => {
     if (canActivateViewed) return t.guide.tapToActivate;
@@ -677,6 +673,9 @@
   </header>
 
   <main>
+    {#if view.terrain !== 'normal'}
+      <div class="field" title={describeTerrain(view.terrain)}><TerrainTypes terrain={view.terrain} stacked /></div>
+    {/if}
     <div class="board" class:turned bind:this={boardEl}>
       <div class="surface">
         {#key view.terrain}
@@ -700,14 +699,7 @@
           <button class="direct" onclick={() => attackTarget('direct')}>{t.actions.directAttack}</button>
         {/if}
       </div>
-      <div class="middle">
-        {#if view.terrain !== 'normal'}
-          <span class="terrain"><b>{terrainName(view.terrain)}</b> {describeTerrain(view.terrain)}</span>
-        {/if}
-        {#each [opp, me].filter((p) => p.remainingTurnsNoAttack > 0) as sealed}
-          <span class="terrain"><b>{cardName(SWORDS_ID)}</b> · {t.duel.turnsLeft(sealed.remainingTurnsNoAttack)}</span>
-        {/each}
-      </div>
+      <div class="middle"></div>
       <div class="lane" data-cell="side-{view.yourSeat}">
         {#each me.monsters as mon, i}{@render monster(mon, i, true)}{/each}
         <LightSwords turns={me.remainingTurnsNoAttack} />
@@ -735,7 +727,7 @@
     <div class="guide" class:mine={myTurn}>
       <div class="guide-text" aria-live="polite">
         <strong>{guide.title}{#if guide.waiting}<span class="dots"><i></i><i></i><i></i></span>{/if}</strong>
-        {#if hoveredId !== null && !hasSelection && !notice}<span>{summarize(hoveredId)}</span>
+        {#if describedId !== null}<span><CardLine cardId={describedId} terrain={view.terrain} /></span>
         {:else if guide.detail}<span>{guide.detail}</span>{/if}
       </div>
 
@@ -1059,19 +1051,18 @@
     justify-content: center;
     align-items: center;
   }
-  .terrain {
-    padding: 1px 14px;
-    border-radius: 99px;
-    background: #0c0911;
-    border: 1px solid var(--accent);
-    font-size: 12px;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .terrain b {
-    color: var(--accent);
+  /* The terrain lives in the corner, like the FIELD box of the original: the centre belongs to the battles */
+  .field {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    z-index: 2;
+    padding: 6px 4px;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 70%, #000);
+    border-radius: 8px;
+    background: rgba(9, 7, 14, 0.78);
+    font-size: 22px;
+    animation: appear 0.4s ease-out;
   }
 
   /* Cards float a little over the slab: the gap and the shadow give them weight */
@@ -1602,11 +1593,14 @@
       white-space: normal;
       font-size: 13.5px;
     }
-    .terrain {
-      border-radius: 10px;
-      font-size: 11px;
-      text-align: center;
-      white-space: normal;
+    /* No room beside the board: it lies down on the rim below */
+    .field {
+      top: auto;
+      bottom: 0;
+      left: 50%;
+      translate: -50%;
+      padding: 1px 9px;
+      font-size: 15px;
     }
     .star-tag {
       font-size: 12px;
@@ -1616,6 +1610,9 @@
     }
   }
 
+  @keyframes appear {
+    from { opacity: 0; }
+  }
   @keyframes land {
     from { opacity: 0; transform: translateZ(420px) rotateY(var(--spin, 180deg)) rotateX(-50deg); }
     72% { opacity: 1; transform: translateZ(0); }

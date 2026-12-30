@@ -1,11 +1,13 @@
 <script lang="ts">
   import { computeStats, getCard } from '@shared/catalog';
   import type { Terrain } from '@shared/types';
-  import { cardIcon, cardKind, describeEffect, terrainsThatHelp } from '../lib/game-data';
+  import { CATEGORY_ICONS, cardKind, terrainsThatHelp } from '../lib/game-data';
   import { t } from '../lib/i18n';
+  import CardEffect from './CardEffect.svelte';
   import CardView from './CardView.svelte';
   import StarIcon from './StarIcon.svelte';
   import StarMatch from './StarMatch.svelte';
+  import TypeIcon from './TypeIcon.svelte';
 
   /** A card seen big with its sheet beside it, laid out like in the original game. */
   let {
@@ -35,7 +37,7 @@
 >
   <span class="view-card" class:live={onActivate}><CardView {cardId} size="large" /></span>
   <span class="facts">
-    <span class="panel kind"><i>{cardIcon(cardId)}</i> {cardKind(cardId)}</span>
+    <span class="panel kind"><i>{#if card.category === 'monster'}<TypeIcon type={card.type} />{:else}{CATEGORY_ICONS[card.category]}{/if}</i> {cardKind(cardId)}</span>
     {#if stats}
       <span class="panel">
         <small>{t.sheet.guardianStar}</small>
@@ -51,7 +53,7 @@
         {#if home}<span><span class="up">▲</span> {home}</span>{/if}
       </span>
     {:else}
-      <span class="panel grow effect">{describeEffect(cardId)}</span>
+      <span class="panel grow effect"><CardEffect {cardId} /></span>
     {/if}
     {#if hint}<span class="panel hint">{hint}</span>{/if}
   </span>

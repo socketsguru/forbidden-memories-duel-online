@@ -67,7 +67,6 @@ async function createRoom(request: Request, env: Env, origin: string): Promise<R
   const playerToken = generateToken();
   const roomCode = await openRoom(env, {
     mode,
-    aiDifficulty: 'medium',
     player0: { id: crypto.randomUUID(), token: playerToken, name: cleanName(body.name), deckId, visitor: cleanVisitor(body.visitor) },
     player1:
       mode === 'ai'

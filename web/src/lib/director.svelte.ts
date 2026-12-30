@@ -16,7 +16,7 @@ import type {
   Zone,
 } from '@shared/types';
 import { FX, type FxKind, totalTime } from './field-fx';
-import { describeEffect, describeTerrain, getArtUrl, terrainName } from './game-data';
+import { getArtUrl, terrainName } from './game-data';
 import { t } from './i18n';
 import { type SoundName, playSound } from './sound.svelte';
 
@@ -35,7 +35,7 @@ export type Scene =
       terrain: Terrain;
       force: number;
     }
-  | { kind: 'spell' | 'trap'; id: number; cardId: number; mine: boolean; text: string }
+  | { kind: 'spell' | 'trap'; id: number; cardId: number; mine: boolean }
   | { kind: 'clash'; id: number; clash: ClashEvent; mine: boolean; phase: ClashPhase; force: number };
 
 /** A card waiting in the fusion line. The key keeps its element alive while it moves forward. */
@@ -56,6 +56,8 @@ export interface Banner {
   id: number;
   title: string;
   subtitle?: string;
+  /** Shows whom this terrain helps and hurts under the title. */
+  terrain?: Terrain;
   tone: 'me' | 'opp' | 'neutral';
   /** Shown under the board, to leave it in sight. */
   low?: boolean;
@@ -382,7 +384,6 @@ export class Director {
           id: this.nextId++,
           cardId: event.cardId,
           mine: isMine(event.seat),
-          text: describeEffect(event.cardId),
         };
         await this.wait(1300);
         this.scene = null;
@@ -400,7 +401,7 @@ export class Director {
         this.view = view;
         playSound('buff');
         await this.showBanner(
-          { title: t.banner.terrain(terrainName(event.terrain)), subtitle: describeTerrain(event.terrain), tone: 'neutral' },
+          { title: t.banner.terrain(terrainName(event.terrain)), terrain: event.terrain, tone: 'neutral' },
           1400
         );
         break;

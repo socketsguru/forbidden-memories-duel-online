@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { computeStats } from '@shared/catalog';
+  import { STAR_BONUS, computeStats } from '@shared/catalog';
   import type { Banner, Scene } from '../lib/director.svelte';
   import { cardName, starName } from '../lib/game-data';
   import { t } from '../lib/i18n';
@@ -7,7 +7,9 @@
   import Blaze from './Blaze.svelte';
   import CardView from './CardView.svelte';
   import Climb from './Climb.svelte';
+  import CardEffect from './CardEffect.svelte';
   import StarIcon from './StarIcon.svelte';
+  import TerrainTypes from './TerrainTypes.svelte';
 
   let {
     scene,
@@ -21,7 +23,6 @@
 
   const SPARKS = 26;
 
-  const STAR_BONUS = 500;
 
   /** Power of a monster before and after the equip card it is receiving. */
   const boost = $derived.by(() => {
@@ -147,7 +148,7 @@
         <div class="big cast"><CardView cardId={scene.cardId} size="large" /></div>
         <p class="caption">
           {scene.kind === 'trap' ? (scene.mine ? t.scene.yourTrap : t.scene.rivalTrap) : cardName(scene.cardId)}
-          <span>{scene.text}</span>
+          <span><CardEffect cardId={scene.cardId} /></span>
         </p>
       {/if}
     {/key}
@@ -159,6 +160,7 @@
     <button class="banner {banner.tone}" class:low={banner.low} onclick={onSkip} aria-live="polite">
       <strong>{banner.title}</strong>
       {#if banner.subtitle}<span>{banner.subtitle}</span>{/if}
+      {#if banner.terrain}<span class="types"><TerrainTypes terrain={banner.terrain} /></span>{/if}
     </button>
   {/key}
 {/if}
@@ -614,6 +616,11 @@
   .banner span {
     font-size: clamp(14px, 2.2vw, 20px);
     font-weight: 600;
+  }
+
+  .banner .types {
+    margin-top: 6px;
+    font-size: clamp(26px, 4vw, 38px);
   }
 
   @keyframes fade { from { opacity: 0; } }
