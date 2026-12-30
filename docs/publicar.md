@@ -32,7 +32,12 @@ Abre <http://localhost:8787>. Es el juego completo, con salas y métricas propia
 
 ## Esta documentación
 
-Las páginas son archivos de texto en `docs/`, y `docs-site/` las convierte en sitio con [Starlight](https://starlight.astro.build). Cloudflare Pages la publica sola en <https://docs.yugi.durazno.org> cada vez que `docs/` cambia en `master`.
+Las páginas son archivos de texto en `docs/`, y `docs-site/` las convierte en sitio con [Starlight](https://starlight.astro.build). Vive en Cloudflare Pages.
+
+```sh
+npm --prefix docs-site install   # solo la primera vez
+npm run deploy:docs
+```
 
 - **El menú** se ordena en `docs/docs.json`.
 - **Para verla antes:** `cd docs-site && npm install && npm run dev`.

@@ -13,7 +13,7 @@ Reglas, arquitectura y guías: <https://docs.yugi.durazno.org>
 | `worker/` | El servidor (Cloudflare Workers): reglas, salas, rivales de la máquina y panel de métricas |
 | `shared/` | Lo que usan los dos: cartas, mazos, combinaciones y tiempos |
 | `data/` | Datos originales de las cartas; `npm run compile-data` los convierte en `shared/generated/` |
-| `docs/` | La documentación; `docs-site/` la convierte en sitio y se publica sola al subir a `master` |
+| `docs/` | La documentación; `docs-site/` la convierte en sitio |
 | `migrations/` | Tablas de las métricas |
 | `music/` | Los temas y cómo cambiarlos: [music/README.md](music/README.md) |
 | `research/` | De dónde salen las fusiones y reglas |
@@ -26,6 +26,7 @@ npm run dev          # el juego completo en local
 npm test             # pruebas de las reglas
 npm run typecheck
 npm run deploy       # compila y publica
+npm run deploy:docs  # publica la documentación
 npm run stats        # panel de métricas
 npm run build:brand  # portada e iconos
 npm run build:music  # música
