@@ -1,7 +1,7 @@
 {
   "name": "forbidden-memories-duel-online",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "Unlicense",
   "type": "module",
   "version": "0.1.0",
   "scripts": {
