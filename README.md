@@ -24,6 +24,8 @@ npm test             # pruebas de las reglas
 npm run typecheck
 npm run deploy       # compila y publica
 npm run stats        # panel de métricas
+npm run measure      # equilibrio de los mazos y fuerza de cada rival
+npm run deploy:docs  # publica la documentación (privada, no está en este repositorio)
 npm run build:brand  # portada e iconos
 npm run build:music  # música
 ```
