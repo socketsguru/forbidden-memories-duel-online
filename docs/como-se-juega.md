@@ -37,7 +37,7 @@ Todo el duelo se puede jugar **solo con el ratón, solo con el teclado o solo co
 
 La barra espaciadora hace lo mismo que `Enter`.
 
-En celular funciona de pie y acostado. De pie, la mano ocupa dos filas para que se lean el ataque y la defensa. Acostado, el tablero usa todo el alto y los botones quedan bajo el pulgar derecho.
+En celular funciona de pie y acostado. De pie, la mano ocupa dos filas para que se lean el ataque y la defensa. En tableta o media pantalla, las letras de las teclas siguen a la vista. Acostado, el tablero usa todo el alto y los botones quedan bajo el pulgar derecho.
 
 ## Pelear
 

@@ -1757,6 +1757,40 @@
       grid-template-columns: minmax(0, 1fr) auto auto;
     }
   }
+  /* No room for the words beside the buttons: they go above */
+  @media (max-width: 900px) and (min-height: 501px) {
+    .guide {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 10px;
+    }
+    .guide-text {
+      grid-column: 1 / -1;
+      align-items: center;
+    }
+    .dock {
+      grid-template-columns: 180px minmax(0, 1fr);
+    }
+    .acts {
+      grid-column: 1;
+      gap: 6px;
+    }
+    .act {
+      flex: 0 1 auto;
+      padding: 0 10px;
+      font-size: 15px;
+    }
+    .act:last-child {
+      flex-grow: 1;
+      min-width: 0;
+    }
+    .act kbd {
+      margin-left: 6px;
+      padding-inline: 5px;
+    }
+    .clock {
+      grid-column: 2;
+    }
+  }
   /* A phone lying down: the table takes the whole height, and what to read and press stays under the right thumb */
   @media (orientation: landscape) and (max-height: 500px) {
     .arena {
