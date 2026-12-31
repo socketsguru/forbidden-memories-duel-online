@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { STAR_BONUS, computeStats } from '@shared/catalog';
+  import { computeStats } from '@shared/catalog';
   import type { Banner, Scene } from '../lib/director.svelte';
-  import { cardName, starName } from '../lib/game-data';
+  import { cardName } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import { BLAST_MS, BURN_MS, lossOf } from '../lib/director.svelte';
   import Blaze from './Blaze.svelte';
@@ -9,7 +9,6 @@
   import Climb from './Climb.svelte';
   import CardEffect from './CardEffect.svelte';
   import Exodia from './Exodia.svelte';
-  import StarIcon from './StarIcon.svelte';
   import TerrainTypes from './TerrainTypes.svelte';
 
   let {
@@ -24,14 +23,13 @@
 
   const SPARKS = 26;
 
-
   /** Power of a monster before and after the equip card it is receiving. */
   const boost = $derived.by(() => {
     if (scene?.kind !== 'combine' || scene.step?.outcome !== 'equip') return null;
-    const { resultId, equipBonus, bonusDelta } = scene.step;
+    const { resultId, equipBonus, bonusDelta, debuffPenalty } = scene.step;
     return {
-      before: computeStats(scene.terrain, resultId, equipBonus - bonusDelta),
-      after: computeStats(scene.terrain, resultId, equipBonus),
+      before: computeStats(scene.terrain, resultId, equipBonus - bonusDelta, debuffPenalty),
+      after: computeStats(scene.terrain, resultId, equipBonus, debuffPenalty),
     };
   });
 
@@ -41,11 +39,10 @@
     const { clash, mine, phase } = scene;
     const loss = lossOf(clash);
     const landed = phase === 'hit' || phase === 'burn';
-    // The bonus joins the power in plain sight
-    const shown = (power: number, star: string | null) => (star && phase === 'face' ? power - STAR_BONUS : power);
     const attacker = {
       cardId: clash.attackerCard as number | null,
-      power: shown(clash.attackerPower, clash.attackerStar),
+      power: clash.attackerPower,
+      base: clash.attackerBase,
       star: clash.attackerStar,
       defending: false,
       attacks: true,
@@ -54,7 +51,8 @@
     };
     const defender = {
       cardId: clash.defenderCard,
-      power: shown(clash.defenderPower, clash.defenderStar),
+      power: clash.defenderPower,
+      base: clash.defenderBase,
       star: clash.defenderStar,
       defending: clash.defenderMode === 'def',
       attacks: false,
@@ -102,7 +100,9 @@
           {:else if failed}
             {t.scene.noMatch}
           {:else if boost}
-            <b class="gained" style="--force: {scene.force}">+{step.bonusDelta}</b>
+            <b class={['gained', { reversed: step.bonusDelta < 0 }]} style="--force: {scene.force}">
+              {step.bonusDelta > 0 ? '+' : '−'}{Math.abs(step.bonusDelta)}
+            </b>
             <span class="climbing">
               ⚔ <Climb from={boost.before.atk} to={boost.after.atk} delay={350} />
               &nbsp; 🛡 <Climb from={boost.before.def} to={boost.after.def} delay={350} />
@@ -115,11 +115,8 @@
         <div class="clash {scene.phase}" style="--force: {scene.force}">
           {#each fighters as f, side}
             <div class="fighter" class:leftside={side === 0} class:attacks={f.attacks} class:struck={f.struck}>
-              {#if f.star && scene.phase !== 'face'}
-                <span class="bonus"><b><StarIcon star={f.star} /></b> {starName(f.star)} +{STAR_BONUS}</span>
-              {/if}
               {#if f.cardId !== null}
-                <div class="big" class:blessed={f.star && scene.phase !== 'face'}>
+                <div class="big">
                   <div class="paper"><CardView cardId={f.cardId} size="large" /></div>
                   {#if f.dies && scene.phase === 'burn'}
                     <Blaze mode="burn" ms={BURN_MS} />
@@ -128,8 +125,13 @@
                   {#if !f.attacks && scene.phase === 'block'}<i class="guard"></i>{/if}
                   {#if f.struck && f.loss > 0}<strong class="loss">−{f.loss}</strong>{/if}
                 </div>
-                <div class="power" class:shield={f.defending}>
-                  <small>{f.defending ? t.scene.defensePower : t.scene.attackPower}</small>{f.power}
+                <div class={['power', { shield: f.defending, rising: f.star && scene.phase === 'star' }]}>
+                  <small>{f.defending ? t.scene.defensePower : t.scene.attackPower}</small>
+                  {#if scene.phase === 'star' && f.star}
+                    <Climb from={f.base} to={f.power} />
+                  {:else}
+                    {scene.phase === 'face' ? f.base : f.power}
+                  {/if}
                 </div>
               {:else}
                 <div class="open-target">
@@ -459,39 +461,12 @@
     color: #ffe08a;
     letter-spacing: 0.12em;
   }
-  /* The guardian star that decides the battle hangs over its monster */
-  .bonus {
-    position: absolute;
-    bottom: calc(100% - 22px);
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 18px 5px 6px;
-    border-radius: 99px;
-    background: #ffd35c;
-    color: #2b1a00;
-    font-size: clamp(17px, 3vw, 27px);
-    font-weight: 900;
-    white-space: nowrap;
-    box-shadow: 0 0 44px 8px rgba(255, 200, 60, 0.75);
-    animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  .power.rising {
+    color: #ffe9a8;
+    text-shadow: 0 2px 8px #120a02, 0 0 22px rgba(255, 192, 65, 0.75);
   }
-  .bonus b {
-    display: grid;
-    place-items: center;
-    width: 1.7em;
-    height: 1.7em;
-    border-radius: 50%;
-    background: #2b1a00;
-    color: #ffe08a;
-  }
-  .blessed::before {
-    content: '';
-    position: absolute;
-    inset: -4%;
-    border-radius: 6%;
-    box-shadow: 0 0 60px 18px rgba(255, 205, 70, 0.85);
+  .caption .reversed {
+    color: #ff8295;
   }
   .slash {
     position: absolute;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAllRituals, getCard, getCardCount, getRitual, lookupFusion } from '../../../shared/catalog';
+import { MAGIC_BURN_AMOUNTS, getAllRituals, getCard, getCardCount, getRitual, lookupFusion } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
 import { RIVAL_LADDER, STARTER_DECKS } from '../../../shared/decks';
 import { animationMs } from '../../../shared/pacing';
@@ -122,27 +122,21 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
 
   it('supports all 24 rituals (success with tributes, wasted without tributes)', () => {
     expect(getAllRituals().length).toBe(24);
-    const state = createGame({
-      mode: 'pvp',
-      player0: { id: 'p0', name: 'Yugi', deckId: 'yami' },
-      player1: { id: 'p1', name: 'Kaiba', deckId: 'dragons' },
-    });
-    // Place Dark Magic Ritual (721) tributes on player0's field: 7, 35, 417
-    state.players[0].monsters[0] = { uid: 'a', cardId: 7, mode: 'atk', faceUp: true, guardianStar: 'Saturn', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
-    state.players[0].monsters[1] = { uid: 'b', cardId: 35, mode: 'atk', faceUp: true, guardianStar: 'Mercury', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
-    state.players[0].monsters[2] = { uid: 'c', cardId: 417, mode: 'atk', faceUp: true, guardianStar: 'Moon', starOpen: false, equipBonus: 0, debuffPenalty: 0, attackedThisTurn: false };
-    state.players[0].hand[0] = 721;
-    playFromHand(state, 0, { handIndices: [0], mode: 'atk', guardianStar: 'Mercury', faceUp: true });
-    expect(state.players[0].monsters[0]?.cardId).toBe(722); // Magician of Black Chaos
-    expect(state.players[0].monsters[1]).toBeNull();
-    expect(state.players[0].monsters[2]).toBeNull();
+    for (const { ritual, tributes, result } of getAllRituals()) {
+      const state = makeDuel();
+      for (const [slot, cardId] of tributes.entries()) state.players[0].monsters[slot] = makeMonster(cardId);
+      state.players[0].hand = [ritual];
+      playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+      expect(state.players[0].monsters.flatMap((m) => m?.cardId ?? [])).toEqual([result]);
+      expect(state.players[0].graveyard).toEqual([ritual, ...tributes]);
 
-    // Missing tributes wastes the ritual spell
-    state.players[1].hand[0] = 675; // Ultimate Dragon Ritual
-    endTurn(state, 0);
-    playFromHand(state, 1, { handIndices: [0], mode: 'atk', faceUp: true });
-    expect(state.players[1].monsters.every((m) => m === null)).toBe(true);
-    expect(state.players[1].graveyard).toContain(675);
+      endTurn(state, 0);
+      state.players[1].hand = [ritual];
+      playFromHand(state, 1, { handIndices: [0], mode: 'atk', faceUp: true });
+      expect(state.players[1].monsters.every((m) => m === null)).toBe(true);
+      expect(state.players[1].graveyard).toEqual([ritual]);
+      expect(state.beats.at(-1)?.event.kind).toBe('fizzle');
+    }
   });
 
   it('handles Guardian Star +500, Field ±500, DEF recoil, traps, and Turn 1 attack block', () => {
@@ -174,7 +168,7 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     expect(state.players[1].magicTraps[0]).toBeNull();
   });
 
-  it('handles Swords of Revealing Light, Raigeki, Goblin Fan, Simochi, and sanitization', () => {
+  it('handles Swords of Revealing Light, Goblin Fan and sanitization', () => {
     const state = createGame({
       mode: 'pvp',
       player0: { id: 'p0', name: 'P0', deckId: 'dragons' },
@@ -249,7 +243,204 @@ describe('Equip cards waiting on the field', () => {
   });
 });
 
+describe('Automatic traps', () => {
+  const set = (cardId: number) => ({ uid: String(cardId), cardId, faceUp: false });
+  const ready = (...traps: number[]) => {
+    const state = makeDuel();
+    state.turnNumber = 2;
+    traps.forEach((id, slot) => (state.players[1].magicTraps[slot] = set(id)));
+    return state;
+  };
+
+  it('reverses both Megamorphs on a new monster, spending just one Reverse Trap', () => {
+    const state = ready(689, 689);
+    state.players[0].hand = [39, 657, 657]; // Curse of Dragon, 2000/1500
+    playFromHand(state, 0, { handIndices: [0, 1, 2], mode: 'atk', faceUp: true });
+    const mon = state.players[0].monsters[0]!;
+    expect(getEffectiveStats(state, mon)).toMatchObject({ atk: 0, def: 0 });
+    expect(mon).toMatchObject({ equipBonus: 0, debuffPenalty: 2000 });
+    expect(state.players[1].graveyard).toEqual([689]);
+    expect(state.players[1].magicTraps[1]).toEqual(set(689));
+    expect(state.beats.map(({ event }) => event.kind)).toEqual(['pick', 'trap', 'combine', 'summon']);
+    expect(state.beats[2].event).toMatchObject({
+      steps: [{ bonusDelta: -1000, debuffPenalty: 1000 }, { bonusDelta: -1000, debuffPenalty: 2000 }],
+    });
+  });
+
+  it('automatically punishes a double equip chosen by the rival after a player sets the trap', () => {
+    const state = createGame({
+      mode: 'ai',
+      player0: { id: 'me', name: 'Player', deckId: 'yami' },
+      player1: { id: 'ai', name: 'Kaiba', deckId: 'dragons' },
+    });
+    state.players[0].hand = [689];
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', mtSlot: 4, faceUp: false });
+    expect(() => activateSetSpell(state, 0, 4)).toThrow(/automatically/);
+    expect(sanitizeForPlayer(state, 1, ROOM).players[0].magicTraps[4]?.cardId).toBeNull();
+    endTurn(state, 0);
+    state.players[1].hand = [39, 657, 657, 343, 347];
+    const play = chooseAiPlay(state, 1);
+    expect(play.handIndices).toEqual([0, 1, 2]);
+    playFromHand(state, 1, play);
+    const rival = state.players[1].monsters[play.targetSlot!]!;
+    expect(getEffectiveStats(state, rival)).toMatchObject({ atk: 0, def: 0 });
+    expect(state.players[0].magicTraps[4]).toBeNull();
+    expect(state.players[0].graveyard).toEqual([689]);
+    attack(state, 1, play.targetSlot!, 'direct');
+    expect(state.players[0].lp).toBe(8000);
+  });
+
+  it('preserves Reverse Trap through unrelated effects and spends it on just the first separate activation', () => {
+    const state = ready(689);
+    const player = state.players[0];
+    const monster = makeMonster(39);
+    player.monsters[2] = monster;
+    player.magicTraps = [332, 669, 657, 657, 343].map(set);
+    activateSetSpell(state, 0, 0); // Mountain
+    activateSetSpell(state, 0, 1); // no targets for Shadow Spell
+    expect(state.players[1].graveyard).toEqual([]);
+    activateSetSpell(state, 0, 2);
+    expect(getEffectiveStats(state, monster).atk).toBe(1500);
+    activateSetSpell(state, 0, 3);
+    expect(getEffectiveStats(state, monster).atk).toBe(2500);
+    expect(state.players[1].graveyard).toEqual([689]);
+  });
+
+  it('reverses only newly attached equipment and keeps the previous modifiers and star', () => {
+    const state = ready(689);
+    const mon = makeMonster(1, { equipBonus: 500, debuffPenalty: 500, guardianStar: 'Sun' });
+    state.players[0].monsters[2] = mon;
+    state.players[0].hand = [315, 657];
+    playFromHand(state, 0, { handIndices: [0, 1], targetSlot: 2, mode: 'atk' });
+    expect(mon).toMatchObject({ equipBonus: 500, debuffPenalty: 2000, guardianStar: 'Sun' });
+    expect(getEffectiveStats(state, mon)).toMatchObject({ atk: 1500, def: 1000 });
+    expect(state.beats.at(-1)?.event).toMatchObject({ kind: 'stats', delta: -1500 });
+    state.players[0].magicTraps[0] = set(655);
+    activateSetSpell(state, 0, 0);
+    expect(getEffectiveStats(state, mon).atk).toBe(3500);
+  });
+
+  it('catches a set equip but leaves earlier fusions and incompatible attempts alone', () => {
+    const state = ready(689);
+    const me = state.players[0];
+    me.monsters[0] = makeMonster(1);
+    me.magicTraps[0] = set(318);
+    me.magicTraps[1] = set(301);
+    me.magicTraps[2] = set(657);
+    expect(() => activateSetSpell(state, 0, 1)).toThrow();
+    activateSetSpell(state, 0, 0);
+    expect(me.monsters[0]?.cardId).toBe(380);
+    expect(state.players[1].graveyard).toEqual([]);
+    activateSetSpell(state, 0, 2);
+    expect(getEffectiveStats(state, me.monsters[0]!).atk).toBe(3500);
+    expect(state.players[1].graveyard).toEqual([689]);
+  });
+
+  it('ignores equipment lost to a later fusion and reverses equipment on its result', () => {
+    for (const after of [false, true]) {
+      const state = ready(689);
+      state.players[0].hand = [657, 4, 16, ...(after ? [657] : [])];
+      playFromHand(state, 0, { handIndices: state.players[0].hand.map((_, i) => i), mode: 'atk' });
+      expect(state.players[1].graveyard).toEqual(after ? [689] : []);
+      expect(getEffectiveStats(state, state.players[0].monsters[0]!).atk).toBe(after ? 1400 : 2400);
+    }
+  });
+
+  it.each([[349, 500], [669, 1000]])('also reverses spell %i once for the whole row', (id, amount) => {
+    const state = ready(689, 689);
+    state.players[1].monsters[0] = makeMonster(4);
+    state.players[1].monsters[3] = makeMonster(4, { faceUp: false });
+    state.players[0].magicTraps[0] = set(id);
+    activateSetSpell(state, 0, 0);
+    for (const slot of [0, 3]) expect(state.players[1].monsters[slot]?.equipBonus).toBe(amount);
+    expect(state.players[1].graveyard).toEqual([689]);
+  });
+
+  it.each([[343, 50], [344, 100], [345, 200], [346, 500], [347, 1000]])('Goblin Fan reflects %i only once', (id, amount) => {
+    const state = ready(688, 687, 687);
+    state.players[0].hand = [id];
+    state.players[0].magicTraps[0] = set(687);
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+    expect(state.players.map((p) => p.lp)).toEqual([8000 - amount, 8000]);
+    expect(state.players[1].graveyard).toEqual([687]);
+    expect(state.players[0].magicTraps[0]).toEqual(set(687));
+  });
+
+  it.each([[338, 200], [339, 500], [340, 1000], [341, 2000], [342, 5000]])('Simochi converts all of %i even at full LP', (id, amount) => {
+    const state = ready(687, 688, 688);
+    state.players[0].magicTraps[0] = set(id);
+    activateSetSpell(state, 0, 0);
+    expect(state.players.map((p) => p.lp)).toEqual([8000 - amount, 8000]);
+    expect(state.players[1].graveyard).toEqual([688]);
+  });
+
+  it.each([[687, 346], [688, 342]])('can lose to your own spell with trap %i', (trap, spell) => {
+    const state = ready(trap);
+    state.players[0].lp = 500;
+    state.players[0].hand = [spell];
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+    expect(state.winnerSeat).toBe(1);
+    expect(state.beats.map(({ event }) => event.kind)).toEqual(['pick', 'spell', 'trap', 'lp', 'end']);
+  });
+
+  it.each([[681, 500], [682, 1000], [683, 1500], [684, 2000], [685, 3000], [686, 9999]])(
+    'fires the narrowest eligible trap at the exact limit of %i', (id, limit) => {
+      for (const power of [limit, limit + 1]) {
+        const state = ready(686, id, 690);
+        state.playedThisTurn = true;
+        state.players[0].monsters[0] = makeMonster(1, { equipBonus: power, debuffPenalty: 3000 });
+        attack(state, 0, 0, 'direct');
+        expect(state.players[1].graveyard).toEqual([power === limit ? id : 686]);
+        expect(state.players[0].monsters[0]).toBeNull();
+        expect(state.players[1].lp).toBe(8000);
+      }
+    }
+  );
+
+  it('consumes Fake Trap as a decoy without stopping combat or reflecting battle damage', () => {
+    const state = ready(690, 687, 688, 689);
+    state.playedThisTurn = true;
+    state.players[0].monsters[0] = makeMonster(1);
+    attack(state, 0, 0, 'direct');
+    expect(state.players[1].graveyard).toEqual([690]);
+    expect(state.players[1].lp).toBe(5000);
+  });
+});
+
 describe('Presentation beats', () => {
+  it('counts the real before and after powers on either side, respecting both stat limits', () => {
+    for (const defending of [true, false]) {
+      const state = makeDuel();
+      state.turnNumber = 2;
+      state.playedThisTurn = true;
+      state.players[0].monsters[0] = makeMonster(1, { guardianStar: defending ? 'Moon' : 'Sun', equipBonus: 6800 });
+      state.players[1].monsters[0] = makeMonster(4, {
+        guardianStar: defending ? 'Sun' : 'Moon', mode: 'def', debuffPenalty: 1000, faceUp: false,
+      });
+      attack(state, 0, 0, 0);
+      expect(state.beats.find(({ event }) => event.kind === 'clash')?.event).toMatchObject({
+        attackerBase: 9800, attackerPower: defending ? 9800 : 9999,
+        defenderBase: 0, defenderPower: defending ? 200 : 0,
+      });
+      expect(state.players.map((p) => p.lp)).toEqual([8000, 8000]);
+    }
+  });
+
+  it('sweeps just the opposing back row, including separated set cards and traps', () => {
+    const state = makeDuel();
+    state.players[1].monsters[1] = makeMonster(4);
+    for (const slot of [0, 3, 4]) state.players[1].magicTraps[slot] = { uid: String(slot), cardId: 689, faceUp: false };
+    state.players[0].magicTraps[0] = { uid: 'mine', cardId: 687, faceUp: false };
+    state.players[0].hand = [672];
+    playFromHand(state, 0, { handIndices: [0], mode: 'atk', faceUp: true });
+    expect(state.beats.at(-1)?.event).toEqual({
+      kind: 'destroy', targets: [0, 3, 4].map((slot) => ({ seat: 1, slot, zone: 'magicTraps' })),
+    });
+    expect(state.players[1].graveyard).toEqual([689, 689, 689]);
+    expect(state.players[0].magicTraps[0]?.cardId).toBe(687);
+    expect(state.players[1].monsters[1]?.cardId).toBe(4);
+  });
+
   it('tells which cards leave the hand, in the order they were chosen, before anything happens with them', () => {
     const state = makeDuel();
     state.players[0].hand = [330, 16, 330, 4, 330]; // Baby Dragon and Time Wizard
@@ -452,9 +643,48 @@ describe('Rejected and edge-case plays', () => {
     expect(timesOf400(RIVAL_LADDER.at(-1)!)).toBe(400);
   });
 
-  it('never deals a ritual whose tributes are not in the deck', () => {
+  it('keeps each ritual playable after adding bosses, with traps and direct damage in all decks', () => {
     for (const { id, cards } of STARTER_DECKS) {
-      for (const card of cards) for (const tribute of getRitual(card)?.tributes ?? []) expect(cards, id).toContain(tribute);
+      const player = { id, name: id, deckId: id };
+      const rival = createGame({ mode: 'ai', player0: player, player1: player }).players[1];
+      for (const deck of [cards, [...rival.hand, ...rival.deck]]) {
+        expect(deck.filter((c) => MAGIC_BURN_AMOUNTS[c]), id).toHaveLength(2);
+        expect(deck.some((c) => c >= 681 && c <= 686), id).toBe(true);
+        expect(deck.some((c) => [687, 688, 689].includes(c)), id).toBe(true);
+        const rituals = deck.flatMap((c) => getRitual(c) ?? []);
+        expect(rituals.length, id).toBeGreaterThan(0);
+        for (const { tributes } of rituals) {
+          const available = [...deck];
+          for (const cardId of tributes) {
+            const index = available.indexOf(cardId);
+            expect(index, id).toBeGreaterThanOrEqual(0);
+            available.splice(index, 1);
+          }
+        }
+      }
+    }
+  });
+
+  it('offers one or two distinct monsters above 3000 ATK by fusion or ritual, never preloaded', () => {
+    for (const { id, cards } of STARTER_DECKS) {
+      const strong = (card: number) => (getCard(card).atk ?? 0) > 3000;
+      expect(cards.some(strong), id).toBe(false);
+      const results = new Set<number>();
+      for (const [i, a] of cards.entries()) {
+        const ritual = getRitual(a);
+        if (ritual && strong(ritual.result)) results.add(ritual.result);
+        for (const [j, b] of cards.entries()) {
+          const pair = i === j ? null : lookupFusion(a, b);
+          if (!pair) continue;
+          if (strong(pair)) results.add(pair);
+          for (const [k, c] of cards.entries()) {
+            if (k === i || k === j) continue;
+            const chain = lookupFusion(pair, c);
+            if (chain && strong(chain)) results.add(chain);
+          }
+        }
+      }
+      expect([1, 2], id).toContain(results.size);
     }
   });
 

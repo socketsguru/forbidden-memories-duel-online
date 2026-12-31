@@ -9,10 +9,12 @@ export interface Point {
   y: number;
   w: number;
   h: number;
+  empty?: boolean;
 }
 
 interface Frame {
   ctx: CanvasRenderingContext2D;
+  calm: boolean;
   /** From 1, a spark, to 4, a catastrophe. */
   force: number;
   /** Milliseconds since the effect started. */
@@ -41,7 +43,7 @@ export const FX: Record<FxKind, FxTiming & { draw: (frame: Frame) => void }> = {
   vortex: { impactMs: 1150, stepMs: 110, tailMs: 1500, draw: drawVortex },
   fire: { impactMs: 640, stepMs: 0, tailMs: 1250, draw: drawFire },
   heal: { impactMs: 500, stepMs: 0, tailMs: 1000, draw: drawHeal },
-  wind: { impactMs: 700, stepMs: 260, tailMs: 1050, draw: drawWind },
+  wind: { impactMs: 370, stepMs: 210, tailMs: 720, draw: drawWind },
   curse: { impactMs: 350, stepMs: 230, tailMs: 750, draw: drawCurse },
   burst: { impactMs: 120, stepMs: 190, tailMs: 900, draw: drawBurst },
 };
@@ -334,90 +336,96 @@ function drawHeal({ ctx, force, time, total, targets, board, width, height }: Fr
   }
 }
 
-/** A feather standing on its quill: a curved shaft, a vane of barbs that splits here and there, and down at its foot. */
-function feather(ctx: CanvasRenderingContext2D, length: number): void {
-  const BARBS = 90;
-  const shaft = (n: number) => [Math.sin(n * 1.9) * length * 0.13, -n * length] as const;
+// Local coordinates run from the handle (0) to the tip (1). The vane bends as it touches the cards.
+function feather(ctx: CanvasRenderingContext2D, bend: number): void {
+  const shaft = (n: number) => [0.14 * Math.sin(n * 3.4) - bend * n * n, -n] as const;
   const rand = seeded(4);
   ctx.lineCap = 'round';
   for (const side of [-1, 1]) {
+    const silk = ctx.createLinearGradient(0, -0.1, 0, -1);
+    silk.addColorStop(0, '#838ad1');
+    silk.addColorStop(0.32, side < 0 ? '#87c4e4' : '#c8e4ff');
+    silk.addColorStop(0.75, side < 0 ? '#defff8' : '#fffce4');
+    silk.addColorStop(1, '#a4eeff');
     let split = 0;
-    for (let i = 0; i < BARBS; i++) {
-      const n = 0.12 + (i / BARBS) * 0.88;
+    for (let i = 0; i < 96; i++) {
+      const t = i / 96;
+      const n = 0.13 + 0.87 * t;
       const [x, y] = shaft(n);
-      if (rand() < 0.07) split = 0.35;
-      split *= 0.72;
-      const down = n < 0.3;
-      const wide = (side < 0 ? 0.15 : 0.095) * Math.min(1, (1 - n) * 3.2 + 0.12) * (down ? 0.75 + rand() * 0.5 : 1);
-      const reach = length * wide * (1 - split);
-      const lift = reach * (down ? 0.5 + rand() * 0.8 : 1.25);
-      const shade = 214 + Math.round(rand() * 34);
-      ctx.strokeStyle = `rgba(${shade},${shade + 5},255,${down ? 0.4 : 0.72})`;
-      ctx.lineWidth = length * (down ? 0.006 : 0.011);
+      if (rand() < 0.055) split = 0.45;
+      split *= 0.77;
+      const width = (side < 0 ? 0.2 : 0.15) * Math.sin(Math.PI * t) ** 0.65 * (1 - split);
+      const lift = Math.min(width * (0.62 + 0.6 * t), (1 - n) * 0.86);
+      const [edge] = shaft(n + lift);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + side * reach * 0.75, y - lift * 0.2, x + side * reach, y - lift);
+      ctx.quadraticCurveTo(x + side * width * 0.67, y - lift * 0.05, edge + side * width, y - lift);
+      ctx.strokeStyle = silk;
+      ctx.lineWidth = 0.015;
+      ctx.stroke();
+      ctx.strokeStyle = i % 3 ? 'rgba(23,64,126,0.2)' : 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 0.003;
       ctx.stroke();
     }
   }
-  ctx.strokeStyle = 'rgba(255,250,232,0.95)';
-  for (let i = 0; i < 12; i++) {
-    ctx.lineWidth = length * 0.018 * (1 - i / 13);
+  for (let i = 0; i < 24; i++) {
     ctx.beginPath();
-    ctx.moveTo(...shaft(i / 12 - 0.06));
-    ctx.lineTo(...shaft((i + 1) / 12 - 0.06));
+    ctx.moveTo(...shaft(i / 24));
+    ctx.lineTo(...shaft((i + 1) / 24));
+    ctx.strokeStyle = i < 4 ? '#ffcf64' : '#fffef4';
+    ctx.lineWidth = 0.024 * (1 - i / 25);
     ctx.stroke();
   }
 }
 
-/** One feather floats over the row on a breath of air, and whatever it brushes blows away as dust. */
-function drawWind({ ctx, time, total, targets, sinceHit, width }: Frame): void {
-  const [first] = targets;
+/** The broad part of the feather makes contact on the same clock that kicks each card off the table. */
+function drawWind({ ctx, time, total, targets, sinceHit, calm }: Frame): void {
+  const first = targets[0];
   const last = targets[targets.length - 1];
   const direction = last.x < first.x ? -1 : 1;
-  const fade = clamp01(time / 350) * clamp01((total - time) / 500);
-  const rand = seeded(8);
-
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 9; i++) {
-    const length = width * (0.1 + rand() * 0.14);
-    const x = first.x + direction * ((time - 500) * (0.28 + rand() * 0.2) - rand() * width * 0.4);
-    const y = first.y + (rand() - 0.5) * first.h * 1.9;
-    const sway = Math.sin(time / 420 + i) * first.h * 0.12;
-    ctx.strokeStyle = `rgba(230,245,255,${fade * (0.07 + rand() * 0.12)})`;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x - direction * length * 0.5, y + sway, x - direction * length, y - sway * 0.4);
-    ctx.stroke();
-  }
+  const across = sinceHit[0] / FX.wind.stepMs;
+  const pitch = targets.length > 1 ? (last.x - first.x) / (targets.length - 1) : first.w * 1.6;
+  const progress = clamp01(across / Math.max(1, targets.length - 1));
+  const lift = clamp01(Math.max(-sinceHit[0], sinceHit[targets.length - 1]) / 350);
+  const length = Math.max(first.w, first.h) * 2.35;
+  const fade = clamp01(time / 200) * clamp01((total - time - 200) / 340);
 
   targets.forEach((target, i) => {
-    const k = sinceHit[i] / 950;
-    if (k <= 0 || k >= 1) return;
-    const grains = seeded(i + 3);
-    for (let grain = 0; grain < 34; grain++) {
-      const drift = k * (0.4 + grains()) * target.w;
-      const x = target.x + (grains() - 0.5) * target.w + direction * drift;
-      const y = target.y + (grains() - 0.5) * target.h - k * k * target.h * (0.2 + grains() * 0.5);
-      ctx.fillStyle = `rgba(255,${238 + grains() * 16},${205 + grains() * 40},${(1 - k) * 0.75})`;
+    const k = sinceHit[i] / 600;
+    if (k < 0 || k > 1 || target.empty) return;
+    glow(ctx, target.x, target.y, target.w * 1.2, '117,232,255', (1 - k) ** 3);
+    if (calm) return;
+    const rand = seeded(i + 3);
+    for (let j = 0; j < 22; j++) {
+      const x = target.x + direction * target.w * ((rand() - 0.5) + k * (1 + rand() * 2));
+      const y = target.y + target.h * (rand() - 0.5 - k * (0.3 + rand()) + 0.5 * k * k);
+      ctx.fillStyle = j % 3 ? `rgba(200,252,255,${1 - k})` : `rgba(255,216,129,${1 - k})`;
       ctx.beginPath();
-      ctx.arc(x, y, 0.6 + grains() * 1.6, 0, TAU);
+      ctx.ellipse(x, y, 0.012 * length, 0.004 * length, j + k * 4, 0, TAU);
       ctx.fill();
     }
   });
 
-  // It passes over each card right when that card is hit
-  const pace = targets.length > 1 ? (last.x - first.x) / (sinceHit[0] - sinceHit[targets.length - 1]) : direction * first.w * 0.0035;
-  const length = first.h * 0.95;
+  if (fade <= 0) return;
+  const x = calm ? (first.x + last.x) / 2 : first.x + pitch * across;
+  const y = first.y + (last.y - first.y) * progress;
+  const press = calm ? 0 : 1 - lift * lift;
   ctx.save();
   ctx.globalAlpha = fade;
-  ctx.translate(first.x + sinceHit[0] * pace - direction * length * 0.45, first.y + first.h * 0.1 + Math.sin(time / 330) * first.h * 0.1);
-  ctx.rotate(direction * (0.95 + Math.sin(time / 380) * 0.22));
-  ctx.shadowColor = 'rgba(0,0,0,0.35)';
-  ctx.shadowBlur = 5;
-  ctx.shadowOffsetY = first.h * 0.12;
-  feather(ctx, length);
+  ctx.translate(x, y - length * (1 - press) * 0.12);
+  ctx.scale(direction * length, length);
+  ctx.rotate(calm ? -0.35 : -0.78 + 0.45 * progress + 0.32 * lift);
+  ctx.translate(-0.02, 0.68);
+  ctx.shadowColor = 'rgba(0,12,35,0.5)';
+  ctx.shadowOffsetY = length * 0.045;
+  ctx.shadowBlur = length * 0.03;
+  // One soft shadow for the whole plume, independent of the number of barbs.
+  ctx.fillStyle = '#9ec2dc';
+  ctx.beginPath();
+  ctx.ellipse(0.045, -0.54, 0.1, 0.32, 0.13, 0, TAU);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  feather(ctx, 0.14 * press);
   ctx.restore();
 }
 

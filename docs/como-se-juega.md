@@ -60,7 +60,7 @@ Cuando hay que señalar a alguien, el tablero se oscurece y la luz dice qué hac
 | Contra defensa, y empatan | No pasa nada |
 | El rival no tiene monstruos | Ataque directo: pierde todo tu ataque |
 
-- **Estrella guardiana:** la que tiene ventaja suma 500 en esa pelea.
+- **La estrella guardiana con ventaja** suma 500 al poder del monstruo durante esa pelea. Antes del golpe verás subir su ATK o su DEF. Los puntos de vida cambian al resolver el daño.
 - **La estrella siempre se ve,** también en los monstruos boca abajo del rival. Es la única pista de qué esconde.
 - **Terreno:** suma 500 a los tipos que favorece y resta 500 a los que castiga.
 

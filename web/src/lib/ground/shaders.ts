@@ -60,6 +60,16 @@ in vec2 corner;
 out vec2 at;
 void main() { at = corner * 0.5 + 0.5; gl_Position = vec4(corner, 0.0, 1.0); }`;
 
+/** A short wave centred under the attacking card. The timer stops at 1. */
+const WAKE = `
+uniform vec2 wake;
+float passing(vec2 p) {
+  if (wake.y >= 1.0) return 0.0;
+  float d = distance(p, vec2(wake.x, 0.0)) - max(0.0, wake.y - 0.18) * 2.65;
+  float fade = smoothstep(0.1, 0.38, wake.y) * (1.0 - smoothstep(0.45, 1.0, wake.y));
+  return fade * (1.0 - smoothstep(0.0, 0.38, abs(d)));
+}`;
+
 /**
  * Draws the height of the ground seen from above. Lengths are measured in cards: 1 is the height of a card.
  * It writes the height, what the ground is made of, and the mist or foam over it.
@@ -74,6 +84,7 @@ uniform vec3 rows;
 uniform float seconds;
 ${NOISE}
 ${PHOTO}
+${WAKE}
 float box(vec2 p, vec2 half_) {
   vec2 d = abs(p) - half_;
   return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
@@ -103,26 +114,27 @@ void main() {
     // Three carved lozenges, like the ones in the middle of the original table
     float x = p.x - clamp(round(p.x / 1.3), -1.0, 1.0) * 1.3;
     float lozenge = abs(x) / 0.56 + abs(p.y) / 0.27;
-    float carved = smoothstep(1.0, 0.9, lozenge);
-    float ring = smoothstep(0.74, 0.7, lozenge) * smoothstep(0.52, 0.56, lozenge);
-    h = mix(h, 0.13 - 0.045 * ring + 0.05 * smoothstep(0.34, 0.24, lozenge), carved);
+    float carved = 1.0 - smoothstep(0.9, 1.0, lozenge);
+    float ring = (1.0 - smoothstep(0.7, 0.74, lozenge)) * smoothstep(0.52, 0.56, lozenge);
+    h = mix(h, 0.14 - 0.06 * ring + 0.07 * (1.0 - smoothstep(0.24, 0.34, lozenge)), carved);
     matter = carved;
   } else if (kind == 1) {
-    h = amp * (0.02 + 0.2 * fbm(p * 1.5)) + 0.03 * fbm(p * 7.0);
+    h = amp * (0.025 + 0.31 * fbm(p * 1.5)) + 0.04 * fbm(p * 7.0);
     matter = fbm(p * 2.2 + 4.0);
   } else if (kind == 2) {
     float bed = fbm(p * 1.15 + vec2(3.1, 8.4));
     float mesa = smoothstep(0.47, 0.51, bed) * 0.5 + smoothstep(0.54, 0.58, bed) * 0.3 + smoothstep(0.62, 0.66, bed) * 0.2;
     float dune = 1.0 - abs(sin(p.y * 7.0 + p.x * 1.3 + 3.5 * fbm(p * 1.4)));
-    h = amp * 0.46 * mesa + 0.035 * dune * (1.0 - mesa) + 0.02 * fbm(p * 8.0);
+    h = amp * 0.54 * mesa + 0.06 * dune * (1.0 - mesa) + 0.025 * fbm(p * 8.0);
     matter = mesa * room;
   } else if (kind == 3) {
     float ridge = 1.0 - abs(2.0 * fbm(p * 1.25 + vec2(5.2, 1.3)) - 0.95);
     ridge *= ridge * ridge;
-    h = amp * (0.62 * ridge + 0.1 * fbm(p * 5.0)) + 0.03 * fbm(p * 6.0);
+    float crags = 1.0 - abs(2.0 * fbm(p * 5.0) - 1.0);
+    h = amp * (0.7 * ridge + 0.14 * crags * crags) + 0.035 * fbm(p * 6.0);
     matter = amp * ridge;
   } else if (kind == 4) {
-    h = amp * (0.03 + 0.36 * smoothstep(0.3, 0.7, fbm(p * 1.0 + 2.0))) + 0.015 * fbm(p * 9.0);
+    h = amp * (0.03 + 0.39 * smoothstep(0.3, 0.7, fbm(p * 1.0 + 2.0))) + 0.02 * fbm(p * 9.0);
     matter = fbm(p * 1.8);
   } else if (kind == 5) {
     vec2 q = p + 0.35 * vec2(fbm(p * 1.1 + seconds * 0.05), fbm(p * 1.1 + 9.0));
@@ -130,12 +142,13 @@ void main() {
     float cross_ = wave(q, vec2(-0.62, 0.78), 0.6, 1.9, 2.0);
     float chop = fbm(q * 4.5 + vec2(seconds * 0.32, -seconds * 0.24));
     h = mix(0.3, 1.0, amp) * (0.15 * swell + 0.07 * cross_ + 0.07 * chop);
+    h += 0.065 * passing(p) * room;
     veil = smoothstep(0.62, 1.0, swell * 0.75 + chop * 0.45) * amp;
     matter = 1.0;
   } else {
     float rock = fbm(p * 1.7 + 6.0);
-    float crack = smoothstep(0.035, 0.0, abs(fbm(p * 1.3 + 1.7) - 0.47));
-    h = amp * 0.3 * smoothstep(0.35, 0.8, rock) + 0.03 * fbm(p * 7.0) - 0.05 * crack * room;
+    float crack = 1.0 - smoothstep(0.0, 0.035, abs(fbm(p * 1.3 + 1.7) - 0.47));
+    h = amp * 0.39 * smoothstep(0.35, 0.8, rock) + 0.03 * fbm(p * 7.0) - 0.08 * crack * room;
     matter = crack;
     veil = smoothstep(0.42, 0.8, fbm(p * 0.8 + vec2(seconds * 0.09, seconds * 0.03) + 0.7 * fbm(p * 1.7 - seconds * 0.06)));
   }
@@ -253,6 +266,7 @@ ${PHOTO}
 ${FILM}
 ${LIGHT}
 ${GROWTH}
+${WAKE}
 void main() {
   vec2 p = (uv - 0.5) * size;
   if (wall > 0) {
@@ -286,30 +300,44 @@ void main() {
   float grain = fbm(p * 14.0);
   float rough = 0.85;
   vec3 glow = vec3(0);
+  float pulse = passing(p) * room;
+  float sunlight = 1.0;
 
   if (kind == 0) {
     color *= vec3(1.55, 1.27, 0.96) * (0.8 + 0.4 * noise(p * 1.3));
     vec3 gold = vec3(0.42, 0.23, 0.06) * (0.5 + 0.75 * grain);
     color = mix(color, gold, matter * 0.9);
+    glow = gold * matter * pulse * 1.4;
     lean *= 1.0 - 0.75 * matter;
     rough = mix(0.62, 0.38, matter);
   } else if (kind == 1) {
     color *= mix(vec3(0.62, 0.7, 0.45), vec3(1.0, 1.02, 0.75), matter);
+    // Moving gaps in the canopy throw pools of light between the trunks.
+    vec2 leaves = p * 4.0 + vec2(seconds * 0.16, sin(seconds * 0.7 + p.y) * 0.15);
+    sunlight = 0.78 + 0.38 * smoothstep(0.42, 0.72, noise(leaves) + 0.21 * grain);
   } else if (kind == 2) {
     float band = 0.5 + 0.5 * sin(h * 80.0 + grain * 3.0);
     vec3 cliff = color * mix(vec3(0.42, 0.27, 0.2), vec3(0.85, 0.58, 0.42), band);
     color = mix(color * vec3(0.8, 0.72, 0.62), cliff, smoothstep(0.06, 0.2, h - 0.05));
+    // Sand drifts low across the hollows rather than over the mesas.
+    vec2 wind = vec2(p.x * 1.7 - seconds * 0.4, p.y * 11.0 + p.x + 1.8 * h);
+    float dust = smoothstep(0.58, 0.94, noise(wind) + grain * 0.14);
+    glow = vec3(0.26, 0.14, 0.06) * (dust + pulse) * (1.0 - matter) * room;
   } else if (kind == 3) {
     float grey = dot(color, vec3(0.3, 0.5, 0.2));
     color = mix(color, vec3(grey) * vec3(1.0, 0.96, 0.95), 0.6) * 1.05;
     color = mix(color * vec3(0.7, 0.72, 0.52), color, smoothstep(0.08, 0.22, h));
     // Snow rests on the flat heights, and in the cracks of the rock before anywhere else
-    float snow = smoothstep(0.3, 0.4, h + 0.16 * (grain - 0.5) - 0.12 * (grit - 0.5)) * smoothstep(0.5, 0.22, steep);
+    float snow = smoothstep(0.3, 0.4, h + 0.16 * (grain - 0.5) - 0.12 * (grit - 0.5)) * (1.0 - smoothstep(0.22, 0.5, steep));
+    float cloud = noise(p * 0.83 + vec2(-0.11, 0.04) * seconds);
+    sunlight = 1.0 - 0.28 * smoothstep(0.35, 0.8, cloud);
+    glow = vec3(0.27, 0.33, 0.42) * (pulse * snow + 0.23 * cloud * room * (1.0 - snow));
     color = mix(color, vec3(0.8, 0.84, 0.92), snow);
     lean *= 1.0 - 0.7 * snow;
     rough = mix(0.8, 0.5, snow);
   } else if (kind == 4) {
     color *= mix(vec3(0.6, 1.15, 0.9), vec3(0.95, 1.4, 1.0), matter);
+    sunlight = 0.95 + 0.09 * sin(seconds * 1.6 + p.x * 1.7 + p.y * 0.9);
   } else if (kind == 5) {
     // Small ripples the net of heights is too coarse to hold
     vec2 q = p * 9.0 + vec2(seconds * 0.5, -seconds * 0.35);
@@ -320,17 +348,21 @@ void main() {
     // The sand of the bottom, seen through the water, which takes the red away first
     vec3 bed = photo(picture, p + slope * 0.12, turns(p, 1)).rgb * 1.6;
     float deep = 0.32 + 0.55 * smoothstep(0.35, 0.65, noise(p * 0.7 + 5.0)) + h * 1.4;
+    // Flecks of refracted light contract where waves cross in the shallows.
+    float rays = abs(noise(q * 0.57 + slope * 0.42) - 0.5);
+    bed *= 1.0 + (1.0 - smoothstep(0.0, 0.085, rays)) * 0.44 * room;
+    veil += 0.38 * pulse;
     color = bed * exp(-deep * vec3(4.6, 1.35, 0.95)) + vec3(0.0, 0.035, 0.06) + vec3(0.0, 0.16, 0.15) * smoothstep(0.1, 0.3, h);
     rough = 0.16;
   } else {
     color = (color * vec3(2.6, 1.9, 3.4) + 0.012) * (0.7 + 0.6 * grain);
-    float ember = matter * (0.7 + 0.3 * sin(seconds * 1.7 + p.x * 2.0));
+    float ember = matter * (0.7 + 0.3 * sin(seconds * 1.7 + p.x * 2.0) + 0.35 * pulse);
     glow = vec3(0.9, 0.16, 2.2) * ember * ember * 2.4;
     rough = 0.42;
   }
 
   vec3 normal = normalize(vec3(-slope * 0.9 + lean * (kind == 0 ? 0.8 : 1.0), 1.0));
-  float lit = shadow(heights, uv, size, h) * (1.0 - 0.85 * thrown(shade, uv, size));
+  float lit = sunlight * shadow(heights, uv, size, h) * (1.0 - 0.85 * thrown(shade, uv, size));
   float open_ = openness(heights, uv, size, h) * (1.0 - 0.45 * texture(shade, uv).r);
   vec3 sky = SKIES[kind] * mix(0.55, 1.0, normal.z) * open_;
   vec3 seen = color * (sky + SUNS[kind] * max(dot(normal, sun), 0.0) * lit);
@@ -360,6 +392,7 @@ uniform float unit, seconds, sway;
 out vec3 color, facing, local, spot;
 ${CAMERA}
 ${GROWTH}
+${WAKE}
 void main() {
   float s = sin(place.w), c = cos(place.w);
   mat2 turn = mat2(c, s, -s, c);
@@ -367,9 +400,12 @@ void main() {
   float rise = grown(foot, size);
   vec3 p = vec3(turn * corner.xy, corner.z) * place.z * rise;
   float gust = sin(seconds * 1.6 + foot.x * 1.7 + foot.y * 0.9) + 0.4 * sin(seconds * 3.7 + foot.x * 5.0);
-  p.xy += vec2(0.9, 0.35) * gust * sway * corner.z * corner.z * place.z;
+  vec2 breeze = vec2(0.9, 0.35) * gust;
+  if (sway > 0.0) breeze += 2.6 * passing(foot) * normalize(foot - vec2(wake.x, 0.0) + vec2(0.001));
+  p.xy += breeze * sway * corner.z * corner.z * place.z;
   float ground = texture(heights, foot / size + 0.5).r * rise;
-  facing = vec3(turn * normal.xy, normal.z);
+  vec2 side = turn * normal.xy;
+  facing = vec3(side, normal.z - 2.0 * corner.z * sway * dot(side, breeze));
   color = paint * tint;
   local = corner;
   spot = vec3(foot, ground) + p;

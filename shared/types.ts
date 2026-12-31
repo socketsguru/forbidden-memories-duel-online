@@ -89,6 +89,8 @@ export interface CombinationStep {
   bonusDelta: number;
   /** Everything its equip cards add up to after this step. */
   equipBonus: number;
+  /** Existing penalties and any equipment reversed in this play. */
+  debuffPenalty?: number;
 }
 
 export interface SlotRef {
@@ -119,6 +121,9 @@ export interface ClashEvent {
   defenderCard: number | null;
   attackerPower: number;
   defenderPower: number;
+  /** Actual displayed values before the star, including the 0 and 9999 limits. */
+  attackerBase: number;
+  defenderBase: number;
   defenderMode: BattleMode | null;
   /** Guardian Star that granted +500 in this battle, if any. */
   attackerStar: string | null;

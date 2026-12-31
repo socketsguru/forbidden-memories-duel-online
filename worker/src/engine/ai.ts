@@ -37,7 +37,7 @@ interface CandidatePlay {
 }
 
 function visiblePower(state: GameState, slot: MonsterSlot, starBonus = 0): number {
-  if (!slot.faceUp) return HIDDEN_POWER_GUESS;
+  if (!slot.faceUp) return HIDDEN_POWER_GUESS + starBonus;
   const stats = getEffectiveStats(state, slot, starBonus);
   return slot.mode === 'atk' ? stats.atk : stats.def;
 }
@@ -50,7 +50,8 @@ function starEdge(mine: MonsterSlot, foe: MonsterSlot): number {
 
 /** How much a monster of the AI would win a battle by; negative when it would lose. */
 function battleMargin(state: GameState, mine: MonsterSlot, foe: MonsterSlot): number {
-  return getEffectiveStats(state, mine).atk + starEdge(mine, foe) - visiblePower(state, foe);
+  const edge = starEdge(mine, foe);
+  return getEffectiveStats(state, mine, Math.max(0, edge)).atk - visiblePower(state, foe, Math.max(0, -edge));
 }
 
 /** Every way to line up to `max` cards of a hand, in order. */

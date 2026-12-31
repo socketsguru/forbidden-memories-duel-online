@@ -14,7 +14,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Seto Kaiba',
     color: '#38bdf8',
     coverCardId: 555,
-    bosses: [380, 380, 1, 1, 657], // Blue-eyes Ultimate Dragon twice, two more Blue-eyes, Megamorph
+    bosses: [380, 380, 1, 1, 657, 657, 315], // Two Ultimate Dragons, two Blue-eyes, two Megamorphs, Dragon Treasure
     cards: [
       ...repeat(1, 1), // Blue-eyes White Dragon
       ...repeat(82, 1), // Red-eyes B. Dragon
@@ -26,8 +26,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(4, 2), // Baby Dragon
       ...repeat(7, 2), // Winged Dragon #1
       ...repeat(39, 2), // Curse of Dragon
-      ...repeat(31, 3), // Koumori Dragon
-      ...repeat(200, 2), // Petit Dragon
+      ...repeat(31, 2), // Koumori Dragon
+      ...repeat(200, 1), // Petit Dragon
       ...repeat(425, 1), // Thunder Dragon (+ any dragon -> Twin-headed Thunder Dragon)
       ...repeat(16, 2), // Time Wizard (+ any dragon -> Thousand Dragon)
       ...repeat(315, 2), // Dragon Treasure
@@ -38,7 +38,11 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(347, 1), // Tremendous Fire
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(685, 2), // Acid Trap Hole
-      ...repeat(561, 3), // Lesser Dragon
+      ...repeat(680, 1), // Curse of Tri-Horned Dragon
+      ...repeat(6, 1), // Feral Imp
+      ...repeat(47, 1), // Torike
+      ...repeat(689, 1), // Reverse Trap
+      ...repeat(343, 1), // Sparks
     ],
   },
   {
@@ -46,18 +50,18 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Weevil Underwood',
     color: '#4ade80',
     coverCardId: 56, // Larvae Moth
-    bosses: [67, 67, 67, 657], // Perfectly Ultimate Great Moth three times, Megamorph
+    bosses: [67, 67, 67], // Three Perfectly Ultimate Great Moths
     cards: [
       ...repeat(56, 3), // Larvae Moth (+ Cocoon of Evolution -> Great Moth)
       ...repeat(72, 3), // Cocoon of Evolution (+ Great Moth -> Perfectly Ultimate Great Moth)
-      ...repeat(50, 3), // Basic Insect
+      ...repeat(50, 2), // Basic Insect
       ...repeat(52, 3), // Hercules Beetle (+ Cocoon of Evolution -> Javelin Beetle)
       ...repeat(480, 3), // Kuwagata α
       ...repeat(533, 3), // Kwagar Hercules
       ...repeat(57, 2), // Great Moth
       ...repeat(305, 2), // Laser Cannon Armor
-      ...repeat(657, 1), // Megamorph
-      ...repeat(330, 3), // Forest
+      ...repeat(657, 2), // Megamorph
+      ...repeat(330, 2), // Forest
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(341, 1), // Soul of the Pure
@@ -65,7 +69,10 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(614, 2), // Hunter Spider
       ...repeat(55, 2), // Giant Flea
       ...repeat(342, 1), // Dian Keto the Cure Master
-      ...repeat(278, 3), // Petit Moth
+      ...repeat(696, 1), // Javelin Beetle Pact
+      ...repeat(344, 1), // Hinotama
+      ...repeat(346, 1), // Ookazi
+      ...repeat(688, 1), // Bad Reaction to Simochi
     ],
   },
   {
@@ -79,22 +86,27 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(81, 3), // Crawling Dragon #2 (+ Two-headed King Rex -> Bracchio-raidus)
       ...repeat(11, 3), // Sword Arm of Dragon
       ...repeat(79, 3), // Megazowler
-      ...repeat(80, 2), // Uraby
+      ...repeat(80, 1), // Uraby
       ...repeat(509, 1), // Bracchio-raidus
-      ...repeat(94, 3), // Crawling Dragon
-      ...repeat(9, 2), // Shadow Specter
+      ...repeat(94, 2), // Crawling Dragon
       ...repeat(425, 3), // Thunder Dragon (+ any big reptile -> Twin-headed Thunder Dragon)
       ...repeat(16, 2), // Time Wizard (+ any big reptile -> Thousand Dragon)
       ...repeat(326, 2), // Raise Body Heat
-      ...repeat(308, 1), // Beast Fangs
       ...repeat(657, 1), // Megamorph
-      ...repeat(331, 3), // Wasteland
+      ...repeat(331, 2), // Wasteland
       ...repeat(661, 1), // Crush Card
       ...repeat(337, 1), // Raigeki
       ...repeat(347, 1), // Tremendous Fire
       ...repeat(686, 2), // Widespread Ruin
-      ...repeat(684, 2), // Invisible Wire
+      ...repeat(684, 1), // Invisible Wire
       ...repeat(345, 1), // Final Flame
+      ...repeat(680, 1), // Curse of Tri-Horned Dragon
+      ...repeat(6, 1), // Feral Imp
+      ...repeat(47, 1), // Torike
+      ...repeat(571, 1), // B. Dragon Jungle King
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon
+      ...repeat(687, 1), // Goblin Fan
     ],
   },
   {
@@ -129,9 +141,10 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(685, 1), // Acid Trap Hole
       ...repeat(689, 1), // Reverse Trap
       ...repeat(526, 1), // Neck Hunter
-      ...repeat(281, 2), // Mystic Clown
       ...repeat(102, 1), // Mask of Darkness
       ...repeat(82, 1), // Red-eyes B. Dragon (+ Summoned Skull -> B. Skull Dragon)
+      ...repeat(346, 1), // Ookazi
+      ...repeat(343, 1), // Sparks
     ],
   },
   {
@@ -148,21 +161,24 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(441, 2), // Mech Bass
       ...repeat(542, 2), // Misairuzame
       ...repeat(700, 1), // Fortress Whale's Oath
-      ...repeat(89, 1), // Catapult Turtle
-      ...repeat(449, 2), // 30,000-Year White Turtle
       ...repeat(425, 3), // Thunder Dragon (+ any sea serpent -> Twin-headed Thunder Dragon)
       ...repeat(16, 1), // Time Wizard (+ any sea serpent -> Thousand Dragon)
       ...repeat(200, 1), // Petit Dragon (+ any sea creature -> Spike Seadra)
       ...repeat(328, 2), // Power of Kaishin
       ...repeat(657, 1), // Megamorph
-      ...repeat(334, 3), // Umi
+      ...repeat(334, 2), // Umi
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 1), // Swords of Revealing Light
       ...repeat(341, 2), // Soul of the Pure
       ...repeat(686, 2), // Widespread Ruin
-      ...repeat(684, 2), // Invisible Wire
+      ...repeat(684, 1), // Invisible Wire
       ...repeat(442, 1), // Aqua Dragon
       ...repeat(710, 1), // Crab Turtle
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon
+      ...repeat(344, 1), // Hinotama
+      ...repeat(345, 1), // Final Flame
+      ...repeat(688, 1), // Bad Reaction to Simochi
     ],
   },
   {
@@ -170,29 +186,34 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Joey Wheeler',
     color: '#facc15',
     coverCardId: 364, // Black Luster Soldier
-    bosses: [713, 713, 82, 657, 337], // Meteor B. Dragon twice, Red-eyes B. Dragon, Megamorph, Raigeki
+    bosses: [713, 713, 713, 82, 657, 337], // Three Meteor B. Dragons, Red-eyes B. Dragon, Megamorph, Raigeki
     cards: [
       ...repeat(15, 2), // Flame Swordsman
       ...repeat(38, 2), // Gaia the Fierce Knight (+ Curse of Dragon -> Gaia the Dragon Champion)
       ...repeat(78, 2), // Axe Raider
       ...repeat(127, 2), // Ansatsu
-      ...repeat(41, 3), // Celtic Guardian
+      ...repeat(41, 2), // Celtic Guardian
       ...repeat(4, 3), // Baby Dragon (+ any warrior -> Sword Arm of Dragon)
       ...repeat(425, 3), // Thunder Dragon (+ any dragon -> Twin-headed Thunder Dragon)
       ...repeat(16, 2), // Time Wizard (+ any dragon -> Thousand Dragon)
-      ...repeat(301, 2), // Legendary Sword
-      ...repeat(651, 2), // Kunai with Chain
+      ...repeat(301, 1), // Legendary Sword
+      ...repeat(651, 1), // Kunai with Chain
       ...repeat(654, 1), // Salamandra
       ...repeat(657, 1), // Megamorph
-      ...repeat(333, 3), // Sogen
+      ...repeat(333, 2), // Sogen
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 1), // Swords of Revealing Light
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
       ...repeat(670, 1), // Black Luster Ritual
-      ...repeat(27, 2), // Beaver Warrior
+      ...repeat(27, 1), // Beaver Warrior
       ...repeat(58, 1), // Kuriboh
       ...repeat(39, 3), // Curse of Dragon
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon
+      ...repeat(346, 1), // Ookazi
+      ...repeat(345, 1), // Final Flame
+      ...repeat(689, 1), // Reverse Trap
     ],
   },
   {
@@ -204,13 +225,11 @@ export const STARTER_DECKS: DeckDefinition[] = [
     cards: [
       ...repeat(90, 3), // Gyakutenno Megami
       ...repeat(582, 2), // Dark Witch
-      ...repeat(126, 3), // Orion the Battle King
-      ...repeat(109, 3), // Goddess with the Third Eye
-      ...repeat(592, 2), // Muse-A
+      ...repeat(126, 1), // Orion the Battle King
+      ...repeat(109, 2), // Goddess with the Third Eye
+      ...repeat(592, 1), // Muse-A
       ...repeat(429, 2), // Goddess of Whim
       ...repeat(608, 1), // Shining Friendship
-      ...repeat(198, 1), // Happy Lover
-      ...repeat(111, 1), // Doma The Angel of Silence
       ...repeat(489, 2), // Barrel Lily (+ any goddess -> Queen of Autumn Leaves)
       ...repeat(511, 1), // Bean Soldier
       ...repeat(638, 1), // Queen of Autumn Leaves
@@ -218,13 +237,20 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(74, 2), // Giant Soldier of Stone (+ any goddess -> Mystical Sand)
       ...repeat(312, 2), // Silver Bow and Arrow
       ...repeat(657, 2), // Megamorph
-      ...repeat(659, 2), // Winged Trumpeter
+      ...repeat(659, 1), // Winged Trumpeter
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(342, 1), // Dian Keto the Cure Master
       ...repeat(686, 1), // Widespread Ruin
-      ...repeat(684, 1), // Invisible Wire
-      ...repeat(208, 1), // Petit Angel
+      ...repeat(685, 1), // Acid Trap Hole
+      ...repeat(698, 1), // Cosmo Queen's Prayer
+      ...repeat(266, 1), // Princess of Tsurugi
+      ...repeat(635, 1), // Queen's Double
+      ...repeat(57, 1), // Great Moth
+      ...repeat(72, 1), // Cocoon of Evolution
+      ...repeat(343, 1), // Sparks
+      ...repeat(345, 1), // Final Flame
+      ...repeat(689, 1), // Reverse Trap
     ],
   },
   {
@@ -232,29 +258,32 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Bandit Keith',
     color: '#94a3b8',
     coverCardId: 438, // Metal Fish
-    bosses: [392, 657], // Metalzoa, Megamorph
+    bosses: [392, 657, 337], // Metalzoa, Megamorph, Raigeki
     cards: [
       ...repeat(407, 3), // Machine King
-      ...repeat(645, 3), // Royal Guard
+      ...repeat(645, 2), // Royal Guard
       ...repeat(409, 2), // Metal Dragon
-      ...repeat(415, 3), // Mechanicalchacer
+      ...repeat(415, 2), // Mechanicalchacer
       ...repeat(512, 3), // Cannon Soldier
       ...repeat(412, 3), // Giga-tech Wolf (+ Cannon Soldier -> Labyrinth Tank)
       ...repeat(425, 2), // Thunder Dragon (+ Metal Dragon -> Twin-headed Thunder Dragon)
-      ...repeat(325, 3), // Machine Conversion Factory
+      ...repeat(325, 2), // Machine Conversion Factory
       ...repeat(657, 1), // Megamorph
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(347, 2), // Tremendous Fire
       ...repeat(340, 1), // Goblin's Secret Remedy
       ...repeat(686, 3), // Widespread Ruin
-      ...repeat(685, 1), // Acid Trap Hole
       ...repeat(658, 2), // Metalmorph (+ Zoa -> Metalzoa)
       ...repeat(391, 1), // Zoa
-      ...repeat(684, 1), // Invisible Wire
-      ...repeat(124, 1), // Ancient Tool
       ...repeat(438, 1), // Metal Fish
-      ...repeat(305, 1), // Laser Cannon Armor
+      ...repeat(695, 1), // Puppet Ritual
+      ...repeat(166, 1), // Mysterious Puppeteer
+      ...repeat(405, 1), // Saber Slasher
+      ...repeat(416, 1), // Blocker
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon
+      ...repeat(689, 1), // Reverse Trap
     ],
   },
   {
@@ -266,25 +295,31 @@ export const STARTER_DECKS: DeckDefinition[] = [
     cards: [
       ...repeat(99, 3), // Pumpking the King of Ghosts
       ...repeat(97, 3), // Dragon Zombie (or any zombie + a small dragon)
-      ...repeat(368, 2), // Shadow Ghoul
-      ...repeat(96, 2), // Armored Zombie
-      ...repeat(98, 2), // Clown Zombie
-      ...repeat(30, 1), // Zombie Warrior
-      ...repeat(36, 1), // The Snake Hair
+      ...repeat(368, 1), // Shadow Ghoul
+      ...repeat(96, 1), // Armored Zombie
+      ...repeat(98, 1), // Clown Zombie
       ...repeat(200, 3), // Petit Dragon
       ...repeat(425, 3), // Thunder Dragon (+ Dragon Zombie -> Twin-headed Thunder Dragon)
       ...repeat(16, 2), // Time Wizard (+ Dragon Zombie -> Thousand Dragon)
       ...repeat(322, 1), // Violet Crystal
-      ...repeat(303, 2), // Dark Energy
+      ...repeat(303, 1), // Dark Energy
       ...repeat(657, 1), // Megamorph
-      ...repeat(331, 3), // Wasteland
+      ...repeat(331, 2), // Wasteland
       ...repeat(337, 1), // Raigeki
       ...repeat(336, 1), // Dark Hole
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(340, 1), // Goblin's Secret Remedy
       ...repeat(686, 3), // Widespread Ruin
-      ...repeat(684, 2), // Invisible Wire
       ...repeat(661, 1), // Crush Card
+      ...repeat(699, 1), // Revival of Skeleton Rider
+      ...repeat(146, 1), // Temple of Skulls
+      ...repeat(479, 1), // Cockroach Knight
+      ...repeat(485, 1), // Korogashi
+      ...repeat(22, 1), // Summoned Skull
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(345, 1), // Final Flame
+      ...repeat(347, 1), // Tremendous Fire
+      ...repeat(688, 1), // Bad Reaction to Simochi
     ],
   },
   {
@@ -297,17 +332,17 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(403, 1), // Leogun
       ...repeat(575, 1), // Ancient One of the Deep Forest
       ...repeat(487, 1), // Flower Wolf
-      ...repeat(68, 2), // Garoozis
+      ...repeat(68, 1), // Garoozis
       ...repeat(26, 2), // Battle Ox
-      ...repeat(91, 2), // Mystic Horseman
-      ...repeat(404, 2), // Tatsunootoshigo
+      ...repeat(91, 1), // Mystic Horseman
+      ...repeat(404, 1), // Tatsunootoshigo
       ...repeat(198, 3), // Happy Lover (+ any beast -> Garvas)
       ...repeat(33, 3), // Judge Man
       ...repeat(453, 3), // Millennium Golem (+ Judge Man -> Sengenjin)
       ...repeat(308, 2), // Beast Fangs
       ...repeat(319, 1), // Mystical Moon
       ...repeat(657, 1), // Megamorph
-      ...repeat(330, 3), // Forest
+      ...repeat(330, 2), // Forest
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(341, 1), // Soul of the Pure
@@ -316,9 +351,14 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(661, 1), // Crush Card
       ...repeat(318, 1), // Elegant Egotist
       ...repeat(571, 1), // B. Dragon Jungle King
-      ...repeat(163, 2), // Lisark
-      ...repeat(47, 1), // Torike
-      ...repeat(65, 1), // Silver Fang
+      ...repeat(673, 1), // War-lion Ritual
+      ...repeat(201, 1), // Frenzied Panda
+      ...repeat(483, 1), // Garvas
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon
+      ...repeat(345, 1), // Final Flame
+      ...repeat(346, 1), // Ookazi
+      ...repeat(687, 1), // Goblin Fan
     ],
   },
   {
@@ -332,23 +372,27 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(638, 3), // Queen of Autumn Leaves
       ...repeat(637, 3), // Trent
       ...repeat(511, 2), // Bean Soldier
-      ...repeat(567, 1), // Darkworld Thorns
       ...repeat(489, 1), // Barrel Lily
-      ...repeat(180, 3), // Arlownay
+      ...repeat(180, 1), // Arlownay
       ...repeat(429, 2), // Goddess of Whim (+ any plant -> Queen of Autumn Leaves)
-      ...repeat(310, 3), // Vile Germs
+      ...repeat(310, 2), // Vile Germs
       ...repeat(657, 1), // Megamorph
-      ...repeat(330, 3), // Forest
+      ...repeat(330, 2), // Forest
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(342, 1), // Dian Keto the Cure Master
       ...repeat(686, 3), // Widespread Ruin
-      ...repeat(571, 1), // B. Dragon Jungle King
+      ...repeat(571, 2), // B. Dragon Jungle King
       ...repeat(200, 1), // Petit Dragon (+ any plant -> B. Dragon Jungle King)
       ...repeat(266, 1), // Princess of Tsurugi
       ...repeat(318, 2), // Elegant Egotist (+ Queen of Autumn Leaves -> Cosmo Queen)
-      ...repeat(158, 1), // Man Eater
-      ...repeat(685, 2), // Acid Trap Hole
+      ...repeat(698, 1), // Cosmo Queen's Prayer
+      ...repeat(635, 1), // Queen's Double
+      ...repeat(57, 1), // Great Moth
+      ...repeat(72, 1), // Cocoon of Evolution
+      ...repeat(343, 1), // Sparks
+      ...repeat(347, 1), // Tremendous Fire
+      ...repeat(688, 1), // Bad Reaction to Simochi
     ],
   },
   {
@@ -356,7 +400,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Shadi',
     color: '#d6a77a',
     coverCardId: 453,
-    bosses: [374, 374, 657, 337], // Gate Guardian twice, Megamorph, Raigeki
+    bosses: [374, 374, 657], // Gate Guardian twice, Megamorph
     cards: [
       ...repeat(453, 3), // Millennium Golem
       ...repeat(426, 1), // Stone D.
@@ -365,20 +409,23 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(74, 3), // Giant Soldier of Stone
       ...repeat(200, 3), // Petit Dragon (+ a small rock -> Stone D.)
       ...repeat(425, 3), // Thunder Dragon (+ Stone D. -> Twin-headed Thunder Dragon)
-      ...repeat(2, 1), // Mystical Elf
       ...repeat(33, 2), // Judge Man (+ Millennium Golem -> Sengenjin)
-      ...repeat(62, 1), // Harpie Lady
-      ...repeat(517, 3), // Sand Stone
-      ...repeat(324, 2), // Invigoration
-      ...repeat(657, 1), // Megamorph
+      ...repeat(517, 1), // Sand Stone
+      ...repeat(324, 3), // Invigoration
       ...repeat(668, 1), // Bright Castle
-      ...repeat(331, 3), // Wasteland
+      ...repeat(331, 2), // Wasteland
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 2), // Swords of Revealing Light
       ...repeat(347, 1), // Tremendous Fire
       ...repeat(342, 1), // Dian Keto the Cure Master
       ...repeat(686, 2), // Widespread Ruin
-      ...repeat(684, 2), // Invisible Wire
+      ...repeat(684, 1), // Invisible Wire
+      ...repeat(667, 1), // Gate Guardian Ritual
+      ...repeat(371, 1), // Sanga of the Thunder
+      ...repeat(372, 1), // Kazejin
+      ...repeat(373, 1), // Suijin
+      ...repeat(689, 1), // Reverse Trap
+      ...repeat(344, 1), // Hinotama
     ],
   },
   {
@@ -389,26 +436,33 @@ export const STARTER_DECKS: DeckDefinition[] = [
     bosses: [386, 657, 337], // Harpie's Pet Dragon, Megamorph, Raigeki
     cards: [
       ...repeat(62, 3), // Harpie Lady
-      ...repeat(4, 2), // Baby Dragon (+ Harpie Lady -> Harpie's Pet Dragon)
+      ...repeat(4, 3), // Baby Dragon (+ Harpie Lady -> Harpie's Pet Dragon)
       ...repeat(425, 3), // Thunder Dragon (+ any dragon -> Twin-headed Thunder Dragon)
-      ...repeat(291, 2), // Fireyarou (+ any bird -> Crimson Sunbird)
-      ...repeat(521, 2), // Skullbird
-      ...repeat(577, 2), // Crow Goblin
-      ...repeat(464, 3), // Wing Eagle
+      ...repeat(291, 1), // Fireyarou (+ any bird -> Crimson Sunbird)
+      ...repeat(521, 1), // Skullbird
+      ...repeat(317, 1), // Cyber Shield
       ...repeat(522, 2), // Monstrous Bird
       ...repeat(467, 1), // Crimson Sunbird
       ...repeat(63, 1), // Harpie Lady Sisters
-      ...repeat(272, 3), // Mavelus
-      ...repeat(465, 2), // Punished Eagle
+      ...repeat(465, 1), // Punished Eagle
       ...repeat(318, 2), // Elegant Egotist
-      ...repeat(657, 1), // Megamorph
-      ...repeat(332, 3), // Mountain
+      ...repeat(657, 2), // Megamorph
+      ...repeat(332, 2), // Mountain
       ...repeat(337, 1), // Raigeki
       ...repeat(672, 1), // Harpie's Feather Duster
       ...repeat(348, 1), // Swords of Revealing Light
       ...repeat(686, 3), // Widespread Ruin
       ...repeat(16, 1), // Time Wizard
       ...repeat(636, 1), // Blue-winged Crown
+      ...repeat(666, 1), // Yamadron Ritual
+      ...repeat(29, 1), // Mountain Warrior
+      ...repeat(31, 1), // Koumori Dragon
+      ...repeat(101, 1), // Wings of Wicked Flame
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(712, 1), // Meteor Dragon
+      ...repeat(343, 1), // Sparks
+      ...repeat(347, 1), // Tremendous Fire
+      ...repeat(687, 1), // Goblin Fan
     ],
   },
   {
@@ -416,7 +470,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Arkana',
     color: '#818cf8',
     coverCardId: 42, // Illusionist Faceless Mage
-    bosses: [722, 35, 657], // Magician of Black Chaos, Dark Magician, Megamorph
+    bosses: [722, 35, 657, 337], // Magician of Black Chaos, Dark Magician, Megamorph, Raigeki
     cards: [
       // The five pieces of Exodia win the duel when they meet in the hand
       ...repeat(17, 1), // Right Leg of the Forbidden One
@@ -424,26 +478,33 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(19, 1), // Right Arm of the Forbidden One
       ...repeat(20, 1), // Left Arm of the Forbidden One
       ...repeat(21, 1), // Exodia the Forbidden
-      ...repeat(551, 3), // Dark Elf
-      ...repeat(532, 3), // Gemini Elf
+      ...repeat(551, 2), // Dark Elf
+      ...repeat(532, 2), // Gemini Elf
       ...repeat(707, 1), // Skull Knight
-      ...repeat(44, 2), // Rogue Doll
       ...repeat(42, 1), // Illusionist Faceless Mage
       ...repeat(387, 2), // Mystic Lamp (+ any spellcaster -> Lord of the Lamp)
       ...repeat(103, 2), // Job-Change Mirror (+ Lord of the Lamp -> Summoned Skull)
-      ...repeat(323, 2), // Book of Secret Arts
+      ...repeat(323, 1), // Book of Secret Arts
       ...repeat(657, 1), // Megamorph
-      ...repeat(335, 3), // Yami
+      ...repeat(335, 2), // Yami
       ...repeat(337, 1), // Raigeki
       ...repeat(336, 1), // Dark Hole
-      ...repeat(348, 2), // Swords of Revealing Light
+      ...repeat(348, 1), // Swords of Revealing Light
       ...repeat(342, 1), // Dian Keto the Cure Master
       ...repeat(669, 1), // Shadow Spell
-      ...repeat(686, 3), // Widespread Ruin
-      ...repeat(684, 1), // Invisible Wire
+      ...repeat(686, 2), // Widespread Ruin
       ...repeat(661, 1), // Crush Card
       ...repeat(4, 2), // Baby Dragon
       ...repeat(16, 2), // Time Wizard (+ Baby Dragon -> Thousand Dragon)
+      ...repeat(721, 1), // Dark Magic Ritual
+      ...repeat(7, 1), // Winged Dragon #1
+      ...repeat(35, 1), // Dark Magician
+      ...repeat(417, 1), // Blast Juggler
+      ...repeat(22, 1), // Summoned Skull
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(346, 1), // Ookazi
+      ...repeat(343, 1), // Sparks
+      ...repeat(689, 1), // Reverse Trap
     ],
   },
   {
@@ -467,17 +528,20 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(401, 1), // Ushi Oni
       ...repeat(6, 2), // Feral Imp
       ...repeat(25, 2), // Horn Imp
-      ...repeat(5, 2), // Ryu-kishin
-      ...repeat(48, 2), // Sangan
       ...repeat(303, 2), // Dark Energy
       ...repeat(657, 1), // Megamorph
-      ...repeat(335, 3), // Yami
+      ...repeat(335, 2), // Yami
       ...repeat(337, 1), // Raigeki
       ...repeat(336, 1), // Dark Hole
       ...repeat(348, 1), // Swords of Revealing Light
       ...repeat(669, 1), // Shadow Spell
       ...repeat(686, 3), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
+      ...repeat(671, 1), // Zera Ritual
+      ...repeat(82, 1), // Red-eyes B. Dragon
+      ...repeat(347, 1), // Tremendous Fire
+      ...repeat(344, 1), // Hinotama
+      ...repeat(688, 1), // Bad Reaction to Simochi
     ],
   },
 ];

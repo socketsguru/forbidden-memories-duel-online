@@ -15,7 +15,7 @@ import {
   isMonster,
   pickGuardianStar,
 } from '../../../shared/catalog';
-import { canJoin, resolveCombination } from '../../../shared/combination';
+import { canJoin, type CombinationResult, resolveCombination } from '../../../shared/combination';
 import { DECK_BY_ID } from '../../../shared/decks';
 import type {
   BattleMode,
@@ -131,7 +131,9 @@ function drawUpToHandSize(state: GameState, seat: Seat): boolean {
 
 /** The deck of a rival played by the machine: its first boss arrives in the first turns, never in the opening hand; the rest is pure luck. */
 function rivalDeck({ cards, bosses: [boss, ...allies] }: DeckDefinition): number[] {
-  const strength = (id: number) => (isMonster(id) && !EXODIA_IDS.some((piece) => piece === id) ? getCard(id).atk ?? 0 : Number.MAX_SAFE_INTEGER);
+  // Bosses must not displace the pieces needed to complete a ritual or Exodia.
+  const reserved = new Set<number>([...EXODIA_IDS, ...cards.flatMap((id) => getRitual(id)?.tributes ?? [])]);
+  const strength = (id: number) => (isMonster(id) && !reserved.has(id) ? getCard(id).atk ?? 0 : Number.MAX_SAFE_INTEGER);
   const weakestFirst = cards.slice().sort((a, b) => strength(a) - strength(b));
   const deck = shuffleCards([...weakestFirst.slice(1 + allies.length), ...allies]);
   // Cards are drawn from the end
@@ -205,6 +207,35 @@ function consumeTrap(state: GameState, seat: Seat, trapCardId: number): boolean 
   player.graveyard.push(trapCardId);
   emit(state, { kind: 'trap', seat, slot, cardId: trapCardId });
   return true;
+}
+
+/** One Reverse Trap covers the new equips that survive the chain, never earlier turns or a discarded monster. */
+function playCombination(state: GameState, seat: Seat, result: CombinationResult): void {
+  const { steps } = result;
+  if (!steps.length) return;
+  let first = steps.length;
+  while (first > 0 && ['equip', 'fail_keep_first'].includes(steps[first - 1].outcome)) first--;
+  const retained = steps.slice(first);
+  if (retained.some((step) => step.outcome === 'equip') && consumeTrap(state, other(seat), 689)) {
+    let reversed = 0;
+    for (const step of retained) {
+      reversed += step.bonusDelta;
+      if (step.outcome === 'equip') step.bonusDelta *= -1;
+      step.equipBonus -= reversed;
+      step.debuffPenalty = result.debuffPenalty + reversed;
+    }
+    result.equipBonus -= reversed;
+    result.debuffPenalty += reversed;
+  }
+  emit(state, { kind: 'combine', seat, steps });
+}
+
+function updateEquipment(state: GameState, seat: Seat, slot: number, { equipBonus, debuffPenalty }: CombinationResult): void {
+  const target = state.players[seat].monsters[slot]!;
+  const delta = equipBonus - target.equipBonus - (debuffPenalty - target.debuffPenalty);
+  target.equipBonus = equipBonus;
+  target.debuffPenalty = debuffPenalty;
+  emit(state, { kind: 'stats', targets: [{ seat, slot }], delta });
 }
 
 function findFirstEmptySlot<T>(arr: (T | null)[]): number {
@@ -487,13 +518,11 @@ export function playFromHand(state: GameState, seat: Seat, payload: PlayPayload)
   emit(state, { kind: 'pick', seat, handIndices: [...handIndices] });
   if (existing && keepsExisting) existing.faceUp = true;
   else if (existing) player.monsters[monsterSlot] = null;
-  if (result.steps.length > 0) emit(state, { kind: 'combine', seat, steps: result.steps });
+  playCombination(state, seat, result);
 
   if (isMonsterResult) {
     if (existing && keepsExisting) {
-      const delta = result.equipBonus - existing.equipBonus;
-      existing.equipBonus = result.equipBonus;
-      emit(state, { kind: 'stats', targets: [{ seat, slot: monsterSlot }], delta });
+      updateEquipment(state, seat, monsterSlot, result);
       return;
     }
     summonMonster(state, seat, monsterSlot, {
@@ -551,11 +580,9 @@ function joinMonster(state: GameState, seat: Seat, slot: number, cardId: number)
   player.graveyard.push(cardId);
   target.faceUp = true;
   if (result.fusedCount > 0) player.monsters[slot] = null;
-  emit(state, { kind: 'combine', seat, steps: result.steps });
+  playCombination(state, seat, result);
   if (result.fusedCount === 0) {
-    const delta = result.equipBonus - target.equipBonus;
-    target.equipBonus = result.equipBonus;
-    emit(state, { kind: 'stats', targets: [{ seat, slot }], delta });
+    updateEquipment(state, seat, slot, result);
     return;
   }
   summonMonster(state, seat, slot, {
@@ -632,6 +659,8 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
     }
   }
 
+  // A decoy reveals itself only if no real trap stopped the attack.
+  consumeTrap(state, oppSeat, 690);
   const clash: ClashEvent = {
     kind: 'clash',
     seat,
@@ -641,6 +670,8 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
     defenderCard: null,
     attackerPower: rawAtk,
     defenderPower: 0,
+    attackerBase: rawAtk,
+    defenderBase: 0,
     defenderMode: null,
     attackerStar: null,
     defenderStar: null,
@@ -671,6 +702,7 @@ export function attack(state: GameState, seat: Seat, attackerSlot: number, targe
   emit(state, {
     ...clash,
     defenderCard: defender.cardId,
+    defenderBase: getEffectiveStats(state, defender)[defender.mode],
     attackerPower,
     defenderPower,
     defenderMode: defender.mode,

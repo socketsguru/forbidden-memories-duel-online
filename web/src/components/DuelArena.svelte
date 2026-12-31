@@ -81,6 +81,7 @@
   /** Why the last tap could not do what the player wanted. */
   let notice = $state<string | null>(null);
   let viewedId = $state<number | null>(null);
+  let viewedMonster = $state.raw<SanitizedMonsterSlot | null>(null);
   /** Set when the card seen big is one of my hidden spells or traps. */
   let viewedSlot = $state<number | null>(null);
   let hoveredId = $state<number | null>(null);
@@ -455,7 +456,10 @@
       aiming = readySlots[0];
     } else if (readySlots.length > 1) explain(t.guide.chooseAttacker);
     else if (canAct && !playStep && me.remainingTurnsNoAttack > 0) explain(t.guide.sealed(me.remainingTurnsNoAttack));
-    else viewedId = opp.monsters[slot]?.cardId ?? null;
+    else {
+      viewedMonster = opp.monsters[slot];
+      viewedId = viewedMonster?.cardId ?? null;
+    }
   }
 
   // --- A hidden spell or trap opens big; tapping it there turns it over and activates it ---
@@ -473,6 +477,7 @@
 
   function closeViewer() {
     viewedId = viewedSlot = null;
+    viewedMonster = null;
   }
 
   function activateViewed() {
@@ -543,11 +548,17 @@
   const cellOf = (element: Element | null) => element?.closest<HTMLElement>('[data-cell]')?.dataset.cell;
   const cellUnder = (event: Event) => cellOf(event.target as Element);
 
+  function monsterAt(cell = '') {
+    const [zone, seat, slot] = cell.split('-');
+    return zone === 'monsters' ? view.players[Number(seat)].monsters[Number(slot)] : null;
+  }
+
   function viewCard(id: string | undefined, cell = ''): boolean {
     if (!id || director.busy) return false;
     clearTimeout(holdTimer);
     drag = null;
     viewedId = Number(id);
+    viewedMonster = monsterAt(cell);
     const [zone, seat, slot] = cell.split('-');
     viewedSlot = zone === 'magicTraps' && Number(seat) === view.yourSeat ? Number(slot) : null;
     return true;
@@ -760,6 +771,7 @@
   });
   /** The card the guide describes in one line. */
   const describedId = $derived(!hasSelection && !notice ? (hoveredId ?? cursorCard ?? guide.cardId ?? null) : (guide.cardId ?? null));
+  const describedMonster = $derived(!hasSelection && !notice ? monsterAt(hoveredId ? pointedCell : cursorCard ? cursor?.key : '') : null);
 
   /** Why the hidden card being read cannot be used. */
   const viewedHint = $derived.by(() => {
@@ -911,7 +923,9 @@
     {#if view.terrain !== 'normal'}
       <div class="field" title={describeTerrain(view.terrain)}><TerrainTypes terrain={view.terrain} stacked /></div>
     {/if}
-    {#if boardEl}<Ground board={boardEl} terrain={view.terrain} {turned} still={handUp} dim={choosing} />{/if}
+    {#if boardEl}
+      <Ground board={boardEl} terrain={view.terrain} {turned} charge={director.charge} still={handUp || !!director.scene} dim={choosing} />
+    {/if}
     <div class="board" class:turned class:sinking={director.fieldFx?.kind === 'vortex'} class:choosing class:windy={director.fieldFx?.kind === 'wind'} bind:this={boardEl}>
       <div class="lane">{#each opp.magicTraps as card, i}{@render magic(card, i, false)}{/each}</div>
       <div class="lane" data-cell="side-{oppSeat}">
@@ -950,7 +964,7 @@
       <div class="guide-text" aria-live="polite">
         <strong>{guide.title}{#if guide.waiting}<span class="dots"><i></i><i></i><i></i></span>{/if}</strong>
         {#if describedId !== null}
-          <span>{#if usesKeys && describedId === cursorCard}<kbd>{t.keys.viewCard}</kbd> {/if}<CardLine cardId={describedId} terrain={view.terrain} /></span>
+          <span>{#if usesKeys && describedId === cursorCard}<kbd>{t.keys.viewCard}</kbd> {/if}<CardLine cardId={describedId} terrain={view.terrain} monster={describedMonster} /></span>
         {:else if guide.detail}<span>{guide.detail}</span>{/if}
       </div>
 
@@ -1051,6 +1065,7 @@
   {#if viewedId !== null}
     <CardSheet
       cardId={viewedId}
+      monster={viewedMonster}
       terrain={view.terrain}
       hint={viewedHint}
       onActivate={canActivateViewed ? activateViewed : undefined}
@@ -1507,8 +1522,19 @@
   .field-card.dying .star-tag {
     opacity: 0;
   }
+  .windy {
+    --sweep: 1;
+  }
+  .windy.turned {
+    --sweep: -1;
+  }
   .windy .field-card.dying {
-    animation: dust 0.8s ease-in both;
+    transform-origin: 50% 80%;
+    animation: sweep-away 0.6s cubic-bezier(0.23, 0.68, 0.5, 1) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .windy .field-card.dying { animation: fade-out 0.3s both; }
+    @keyframes fade-out { to { opacity: 0; } }
   }
   .field-card.flip {
     animation: flip 0.48s ease-out both;
@@ -2113,8 +2139,11 @@
   @keyframes lock-on {
     from { opacity: 0.35; scale: 1.25; }
   }
-  @keyframes dust {
-    to { opacity: 0; filter: blur(5px) brightness(1.5); transform: translate3d(22%, -14%, 40px) rotate(7deg); }
+  @keyframes sweep-away {
+    0% { transform: translateZ(6px); }
+    22% { filter: brightness(1.65); transform: translate3d(calc(28% * var(--sweep)), -4%, 22px) rotateZ(calc(18deg * var(--sweep))) rotateX(-18deg); }
+    60% { opacity: 0.85; }
+    100% { opacity: 0; transform: translate3d(calc(200% * var(--sweep)), -48%, 68px) rotateZ(calc(94deg * var(--sweep))) rotateX(-62deg) scale(0.5); }
   }
   @keyframes dot {
     50% { opacity: 0.25; }

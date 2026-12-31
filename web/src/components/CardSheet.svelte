@@ -1,6 +1,6 @@
 <script lang="ts">
   import { computeStats, getCard } from '@shared/catalog';
-  import type { Terrain } from '@shared/types';
+  import type { SanitizedMonsterSlot, Terrain } from '@shared/types';
   import { cardKind, terrainsThatHelp } from '../lib/game-data';
   import { t } from '../lib/i18n';
   import { CATEGORY_ICONS } from '../lib/media';
@@ -13,12 +13,14 @@
   /** A card seen big with its sheet beside it, laid out like in the original game. */
   let {
     cardId,
+    monster,
     terrain,
     hint = '',
     onActivate,
     onClose,
   }: {
     cardId: number;
+    monster: SanitizedMonsterSlot | null;
     terrain: Terrain;
     hint?: string;
     /** Present when the card can be used now: tapping it, or its button, activates it. */
@@ -31,7 +33,7 @@
   const isDoubleTap = () => performance.now() - openedAt < 350;
 
   const card = $derived(getCard(cardId));
-  const stats = $derived(card.category === 'monster' ? computeStats(terrain, cardId) : null);
+  const stats = $derived(card.category === 'monster' ? computeStats(terrain, cardId, monster?.equipBonus, monster?.debuffPenalty) : null);
   const home = $derived(terrainsThatHelp(card.type));
 </script>
 

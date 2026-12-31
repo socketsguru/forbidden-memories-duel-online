@@ -47,7 +47,9 @@ En `DuelArena.svelte`, `spots` es la lista de todo lo que se puede tocar en ese 
 
 El color sale de una fotografía real. Su relieve mueve el suelo de verdad, y por eso cada grieta y cada piedra tiene sombra. No usa un motor como Unity o Godot: el navegador alcanza, y cada duelo solo descarga su terreno, menos de 1 MB.
 
-El suelo es casi plano debajo de las cartas y solo crece al centro y a los lados. Se redibuja cuando algo cambia; los terrenos con movimiento van a 30 cuadros por segundo y se detienen mientras la mano está en grande. Sin WebGL2 se ve la textura plana.
+El relieve más alto se concentra en el centro y a los lados para que se lean las cartas. Cuando un monstruo avanza, el terreno reacciona en el punto al que llega. En el mar se forma una onda, en la pradera se inclina el pasto y en Yami se iluminan las grietas.
+
+Las nubes y el polvo se actualizan con menos frecuencia que las olas. El movimiento ambiental se pausa al ampliar la mano o mostrar una escena de combate. Si el sistema pide reducir el movimiento, el suelo se queda quieto. Sin WebGL2 se ve la textura plana.
 
 ## Traducir
 

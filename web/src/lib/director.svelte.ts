@@ -165,6 +165,17 @@ function fxForCard(cardId: number): PendingFx | null {
   return null;
 }
 
+/** A counter can change what the next beat should show, or resolve entirely in the combination. */
+function trapFx(cardId: number, spell: PendingFx | null): PendingFx | null {
+  switch (cardId) {
+    case 687: return spell; // reflected spell, same fire
+    case 688: return { kind: 'fire', force: spell?.force ?? 1 };
+    case 689: // the combination or the stats beat shows the reversal
+    case 690: return null;
+    default: return { kind: 'burst', force: 2 };
+  }
+}
+
 export function slotKey({ seat, slot }: SlotRef, zone: Zone = 'monsters'): string {
   return `${zone}-${seat}-${slot}`;
 }
@@ -296,7 +307,7 @@ export class Director {
    * Strikes the given cells one by one with the pending effect, marking each as it is hit.
    * Returns after the last hit, or false right away when no effect was pending.
    */
-  private async castPendingFx(cells: string[], mark?: SlotFx): Promise<boolean> {
+  private async castPendingFx(cells: string[], mark?: SlotFx, occupied = cells): Promise<boolean> {
     if (!this.pendingFx) return false;
     const { kind, force } = this.pendingFx;
     this.pendingFx = null;
@@ -311,6 +322,8 @@ export class Director {
     await this.wait(FX[kind].impactMs);
     for (const [i, cell] of cells.entries()) {
       if (i > 0) await this.wait(FX[kind].stepMs);
+      // The feather keeps moving across gaps without sounding a hit there.
+      if (kind === 'wind' && !occupied.includes(cell)) continue;
       if (hit) playSound(hit, STRENGTH[force]);
       if (mark) this.slotFx = { ...this.slotFx, [cell]: mark };
       if (kind !== 'heal' && kind !== 'wind') this.shake(kind === 'fire' ? force : 1);
@@ -324,8 +337,8 @@ export class Director {
   }
 
   /** Shows the pending effect on the cells, or just the plain mark and its sound. */
-  private async strikeSlots(cells: string[], fx: SlotFx, sound: SoundName, ms: number): Promise<void> {
-    if (!(await this.castPendingFx(cells, fx))) {
+  private async strikeSlots(cells: string[], fx: SlotFx, sound: SoundName, ms: number, occupied = cells): Promise<void> {
+    if (!(await this.castPendingFx(cells, fx, occupied))) {
       playSound(sound);
       this.slotFx = Object.fromEntries(cells.map((cell) => [cell, fx]));
     }
@@ -433,7 +446,7 @@ export class Director {
         this.scene = null;
         this.slotFx = {};
         this.view = view;
-        this.pendingFx = event.kind === 'trap' ? (this.pendingFx ?? { kind: 'burst', force: 2 }) : fxForCard(event.cardId);
+        this.pendingFx = event.kind === 'trap' ? trapFx(event.cardId, this.pendingFx) : fxForCard(event.cardId);
         break;
       case 'fizzle':
         this.view = view;
@@ -464,8 +477,10 @@ export class Director {
       }
       case 'destroy': {
         const cells = event.targets.map((target) => slotKey(target, target.zone));
-        // Raigeki sweeps the whole row: five bolts, one per zone
-        const row = [0, 1, 2, 3, 4].map((slot) => slotKey({ seat: event.targets[0].seat, slot }));
+        // Both sweeps cross five slots, even if only one card is left.
+        const sweep = this.pendingFx?.kind === 'lightning' || this.pendingFx?.kind === 'wind';
+        const { seat, zone } = event.targets[0];
+        const row = view.players[seat][zone].map((_, slot) => slotKey({ seat, slot }, zone));
         // The black hole opens behind the other player's side: whatever is closest falls first
         if (this.pendingFx?.kind === 'vortex') {
           const distance = (cell: string) => {
@@ -474,7 +489,7 @@ export class Director {
           };
           cells.sort((a, b) => distance(a) - distance(b));
         }
-        await this.strikeSlots(this.pendingFx?.kind === 'lightning' ? row : cells, 'dying', 'shatter', DYING_MS);
+        await this.strikeSlots(sweep ? row : cells, 'dying', 'shatter', this.pendingFx?.kind === 'wind' ? 680 : DYING_MS, cells);
         this.charge = null;
         this.view = view;
         break;
@@ -499,6 +514,7 @@ export class Director {
         break;
       case 'lp':
         if (event.delta !== 0) await this.castPendingFx([`side-${event.seat}`]);
+        else this.pendingFx = null;
         this.view = view;
         if (event.delta === 0) break;
         playSound(event.delta < 0 ? 'damage' : 'count');
@@ -602,7 +618,7 @@ export class Director {
       if (step.outcome === 'fusion') playSound('fusion');
       if (step.outcome === 'equip') {
         const { force } = this.scene as Extract<Scene, { kind: 'combine' }>;
-        playSound('empower', STRENGTH[force]);
+        playSound(step.bonusDelta < 0 ? 'debuff' : 'empower', STRENGTH[force]);
         playSound('count');
         this.shake(force);
       }

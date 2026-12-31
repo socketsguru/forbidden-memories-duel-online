@@ -4,6 +4,7 @@ import type { CombinationStep } from './types';
 export interface CombinationResult {
   cardId: number;
   equipBonus: number;
+  debuffPenalty: number;
   steps: CombinationStep[];
   fusedCount: number;
   equipCount: number;
@@ -19,7 +20,7 @@ export function resolveCombination(
   cardIds: number[],
   initialEquipBonus = 0,
   initialDebuffPenalty = 0
-): CombinationResult & { debuffPenalty: number } {
+): CombinationResult {
   if (cardIds.length === 0) {
     throw new Error('Cannot resolve empty card sequence');
   }
@@ -47,7 +48,7 @@ export function resolveCombination(
     if (curIsMon && !nextIsMon && canEquip(next, current)) {
       const delta = getEquipBonus(next);
       equipBonus += delta;
-      steps.push({ a: current, b: next, outcome: 'equip', resultId: current, bonusDelta: delta, equipBonus });
+      steps.push({ a: current, b: next, outcome: 'equip', resultId: current, bonusDelta: delta, equipBonus, debuffPenalty });
       equipCount++;
       continue;
     }

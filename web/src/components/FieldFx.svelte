@@ -35,7 +35,7 @@
     const targets = scene.cells.flatMap((cell) => {
       // A charging monster is hit where it stands, not in the zone it left
       const card = locate(`[data-cell="${cell}"] > .field-card`);
-      return card.length > 0 ? card : locate(`[data-cell="${cell}"]`);
+      return card.length > 0 ? card : locate(`[data-cell="${cell}"]`).map((point) => ({ ...point, empty: true }));
     });
     const [board] = locate('.board');
     const ctx = canvas.getContext('2d');
@@ -51,6 +51,7 @@
     canvas.height = height * scale;
     ctx.scale(scale, scale);
 
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const startedAt = performance.now();
     const render = (now: number) => {
       const time = Math.max(0, now - startedAt);
@@ -58,7 +59,7 @@
       if (time > total) return;
       ctx.save();
       const sinceHit = targets.map((_, i) => time - hitTime(kind, i));
-      FX[kind].draw({ ctx, force: scene.force, time, total, targets, sinceHit, board: locate('.board')[0] ?? board, width, height });
+      FX[kind].draw({ ctx, calm, force: scene.force, time, total, targets, sinceHit, board: locate('.board')[0] ?? board, width, height });
       ctx.restore();
       frame = requestAnimationFrame(render);
     };

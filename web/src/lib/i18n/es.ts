@@ -242,8 +242,8 @@ export const es = {
     672: 'Destruye las magias y trampas del rival',
     687: 'Le devuelve su daño mágico al rival',
     688: 'Convierte la curación rival en daño',
-    689: 'Convierte su debilitación en fuerza',
-    690: 'Falsa: solo sirve para engañar',
+    689: 'Invierte los equipos del rival o la penalización que te lance',
+    690: 'Señuelo que desaparece sin detener el ataque',
   } as Record<number, string>,
 
   categories: { magic: 'Magia', trap: 'Trampa', equip: 'Equipo', ritual: 'Ritual' },

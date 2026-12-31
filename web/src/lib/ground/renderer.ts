@@ -33,6 +33,8 @@ export interface GroundFrame {
   /** Pixels per card. */
   unit: number;
   seconds: number;
+  /** Horizontal centre of the attack and time through the short response. */
+  wake: [number, number];
   /** From 0 to 1, how much of the new terrain has risen. */
   growth: number;
   accent: [number, number, number];
@@ -138,10 +140,10 @@ export class GroundRenderer {
     this.drawHeights(0);
   }
 
-  draw({ camera, unit, seconds, growth, accent }: GroundFrame): void {
+  draw({ camera, unit, seconds, wake, growth, accent }: GroundFrame): void {
     const { gl, canvas, slab, layout } = this;
     if (!slab || !layout) return;
-    if (MOVING.includes(this.terrain)) this.drawHeights(seconds);
+    if (MOVING.includes(this.terrain)) this.drawHeights(seconds, wake);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -171,6 +173,7 @@ export class GroundRenderer {
       reach: REACH[this.terrain],
       unit,
       seconds,
+      wake,
       growth,
     };
     const kind = TERRAINS.indexOf(this.terrain);
@@ -190,7 +193,7 @@ export class GroundRenderer {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  private drawHeights(seconds: number): void {
+  private drawHeights(seconds: number, wake: [number, number] = [0, 1]): void {
     const { gl } = this;
     const { width, height, monstersRow, spellsRow, column } = this.layout!;
     const across = MOVING.includes(this.terrain) ? MOVING_HEIGHTS_WIDTH : HEIGHTS_WIDTH;
@@ -210,7 +213,7 @@ export class GroundRenderer {
     gl.viewport(0, 0, ...size);
     gl.disable(gl.DEPTH_TEST);
     this.heightProgram.use(
-      { size: [width, height], rows: [monstersRow, spellsRow, column], seconds, reach: REACH[this.terrain] },
+      { size: [width, height], rows: [monstersRow, spellsRow, column], seconds, wake, reach: REACH[this.terrain] },
       { relief: 3, kind: TERRAINS.indexOf(this.terrain) }
     );
     gl.bindVertexArray(this.screen);
@@ -220,6 +223,7 @@ export class GroundRenderer {
   /** A fine net for the top, and a strip around it for the four walls. */
   private buildSlab({ width, height }: Layout): void {
     const { gl } = this;
+    if (this.slab) gl.deleteVertexArray(this.slab.vao);
     this.slab?.buffers.forEach((buffer) => gl.deleteBuffer(buffer));
     const across = COLUMNS;
     const down = Math.round((COLUMNS * height) / width);
@@ -259,6 +263,7 @@ export class GroundRenderer {
 
   private buildCrowds(terrain: Terrain, layout: Layout): void {
     const { gl } = this;
+    this.crowds.forEach(({ vao }) => gl.deleteVertexArray(vao));
     this.crowdBuffers.forEach((buffer) => gl.deleteBuffer(buffer));
     this.crowdBuffers = [];
     const shade = new Float32Array(SHADE_WIDTH * Math.round((SHADE_WIDTH * layout.height) / layout.width));
