@@ -9,31 +9,33 @@ Hay quince mazos de 40 cartas. En computadora se ofrecen cinco al azar; en celul
 
 Se enfrentan del más fácil al más difícil. No se avanza hasta vencer al que sigue; después de vencer a los quince, salen al azar. El avance se guarda en el navegador de cada quien.
 
-| # | Rival | Mazo | Cartas de jefe | No fusiona | Une dos cartas | Une hasta tres |
+| # | Rival | Mazo | Cartas que solo él tiene | No fusiona | Une dos cartas | Une hasta tres |
 |---|---|---|---|---|---|---|
-| 1 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500) | 32 % | 70 % | 74 % |
-| 2 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000) | 22 % | 66 % | 69 % |
-| 3 | Rex Raptor | Dinosaurios (`dinosaurs`) | Tri-horned Dragon (2850) | 17 % | 48 % | 51 % |
-| 4 | Mako Tsunami | Océano (`aqua`) | Crab Turtle (2550), Fortress Whale (2350) | 12 % | 48 % | 52 % |
-| 5 | Ishizu Ishtar | Plantas (`plants`) | Cosmo Queen (2900) | 13 % | 42 % | 44 % |
-| 6 | Tristan Taylor | Bestias (`beasts`) | Sengenjin (2750) | 8 % | 41 % | 43 % |
-| 7 | Yami Bakura | Demonios (`fiends`) | Zera The Mant (2800), Summoned Skull (2500) | 12 % | 39 % | 43 % |
-| 8 | Bandit Keith | Máquinas (`machines`) | Metalzoa (3000) | 9 % | 33 % | 36 % |
-| 9 | Arkana | Magos (`spellcasters`) | Magician of Black Chaos (2800), Dark Magician (2500) | 7 % | 27 % | 34 % |
-| 10 | Bonz | Zombis (`zombies`) | B. Skull Dragon (3200) | 6 % | 24 % | 29 % |
-| 11 | Yugi Muto | Yami (`yami`) | Black Luster Soldier (3000), Dark Magician (2500) | 7 % | 27 % | 31 % |
-| 12 | Weevil Underwood | Insectos (`insects`) | Perfectly Ultimate Great Moth (3500) | 9 % | 24 % | 28 % |
-| 13 | Shadi | Rocas (`rocks`) | Gate Guardian (3750) | 6 % | 19 % | 24 % |
-| 14 | Joey Wheeler | Guerreros (`warriors`) | Meteor B. Dragon (3500), Red-eyes B. Dragon (2400) | 4 % | 18 % | 23 % |
-| 15 | Seto Kaiba | Dragones (`dragons`) | Blue-eyes Ultimate Dragon (4500) | 7 % | 19 % | 21 % |
+| 1 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500) | 14 % | 47 % | 52 % |
+| 2 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000), Megamorph, Raigeki | 11 % | 44 % | 48 % |
+| 3 | Mako Tsunami | Océano (`aqua`) | Crab Turtle (2550), Fortress Whale (2350), Megamorph | 9 % | 36 % | 42 % |
+| 4 | Ishizu Ishtar | Plantas (`plants`) | Cosmo Queen (2900) | 10 % | 37 % | 41 % |
+| 5 | Rex Raptor | Dinosaurios (`dinosaurs`) | Tri-horned Dragon (2850) | 9 % | 32 % | 38 % |
+| 6 | Tristan Taylor | Bestias (`beasts`) | Sengenjin (2750), Megamorph | 6 % | 33 % | 35 % |
+| 7 | Yami Bakura | Demonios (`fiends`) | Zera The Mant (2800), Summoned Skull (2500), Megamorph, Raigeki | 8 % | 28 % | 34 % |
+| 8 | Bandit Keith | Máquinas (`machines`) | Metalzoa (3000), Megamorph | 8 % | 26 % | 30 % |
+| 9 | Arkana | Magos (`spellcasters`) | Magician of Black Chaos (2800), Dark Magician (2500), Megamorph | 6 % | 24 % | 30 % |
+| 10 | Bonz | Zombis (`zombies`) | 2 B. Skull Dragon (3200) | 6 % | 19 % | 25 % |
+| 11 | Yugi Muto | Yami (`yami`) | 2 Black Luster Soldier (3000), Dark Magician (2500), Megamorph, Raigeki | 5 % | 18 % | 21 % |
+| 12 | Weevil Underwood | Insectos (`insects`) | 3 Perfectly Ultimate Great Moth (3500), Megamorph | 6 % | 16 % | 18 % |
+| 13 | Shadi | Rocas (`rocks`) | 2 Gate Guardian (3750), Megamorph, Raigeki | 3 % | 13 % | 16 % |
+| 14 | Joey Wheeler | Guerreros (`warriors`) | 2 Meteor B. Dragon (3500), Red-eyes B. Dragon (2400), Megamorph, Raigeki | 3 % | 11 % | 14 % |
+| 15 | Seto Kaiba | Dragones (`dragons`) | 2 Blue-eyes Ultimate Dragon (4500), 2 Blue-eyes White Dragon (3000), Megamorph | 4 % | 9 % | 11 % |
 
 Las tres últimas columnas dicen **cuántas veces gana quien juega**, según cuánto sepa fusionar. Se midió en diciembre de 2026 con 2800 duelos simulados por casilla, usando los quince mazos.
 
-La idea es que al principio se pueda ganar sin saber fusionar, uno de cada tres duelos, y que aprender a hacerlo sea lo que abre el resto del camino. A Kaiba, alguien que ya sabe le gana más o menos uno de cada cinco.
+La meta es la última columna: quien ya sabe fusionar le gana a Téa uno de cada dos duelos, a Kaiba uno de cada diez, y cada rival es más difícil que el anterior. Sin fusionar casi no se avanza: a Téa se le gana uno de cada siete.
 
 ## Cartas de jefe
 
-Solo las tiene la máquina. Reemplazan a sus monstruos más débiles y llegan entre las primeras cartas que roba, nunca en la mano inicial.
+Solo las tiene la máquina, en lugar de sus monstruos más débiles. **La primera de la lista le llega entre sus primeros cinco robos**, nunca en la mano inicial: es lo único que no depende de la suerte. Las demás se barajan como cualquier otra.
+
+Más cartas fuertes no siempre hacen un rival más difícil: también le quitan los monstruos pequeños con los que fusiona. Otra copia de su gigante sí ayuda; otro monstruo mediano, casi nunca.
 
 ## Cómo piensa la máquina
 
@@ -41,10 +43,10 @@ Vive en `worker/src/engine/ai.ts`. Compara todas las jugadas posibles, incluidas
 
 No hay niveles de dificultad que elegir: la dificultad sube con cada rival, de dos maneras.
 
-- **Sus cartas.** Los últimos tienen jefes más fuertes.
-- **Qué tan seguido notan una fusión.** Téa la nota una de cada cuatro veces, y cada rival lo hace más seguido que el anterior. Del rival 10 en adelante no se les escapa ninguna. Es `longestChain`, en ese mismo archivo.
+- **Sus cartas.** Los últimos tienen jefes más fuertes, y más de uno.
+- **Qué tan seguido notan una fusión.** Téa la nota siete de cada diez veces, y cada rival lo hace más seguido que el anterior. Del rival 7 en adelante no se les escapa ninguna. Es `longestChain`, en ese mismo archivo.
 
-Llegar aquí tomó dos intentos. Primero todos jugaban igual de bien desde el primer duelo, y las personas ganaron 1 de sus primeros 12 contra la máquina. Luego Téa no fusionaba nunca, y quien ya sabía le ganaba 9 de cada 10: aburrido.
+Llegar aquí tomó varios intentos. Primero todos jugaban igual de bien desde el primer duelo, y las personas ganaron 1 de sus primeros 12 contra la máquina. Luego Téa no fusionaba nunca, y quien ya sabía le ganaba 9 de cada 10: aburrido.
 
 ## Qué tan parejos son los mazos
 

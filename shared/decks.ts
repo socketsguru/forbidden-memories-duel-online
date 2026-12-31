@@ -14,7 +14,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Seto Kaiba',
     color: '#38bdf8',
     coverCardId: 555,
-    bosses: [380], // Blue-eyes Ultimate Dragon
+    bosses: [380, 380, 1, 1, 657], // Blue-eyes Ultimate Dragon twice, two more Blue-eyes, Megamorph
     cards: [
       ...repeat(1, 1), // Blue-eyes White Dragon
       ...repeat(82, 1), // Red-eyes B. Dragon
@@ -46,7 +46,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Weevil Underwood',
     color: '#4ade80',
     coverCardId: 56, // Larvae Moth
-    bosses: [67], // Perfectly Ultimate Great Moth
+    bosses: [67, 67, 67, 657], // Perfectly Ultimate Great Moth three times, Megamorph
     cards: [
       ...repeat(56, 3), // Larvae Moth (+ Cocoon of Evolution -> Great Moth)
       ...repeat(72, 3), // Cocoon of Evolution (+ Great Moth -> Perfectly Ultimate Great Moth)
@@ -102,7 +102,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Yugi Muto',
     color: '#c084fc',
     coverCardId: 83, // Castle of Dark Illusions: the sign on it reads "yami"
-    bosses: [364, 35], // Black Luster Soldier, Dark Magician
+    bosses: [364, 364, 35, 657, 337], // Black Luster Soldier twice, Dark Magician, Megamorph, Raigeki
     cards: [
       ...repeat(35, 1), // Dark Magician
       ...repeat(22, 1), // Summoned Skull
@@ -139,7 +139,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Mako Tsunami',
     color: '#22d3ee',
     coverCardId: 73,
-    bosses: [710, 718], // Crab Turtle, Fortress Whale
+    bosses: [710, 718, 657], // Crab Turtle, Fortress Whale, Megamorph
     cards: [
       ...repeat(73, 3), // Kairyu-Shin
       ...repeat(443, 3), // Sea King Dragon
@@ -170,7 +170,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Joey Wheeler',
     color: '#facc15',
     coverCardId: 364, // Black Luster Soldier
-    bosses: [713, 82], // Meteor B. Dragon, Red-eyes B. Dragon
+    bosses: [713, 713, 82, 657, 337], // Meteor B. Dragon twice, Red-eyes B. Dragon, Megamorph, Raigeki
     cards: [
       ...repeat(15, 2), // Flame Swordsman
       ...repeat(38, 2), // Gaia the Fierce Knight (+ Curse of Dragon -> Gaia the Dragon Champion)
@@ -232,7 +232,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Bandit Keith',
     color: '#94a3b8',
     coverCardId: 438, // Metal Fish
-    bosses: [392], // Metalzoa
+    bosses: [392, 657], // Metalzoa, Megamorph
     cards: [
       ...repeat(407, 3), // Machine King
       ...repeat(645, 3), // Royal Guard
@@ -262,7 +262,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Bonz',
     color: '#a3e635',
     coverCardId: 97,
-    bosses: [217], // B. Skull Dragon
+    bosses: [217, 217], // B. Skull Dragon twice
     cards: [
       ...repeat(99, 3), // Pumpking the King of Ghosts
       ...repeat(97, 3), // Dragon Zombie (or any zombie + a small dragon)
@@ -292,7 +292,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Tristan Taylor',
     color: '#fb923c',
     coverCardId: 714, // Firewing Pegasus
-    bosses: [703], // Sengenjin
+    bosses: [703, 657], // Sengenjin, Megamorph
     cards: [
       ...repeat(403, 1), // Leogun
       ...repeat(575, 1), // Ancient One of the Deep Forest
@@ -356,7 +356,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Shadi',
     color: '#d6a77a',
     coverCardId: 453,
-    bosses: [374], // Gate Guardian
+    bosses: [374, 374, 657, 337], // Gate Guardian twice, Megamorph, Raigeki
     cards: [
       ...repeat(453, 3), // Millennium Golem
       ...repeat(426, 1), // Stone D.
@@ -386,7 +386,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Mai Valentine',
     color: '#a78bfa',
     coverCardId: 636, // Blue-winged Crown
-    bosses: [386], // Harpie's Pet Dragon
+    bosses: [386, 657, 337], // Harpie's Pet Dragon, Megamorph, Raigeki
     cards: [
       ...repeat(62, 3), // Harpie Lady
       ...repeat(4, 2), // Baby Dragon (+ Harpie Lady -> Harpie's Pet Dragon)
@@ -416,7 +416,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Arkana',
     color: '#818cf8',
     coverCardId: 42, // Illusionist Faceless Mage
-    bosses: [722, 35], // Magician of Black Chaos, Dark Magician
+    bosses: [722, 35, 657], // Magician of Black Chaos, Dark Magician, Megamorph
     cards: [
       // The five pieces of Exodia win the duel when they meet in the hand
       ...repeat(17, 1), // Right Leg of the Forbidden One
@@ -451,7 +451,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Yami Bakura',
     color: '#ef4444',
     coverCardId: 360, // Zera The Mant
-    bosses: [360, 22], // Zera The Mant, Summoned Skull
+    bosses: [360, 22, 657, 337], // Zera The Mant, Summoned Skull, Megamorph, Raigeki
     cards: [
       ...repeat(22, 1), // Summoned Skull
       ...repeat(377, 3), // Ryu-kishin Powered
@@ -490,9 +490,9 @@ export const DECK_BY_ID = new Map<string, DeckDefinition>(
 export const RIVAL_LADDER = [
   'fairies',
   'wings',
-  'dinosaurs',
   'aqua',
   'plants',
+  'dinosaurs',
   'beasts',
   'fiends',
   'machines',

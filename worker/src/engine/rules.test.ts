@@ -438,7 +438,7 @@ describe('Rejected and edge-case plays', () => {
     }
   });
 
-  it('starts the ladder with a rival that misses most fusions and ends it with one that never does', () => {
+  it('starts the ladder with a rival that misses some fusions and ends it with one that never does', () => {
     const fuses = (deckId: string) => {
       const state = makeDuel();
       state.players[0].deckId = deckId;
@@ -446,9 +446,9 @@ describe('Rejected and edge-case plays', () => {
       return chooseAiPlay(state, 0).handIndices.length > 1;
     };
     const timesOf400 = (deckId: string) => Array.from({ length: 400 }).filter(() => fuses(deckId)).length;
-    // One out of four, give or take
-    expect(timesOf400(RIVAL_LADDER[0])).toBeGreaterThan(50);
-    expect(timesOf400(RIVAL_LADDER[0])).toBeLessThan(150);
+    // Seven out of ten, give or take
+    expect(timesOf400(RIVAL_LADDER[0])).toBeGreaterThan(230);
+    expect(timesOf400(RIVAL_LADDER[0])).toBeLessThan(330);
     expect(timesOf400(RIVAL_LADDER.at(-1)!)).toBe(400);
   });
 
@@ -462,13 +462,14 @@ describe('Rejected and edge-case plays', () => {
     expect([...RIVAL_LADDER].sort()).toEqual(STARTER_DECKS.map(({ id }) => id).sort());
   });
 
-  it('gives every rival its bosses early, and never to a person', () => {
+  it('gives every rival its bosses, only the first one early, and never to a person', () => {
     for (const { id, bosses } of STARTER_DECKS) {
       const seat = { id: 'x', name: 'X', deckId: id };
       const { players } = createGame({ mode: 'ai', player0: seat, player1: seat });
       const [person, rival] = players.map(({ deck, hand }) => [...hand, ...[...deck].reverse()]);
       expect(rival).toHaveLength(person.length);
-      for (const boss of bosses) expect(rival.slice(5, 5 + 5 + bosses.length)).toContain(boss);
+      expect(rival.slice(5, 10)).toContain(bosses[0]);
+      for (const boss of bosses) expect(rival).toContain(boss);
       expect([...person].sort()).toEqual([...STARTER_DECKS.find((d) => d.id === id)!.cards].sort());
     }
   });

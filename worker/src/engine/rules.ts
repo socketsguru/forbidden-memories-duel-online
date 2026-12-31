@@ -129,17 +129,13 @@ function drawUpToHandSize(state: GameState, seat: Seat): boolean {
   return !checkExodia(state, seat);
 }
 
-/** The deck of a rival played by the machine: its bosses arrive in the first turns, never in the opening hand. */
-function rivalDeck({ cards, bosses }: DeckDefinition): number[] {
-  const deck = shuffleCards(cards);
-  const strength = (id: number) => (isMonster(id) && !EXODIA_IDS.some((piece) => piece === id) ? getCard(id).atk ?? 0 : Infinity);
-  for (const _ of bosses) {
-    deck.splice(deck.reduce((min, id, i) => (strength(id) < strength(deck[min]) ? i : min), 0), 1);
-  }
+/** The deck of a rival played by the machine: its first boss arrives in the first turns, never in the opening hand; the rest is pure luck. */
+function rivalDeck({ cards, bosses: [boss, ...allies] }: DeckDefinition): number[] {
+  const strength = (id: number) => (isMonster(id) && !EXODIA_IDS.some((piece) => piece === id) ? getCard(id).atk ?? 0 : Number.MAX_SAFE_INTEGER);
+  const weakestFirst = cards.slice().sort((a, b) => strength(a) - strength(b));
+  const deck = shuffleCards([...weakestFirst.slice(1 + allies.length), ...allies]);
   // Cards are drawn from the end
-  for (const boss of bosses) {
-    deck.splice(deck.length - HAND_SIZE - secureRandomInt(BOSS_DRAW_WINDOW), 0, boss);
-  }
+  deck.splice(deck.length - HAND_SIZE - secureRandomInt(BOSS_DRAW_WINDOW), 0, boss);
   return deck;
 }
 

@@ -228,7 +228,7 @@ export interface DeckSummary {
 
 export interface DeckDefinition extends DeckSummary {
   cards: number[];
-  /** Cards only the machine holds when it plays this deck: they replace its weakest monsters and come early. */
+  /** Cards only the machine holds when it plays this deck, instead of its weakest monsters. The first one comes early. */
   bosses: number[];
 }
 
