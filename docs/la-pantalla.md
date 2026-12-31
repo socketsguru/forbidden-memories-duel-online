@@ -11,6 +11,7 @@ description: Cómo está armada la interfaz del duelo y dónde se toca cada cosa
 | Las peleas, fusiones y equipos | `components/Stage.svelte` |
 | La carta de la mano, con ataque y defensa grandes | `components/CardFace.svelte` |
 | La carta en grande con su detalle | `components/CardSheet.svelte` |
+| La escena de Exodia | `components/Exodia.svelte`; sus tiempos, en `playExodia` de `lib/director.svelte.ts` |
 | Los puntos de vida | `components/LpMeter.svelte` |
 | El final del duelo | `components/EndScreen.svelte` |
 | Cualquier texto | `lib/i18n/es.ts` |

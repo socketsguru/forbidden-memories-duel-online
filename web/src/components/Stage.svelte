@@ -8,6 +8,7 @@
   import CardView from './CardView.svelte';
   import Climb from './Climb.svelte';
   import CardEffect from './CardEffect.svelte';
+  import Exodia from './Exodia.svelte';
   import StarIcon from './StarIcon.svelte';
   import TerrainTypes from './TerrainTypes.svelte';
 
@@ -66,7 +67,7 @@
 </script>
 
 {#if scene}
-  <button class="stage" class:dark={scene.kind === 'trap'} onclick={onSkip} aria-label={t.duel.skip}>
+  <button class="stage" class:dark={scene.kind === 'trap'} class:bare={scene.kind === 'exodia'} onclick={onSkip} aria-label={t.duel.skip}>
     {#key scene.id}
       {#if scene.kind === 'combine'}
         {@const { cards, step, phase } = scene}
@@ -147,6 +148,8 @@
         <div class="burst" class:evil={scene.kind === 'trap'}></div>
         <div class="big cast"><CardView cardId={scene.cardId} size="large" /></div>
         {#if scene.kind === 'spell'}<p class="caption"><CardEffect cardId={scene.cardId} /></p>{/if}
+      {:else if scene.kind === 'exodia'}
+        <Exodia phase={scene.phase} pieces={scene.pieces} />
       {/if}
     {/key}
   </button>
@@ -179,6 +182,11 @@
     cursor: pointer;
     background: radial-gradient(circle, rgba(16, 8, 28, 0.66), rgba(3, 2, 8, 0.92));
     animation: fade 0.16s ease-out;
+  }
+  /* Above the end of the duel, which waits behind its last flash */
+  .stage.bare {
+    z-index: 90;
+    background: none;
   }
   .stage.dark {
     background: radial-gradient(circle, rgba(84, 10, 66, 0.9), rgba(8, 1, 8, 0.96));

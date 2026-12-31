@@ -1,6 +1,6 @@
-/** Fire and light painted pixel by pixel on the graphics card: a card that burns, a blow that bursts, a ball of fire, a black hole. */
+/** Fire and light painted pixel by pixel on the graphics card: a card that burns, a blow that bursts, a ball of fire, a black hole, Exodia waking up. */
 
-export type BlazeMode = 'burn' | 'blast' | 'ball' | 'hole';
+export type BlazeMode = 'burn' | 'blast' | 'ball' | 'hole' | 'titan';
 
 interface BlazeFrame {
   mode: BlazeMode;
@@ -9,7 +9,7 @@ interface BlazeFrame {
   seconds: number;
   /** So two fires are never the same. */
   seed: number;
-  /** From 1 to 4. */
+  /** From 1 to 4; for the titan, from 0 to 1, how much power it has gathered. */
   force?: number;
   /** The picture that burns. */
   card?: HTMLImageElement;
@@ -17,7 +17,7 @@ interface BlazeFrame {
 
 /** The canvas is bigger than the card, so the flames have room: these are fractions of the card on each side. */
 export const BURN_MARGIN = { x: 0.35, top: 0.5, bottom: 0.14 };
-const MODES: BlazeMode[] = ['burn', 'blast', 'ball', 'hole'];
+const MODES: BlazeMode[] = ['burn', 'blast', 'ball', 'hole', 'titan'];
 
 const VERTEX = `
 attribute vec2 corner;
@@ -209,8 +209,53 @@ vec4 hole() {
   return vec4(color, clamp(max(cover, haze), 0.0, 1.0)) * edge;
 }
 
+/** The face printed on the card steps out of the dark: first the eyes, then the gold, lit by the fire around it. */
+vec4 titan() {
+  vec2 p = at * 2.0 - 1.0;
+  float shown = smoothstep(0.22, 0.85, progress);
+  float far = length(p * vec2(1.0, 0.94));
+  float rise = seconds * 1.5;
+  vec2 warp = vec2(fbm(p * 2.0 + vec2(0.0, -rise * 0.7)), fbm(p * 2.0 + vec2(5.2, -rise * 0.8)));
+  float ragged = fbm(p * 2.6 + warp * 1.4 + vec2(0.0, -rise));
+
+  // The picture of the card fills a square of it; it comes closer as it wakes up
+  vec2 q = p * (1.2 - 0.16 * smoothstep(0.0, 1.0, progress));
+  vec2 spot = vec2(0.501 + q.x * 0.382, 0.4435 - q.y * 0.2616);
+  vec3 print = texture2D(card, spot).rgb;
+  // The sky behind it is blue, and everything else is not
+  float solid = smoothstep(-0.34, -0.1, print.r - print.b);
+  float shade = dot(print, vec3(0.3, 0.59, 0.11));
+  float mask = (1.0 - smoothstep(0.56, 0.9, far + (ragged - 0.5) * 0.55)) * solid * (1.0 - smoothstep(0.93, 0.98, max(abs(q.x), abs(q.y))));
+  float lit = smoothstep(0.0, 0.35, shown * 1.45 - (1.0 - shade) * 0.55 - ragged * 0.4);
+  float flicker = 0.86 + 0.28 * noise(vec2(seconds * 7.0, 3.0));
+  // Fire from below, and the power gathered in front of its mouth
+  vec2 mouth = q - vec2(0.015, -0.08);
+  float glare = force * exp(-length(mouth) * 2.6);
+  vec3 face = pow(print, vec3(1.35)) * (0.5 + 0.75 * smoothstep(0.7, -0.9, q.y)) * flicker * vec3(1.18, 0.98, 0.8);
+  face *= 1.0 + glare * 2.2;
+
+  float heat = (1.0 - smoothstep(0.5, 1.0, far + (ragged - 0.5) * 0.75)) * (0.25 + ragged * 0.95) * smoothstep(0.1, 0.5, progress);
+  vec3 fire = blackbody(clamp(heat, 0.0, 1.0)) * (1.0 - mask * lit);
+  vec3 color = mix(fire * 0.85, face, mask * lit);
+
+  // The eyes open before anything else can be seen
+  float open = smoothstep(0.04, 0.2, progress);
+  for (int i = 0; i < 2; i++) {
+    vec2 eye = q - vec2(i == 0 ? -0.088 : 0.108, 0.092);
+    eye.y -= abs(q.x - 0.01) * 0.25 - 0.024;
+    float glow = exp(-length(eye * vec2(1.0, 2.6)) * 34.0) * 1.8 + exp(-length(eye * vec2(0.55, 1.5)) * 13.0) * 0.55;
+    color += vec3(1.0, 0.16, 0.1) * glow * open * (1.0 + force) + vec3(1.0, 0.8, 0.7) * smoothstep(0.9, 1.7, glow) * open;
+  }
+
+  float ball = force * (exp(-pow(length(mouth) / (0.05 + 0.22 * force), 2.0)) * 1.6 + exp(-length(mouth) * 4.5) * 0.8);
+  float rays = pow(noise(vec2(atan(mouth.y, mouth.x) * 8.0, seconds * 3.0)), 3.0) * exp(-length(mouth) * 1.8) * force * 1.6;
+  color += vec3(1.0, 0.86, 0.5) * (ball + rays);
+  color = min(color, 1.0) * (1.0 - smoothstep(0.86, 1.0, max(far, max(abs(p.x), abs(p.y)))));
+  return vec4(color, clamp(max(mask * lit, max(color.r, color.g)), 0.0, 1.0));
+}
+
 void main() {
-  gl_FragColor = mode == 0 ? burn() : mode == 1 ? blast() : mode == 2 ? ball() : hole();
+  gl_FragColor = mode == 0 ? burn() : mode == 1 ? blast() : mode == 2 ? ball() : mode == 3 ? hole() : titan();
 }`;
 
 const UNIFORMS = ['mode', 'progress', 'seconds', 'seed', 'force', 'hasCard'] as const;

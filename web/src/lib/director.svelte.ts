@@ -1,4 +1,5 @@
 import {
+  EXODIA_IDS,
   MAGIC_BURN_AMOUNTS,
   MAGIC_DEBUFF_AMOUNTS,
   MAGIC_DESTROY_BY_TYPE,
@@ -25,6 +26,9 @@ export type SlotFx = 'dying' | 'buff' | 'debuff' | 'flip' | 'awaken';
 /** Only an attack that fails goes through `block` and `counter`: it is stopped, and the blow comes back. */
 export type ClashPhase = 'face' | 'star' | 'strike' | 'block' | 'counter' | 'hit' | 'burn';
 
+/** The pieces arrive, the seal is drawn, Exodia wakes up, strikes, and its light goes out. */
+export type ExodiaPhase = 'gather' | 'seal-open' | 'rise' | 'blast' | 'gone';
+
 export type Scene =
   | {
       kind: 'combine';
@@ -35,6 +39,7 @@ export type Scene =
       terrain: Terrain;
       force: number;
     }
+  | { kind: 'exodia'; id: number; phase: ExodiaPhase; pieces: number }
   | { kind: 'spell' | 'trap'; id: number; cardId: number; mine: boolean }
   | { kind: 'clash'; id: number; clash: ClashEvent; mine: boolean; phase: ClashPhase; force: number };
 
@@ -469,9 +474,42 @@ export class Director {
         break;
       case 'end':
         await this.wait(450);
+        if (view.winReason === 'exodia') await this.playExodia(view);
         this.view = view;
         break;
     }
+  }
+
+  private async playExodia(finished: PlayerView): Promise<void> {
+    await preloadArt([...EXODIA_IDS]);
+    const id = this.nextId++;
+    const show = (phase: ExodiaPhase, pieces: number = EXODIA_IDS.length) => {
+      this.scene = { kind: 'exodia', id, phase, pieces };
+    };
+
+    show('gather', 0);
+    await this.wait(600);
+    for (const i of EXODIA_IDS.keys()) {
+      show('gather', i + 1);
+      // The head, the last one, falls the hardest
+      playSound('piece', i === EXODIA_IDS.length - 1 ? 1.4 : 0.8);
+      await this.wait(i === EXODIA_IDS.length - 1 ? 1100 : 520);
+    }
+    show('seal-open');
+    playSound('unseal');
+    await this.wait(1700);
+    show('rise');
+    playSound('titan');
+    await this.wait(3000);
+    show('blast');
+    playSound('obliterate');
+    this.shake(4);
+    await this.wait(1750);
+    // The result is already there when the light goes out
+    this.view = finished;
+    show('gone');
+    await this.wait(800);
+    this.scene = null;
   }
 
   /** All the cards line up first; then they merge one by one from the left, like in the original game. */

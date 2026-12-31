@@ -181,6 +181,7 @@ export const es = {
     fusion: '¡FUSIÓN!',
     attackPower: 'ATK',
     defensePower: 'DEF',
+    exodia: 'EXODIA',
   },
 
   end: {

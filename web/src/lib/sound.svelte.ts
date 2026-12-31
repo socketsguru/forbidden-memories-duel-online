@@ -194,6 +194,32 @@ const EFFECTS = {
     tone({ freq: 780, to: 196, duration: 0.5, type: 'triangle', gain: 0.3, hold: 0.08 });
     noise({ from: 1400, to: 300, duration: 0.4, gain: 0.4 });
   },
+  // A slab of stone falling into place, with a bell inside
+  piece: () => {
+    noise({ from: 1400, to: 300, duration: 0.3, gain: 0.3 });
+    noise({ from: 900, to: 120, duration: 0.6, gain: 0.9, delay: 0.36, filter: 'lowpass' });
+    tone({ freq: 150, to: 52, duration: 0.6, type: 'triangle', gain: 0.6, delay: 0.36 });
+    chord([392, 466, 784], 0.004, { duration: 1.3, gain: 0.1 });
+  },
+  unseal: () => {
+    [110, 131, 165, 220, 262].forEach((freq, i) => tone({ freq, to: freq * 2, duration: 1.8 - i * 0.15, type: 'sawtooth', gain: 0.08, delay: i * 0.15, hold: 1 }));
+    noise({ from: 200, to: 3000, duration: 1.8, gain: 0.5, hold: 1.2 });
+  },
+  // A growl that comes from far below
+  titan: () => {
+    boom(0.9, 1.6);
+    for (const freq of [92, 97, 139]) tone({ freq, to: freq * 0.62, duration: 2.8, type: 'sawtooth', gain: 0.2, hold: 1.6 });
+    noise({ from: 320, to: 900, duration: 2.8, gain: 0.8, hold: 1.8 });
+    chord([220, 262, 330, 440], 0.02, { duration: 2.6, type: 'triangle', gain: 0.14, hold: 1.2 });
+  },
+  obliterate: () => {
+    tone({ freq: 180, to: 2400, duration: 0.9, type: 'sawtooth', gain: 0.16, hold: 0.7 });
+    noise({ from: 700, to: 7000, duration: 1, gain: 0.8, hold: 0.7 });
+    for (const delay of [0.75, 0.95, 1.2]) {
+      noise({ from: 3000, to: 160, duration: 1.9, gain: 0.9, delay, hold: 0.5, filter: 'lowpass' });
+      tone({ freq: 160, to: 40, duration: 1.4, type: 'triangle', gain: 0.6, delay });
+    }
+  },
   buff: () => tone({ freq: 380, to: 980, duration: 0.32, type: 'triangle', gain: 0.24 }),
   debuff: () => tone({ freq: 620, to: 180, duration: 0.36, type: 'triangle', gain: 0.24 }),
   flip: () => noise({ from: 700, to: 2600, duration: 0.12, gain: 0.28 }),
