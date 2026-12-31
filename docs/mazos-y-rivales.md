@@ -9,7 +9,7 @@ Hay quince mazos de 40 cartas. En computadora se ofrecen cinco al azar; en celul
 
 Se enfrentan del más fácil al más difícil. No se avanza hasta vencer al que sigue; después de vencer a los quince, salen al azar. El avance se guarda en el navegador de cada quien.
 
-| # | Rival | Mazo | Cartas que solo él tiene | No fusiona | Une dos cartas | Une hasta tres |
+| # | Rival | Mazo | Cartas extra | No fusiona | Une dos cartas | Une hasta tres |
 |---|---|---|---|---|---|---|
 | 1 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500) | 14 % | 47 % | 52 % |
 | 2 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000), Megamorph, Raigeki | 11 % | 44 % | 48 % |
@@ -33,7 +33,7 @@ La meta es la última columna: quien ya sabe fusionar le gana a Téa uno de cada
 
 ## Cartas de jefe
 
-Solo las tiene la máquina, en lugar de sus monstruos más débiles. **La primera de la lista le llega entre sus primeros cinco robos**, nunca en la mano inicial: es lo único que no depende de la suerte. Las demás se barajan como cualquier otra.
+Son las cartas extra de la tabla. La máquina las recibe en lugar de sus monstruos más débiles; los mazos que eliges tú no las llevan de más. **La primera de la lista le llega entre sus primeros cinco robos**, nunca en la mano inicial: es lo único que no depende de la suerte. Las demás se barajan como cualquier otra.
 
 Más cartas fuertes no siempre hacen un rival más difícil: también le quitan los monstruos pequeños con los que fusiona. Otra copia de su gigante sí ayuda; otro monstruo mediano, casi nunca.
 
