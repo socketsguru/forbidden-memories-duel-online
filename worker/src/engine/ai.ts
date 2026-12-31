@@ -24,11 +24,12 @@ const TRAP_SCORE_WITH_DEFENDERS = 1850;
 const LETHAL_SCORE = 9999;
 /** Longest chain it looks for: base card included. */
 const MAX_CHAIN = 3;
-/** From this step of the ladder on, a rival never misses a fusion. */
-const SHARP_RIVAL = 10;
+/** The first rival notices what its cards can become 3 times out of 12, and each one after it, once more. */
+const FIRST_RIVAL_INSIGHT = 3;
+const FULL_INSIGHT = 12;
 
-/** The first rivals rarely notice what their cards can become. Each one sees it more often than the one before. */
-const longestChain = (deckId: string) => (secureRandomInt(SHARP_RIVAL) < RIVAL_LADDER.indexOf(deckId) ? MAX_CHAIN : 1);
+const longestChain = (deckId: string) =>
+  secureRandomInt(FULL_INSIGHT) < FIRST_RIVAL_INSIGHT + RIVAL_LADDER.indexOf(deckId) ? MAX_CHAIN : 1;
 
 interface CandidatePlay {
   score: number;

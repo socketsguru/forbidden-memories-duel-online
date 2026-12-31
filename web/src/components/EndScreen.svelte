@@ -25,6 +25,9 @@
   const waiting = $derived(view.rematchVotes[view.yourSeat]);
 
   const vsMachine = $derived(view.mode === 'ai');
+  /** A rematch is asked for by whoever lost; the winner can only accept it. */
+  const rivalAsks = $derived(view.rematchVotes[oppSeat] && !waiting);
+  const canRematch = $derived(!won || view.rematchVotes[oppSeat]);
   const beaten = $derived(decks.filter((deck) => isBeaten(deck.id)).length);
 
   const reason = $derived(view.winReason ? (won ? t.end.won : t.end.lost)[view.winReason](rival) : '');
@@ -41,10 +44,10 @@
     {/if}
     {#if rivalLeft}
       <p class="note">{t.end.rivalLeft(rival)}</p>
-    {:else}
-      {#if view.rematchVotes[oppSeat] && !waiting}<p class="note">{t.end.rivalWantsRematch(rival)}</p>{/if}
-      <button class="btn" class:btn-gold={!(vsMachine && won)} disabled={waiting} onclick={onRematch}>
-        {waiting ? t.end.waitingRival(rival) : t.end.rematch}
+    {:else if canRematch}
+      {#if rivalAsks}<p class="note">{t.end.rivalWantsRematch(rival)}</p>{/if}
+      <button class="btn btn-gold" disabled={waiting} onclick={onRematch}>
+        {waiting ? t.end.waitingRival(rival) : rivalAsks ? t.end.acceptRematch : t.end.rematch}
       </button>
     {/if}
     <button class="btn" onclick={onLeave}>{t.end.backHome}</button>

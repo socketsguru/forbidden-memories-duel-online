@@ -131,6 +131,8 @@ export type DuelEvent =
   | { kind: 'turn'; seat: 0 | 1 }
   | { kind: 'timeout'; seat: 0 | 1 }
   | { kind: 'draw'; seat: 0 | 1; count: number }
+  /** The cards that leave a hand to be played, by their place in it and in the order they were chosen. */
+  | { kind: 'pick'; seat: 0 | 1; handIndices: number[] }
   | { kind: 'combine'; seat: 0 | 1; steps: CombinationStep[] }
   | { kind: 'summon'; seat: 0 | 1; slot: number }
   | { kind: 'set'; seat: 0 | 1; slot: number }

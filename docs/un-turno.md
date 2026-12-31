@@ -29,6 +29,8 @@ Un ataque, por ejemplo, produce: se voltea la carta, ataca, chocan, se destruye 
 | `web/src/lib/director.svelte.ts` | `Director` los anima, uno por uno |
 | `shared/pacing.ts` | Cuánto dura cada uno, aproximadamente |
 
+El paso `pick` dice qué cartas salieron de la mano y en qué orden, por su lugar y nunca por su nombre. Con él la pantalla muestra al rival eligiendo; en la mano propia no se anima, porque ya la viste.
+
 ## El reloj espera a la animación
 
 El servidor suma la duración de los pasos y empieza a contar los 60 segundos cuando la pantalla ya terminó de mostrarlos. Por eso, **si cambias la duración de una animación en `Director`, cámbiala también en `shared/pacing.ts`**. Si no, el turno empieza a contar antes o después de lo debido.

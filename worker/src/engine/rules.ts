@@ -488,6 +488,7 @@ export function playFromHand(state: GameState, seat: Seat, payload: PlayPayload)
   player.hand = player.hand.filter((_, idx) => !handIndices.includes(idx));
   state.playedThisTurn = true;
   state.phase = 'battle';
+  emit(state, { kind: 'pick', seat, handIndices: [...handIndices] });
   if (existing && keepsExisting) existing.faceUp = true;
   else if (existing) player.monsters[monsterSlot] = null;
   if (result.steps.length > 0) emit(state, { kind: 'combine', seat, steps: result.steps });

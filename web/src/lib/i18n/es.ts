@@ -191,6 +191,7 @@ export const es = {
     rivalWantsRematch: (rival: string) => `${rival} quiere la revancha`,
     waitingRival: (rival: string) => `Esperando a ${rival}…`,
     rematch: 'Revancha',
+    acceptRematch: 'Aceptar la revancha',
     nextRival: 'Siguiente rival',
     backHome: 'Volver al inicio',
     won: {

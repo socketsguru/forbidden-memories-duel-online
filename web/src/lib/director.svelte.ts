@@ -96,6 +96,13 @@ function forceOfBoost(bonus: number): number {
 /** Volume of a sound for each force. */
 const STRENGTH = [0, 0.45, 0.7, 1, 1.35];
 
+/** The rival going over its hand: the card it looks at, and the ones it already took, in order. */
+export interface RivalPick {
+  looking: number | null;
+  taken: number[];
+  total: number;
+}
+
 interface PendingFx {
   kind: FxKind;
   force: number;
@@ -107,6 +114,13 @@ interface Update {
 }
 
 const ART_WAIT_MS = 800;
+/** The rival studies its hand, moves from card to card and takes the ones it wants, like the cursor of the original. */
+const STUDY_MS = 600;
+const LOOK_MS = 170;
+const TAKE_MS = 420;
+const DECIDED_MS = 450;
+/** A card of the rival's hand arriving from the deck, or leaving for the table. */
+export const RIVAL_CARD_MS = 380;
 const ORBIT_MS = 1300;
 const REJECT_MS = 900;
 const EQUIP_MS = 1000;
@@ -183,6 +197,9 @@ export class Director {
   /** How big the mark on those slots is. */
   slotForce = $state(1);
   fieldFx = $state.raw<FieldFxScene | null>(null);
+  rivalPick = $state.raw<RivalPick | null>(null);
+  /** One key per card of the rival's hand, so the cards it takes are the ones seen leaving. */
+  rivalHand = $state.raw<number[]>([]);
   /** The monster on its way to the battle zone, until its attack is resolved. */
   charge = $state.raw<AttackEvent | null>(null);
   /** Goes up with every hit that shakes the table. */
@@ -226,12 +243,15 @@ export class Director {
         }
       }
       this.view = view;
+      this.trackRivalHand(view);
     }
     this.busy = false;
   }
 
   private async openDuel(view: PlayerView, beats: ViewBeat[]): Promise<void> {
     this.view = view;
+    this.rivalPick = null;
+    this.trackRivalHand(view);
     const isFresh = view.status === 'active' && view.turnNumber === 1 && !view.playedThisTurn && beats.length === 0;
     if (!isFresh) return;
     const mine = view.activeSeat === view.yourSeat;
@@ -244,6 +264,13 @@ export class Director {
       },
       1700
     );
+  }
+
+  private trackRivalHand(view: PlayerView, taken: number[] = []): void {
+    const count = view.players[view.yourSeat === 0 ? 1 : 0].handCount;
+    const kept = this.rivalHand.filter((_, i) => !taken.includes(i)).slice(0, count);
+    while (kept.length < count) kept.push(this.nextId++);
+    this.rivalHand = kept;
   }
 
   private wait(ms: number): Promise<void> {
@@ -340,11 +367,21 @@ export class Director {
         break;
       case 'draw':
         this.view = view;
+        this.trackRivalHand(view);
         for (let i = 0; i < event.count; i++) {
           playSound('draw');
           await this.wait(110);
         }
-        await this.wait(isMine(event.seat) ? 250 : 80);
+        await this.wait(isMine(event.seat) ? 250 : RIVAL_CARD_MS + 400);
+        break;
+      case 'pick':
+        if (!isMine(event.seat)) await this.showRivalPick(event.handIndices);
+        this.view = view;
+        this.rivalPick = null;
+        if (isMine(event.seat)) break;
+        this.trackRivalHand(view, event.handIndices);
+        playSound('draw');
+        await this.wait(RIVAL_CARD_MS);
         break;
       case 'combine':
         this.view = view;
@@ -478,6 +515,29 @@ export class Director {
         this.view = view;
         break;
     }
+  }
+
+  /** Which cards it takes, and in what order, is seen before anything happens; what they are stays hidden. */
+  private async showRivalPick(handIndices: number[]): Promise<void> {
+    const total = handIndices.length;
+    const taken: number[] = [];
+    let looking = 0;
+    this.rivalPick = { looking, taken: [], total };
+    await this.wait(STUDY_MS);
+    for (const index of handIndices) {
+      while (looking !== index) {
+        looking += Math.sign(index - looking);
+        playSound('move');
+        this.rivalPick = { looking, taken: [...taken], total };
+        await this.wait(LOOK_MS);
+      }
+      taken.push(index);
+      playSound('tap');
+      this.rivalPick = { looking, taken: [...taken], total };
+      await this.wait(TAKE_MS);
+    }
+    this.rivalPick = { looking: null, taken, total };
+    await this.wait(DECIDED_MS);
   }
 
   private async playExodia(finished: PlayerView): Promise<void> {

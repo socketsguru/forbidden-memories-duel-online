@@ -250,6 +250,17 @@ describe('Equip cards waiting on the field', () => {
 });
 
 describe('Presentation beats', () => {
+  it('tells which cards leave the hand, in the order they were chosen, before anything happens with them', () => {
+    const state = makeDuel();
+    state.players[0].hand = [330, 16, 330, 4, 330]; // Baby Dragon and Time Wizard
+    playFromHand(state, 0, { handIndices: [3, 1], mode: 'atk', faceUp: true });
+    const [pick, combine] = drainBeats(state);
+    expect(pick.event).toEqual({ kind: 'pick', seat: 0, handIndices: [3, 1] });
+    expect(pick.state.players[0].hand).toEqual([330, 330, 330]);
+    expect(pick.state.players[0].monsters.every((m) => m === null)).toBe(true);
+    expect(combine.event.kind).toBe('combine');
+  });
+
   it('replays an attack in order, each beat carrying the state right after it', () => {
     const state = makeDuel();
     state.players[0].monsters[0] = makeMonster(1); // Blue-eyes, 3000
@@ -288,7 +299,8 @@ describe('Presentation beats', () => {
     const state = makeDuel();
     state.players[0].hand[0] = 4;
     playFromHand(state, 0, { handIndices: [0], mode: 'def', faceUp: false });
-    const [summon] = drainBeats(state);
+    const [pick, summon] = drainBeats(state);
+    expect(pick.event).toEqual({ kind: 'pick', seat: 0, handIndices: [0] });
     expect(summon.event).toEqual({ kind: 'summon', seat: 0, slot: 0 });
     expect(sanitizeForPlayer(summon.state, 1, ROOM).players[0].monsters[0]?.cardId).toBeNull();
   });
@@ -297,7 +309,7 @@ describe('Presentation beats', () => {
     const state = makeDuel();
     state.players[0].hand[0] = 337; // Raigeki on an empty field
     playFromHand(state, 0, { handIndices: [0], mode: 'atk' });
-    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['spell', 'fizzle']);
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['pick', 'spell', 'fizzle']);
   });
 });
 
@@ -426,17 +438,18 @@ describe('Rejected and edge-case plays', () => {
     }
   });
 
-  it('starts the ladder with a rival that does not fuse and ends it with one that always does', () => {
+  it('starts the ladder with a rival that misses most fusions and ends it with one that never does', () => {
     const fuses = (deckId: string) => {
       const state = makeDuel();
       state.players[0].deckId = deckId;
       state.players[0].hand = [4, 16, 330, 330, 330]; // Baby Dragon and Time Wizard
       return chooseAiPlay(state, 0).handIndices.length > 1;
     };
-    for (let i = 0; i < 20; i++) {
-      expect(fuses(RIVAL_LADDER[0])).toBe(false);
-      expect(fuses(RIVAL_LADDER.at(-1)!)).toBe(true);
-    }
+    const timesOf400 = (deckId: string) => Array.from({ length: 400 }).filter(() => fuses(deckId)).length;
+    // One out of four, give or take
+    expect(timesOf400(RIVAL_LADDER[0])).toBeGreaterThan(50);
+    expect(timesOf400(RIVAL_LADDER[0])).toBeLessThan(150);
+    expect(timesOf400(RIVAL_LADDER.at(-1)!)).toBe(400);
   });
 
   it('never deals a ritual whose tributes are not in the deck', () => {
@@ -516,7 +529,7 @@ describe('Dark Hole', () => {
     for (const player of state.players) {
       expect([...player.monsters, ...player.magicTraps].every((card) => card === null)).toBe(true);
     }
-    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['spell', 'destroy']);
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['pick', 'spell', 'destroy']);
   });
 });
 
@@ -623,6 +636,6 @@ describe('Playing on top of my own monster', () => {
     playFromHand(state, 0, { handIndices: [0], targetSlot: 2, mode: 'atk' });
     expect(state.players[0].monsters[2]).toMatchObject({ cardId: 4, equipBonus: 0 });
     expect(state.players[0].monsters[2]!.uid).not.toBe('old');
-    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['combine', 'summon']);
+    expect(drainBeats(state).map((b) => b.event.kind)).toEqual(['pick', 'combine', 'summon']);
   });
 });

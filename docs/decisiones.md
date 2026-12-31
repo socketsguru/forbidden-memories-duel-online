@@ -24,7 +24,9 @@ description: Por qué el juego es como es, para no deshacerlo sin querer.
 ## Los rivales
 
 - **Sin selector de dificultad.** Sube sola: cada rival trae mejores cartas y nota las fusiones más seguido que el anterior.
-- **Ni regalado ni imposible.** Al primero se le puede ganar sin saber fusionar; a Kaiba le gana uno de cada seis duelos quien ya sabe.
+- **Ni regalado ni imposible.** A la primera se le puede ganar sin saber fusionar, pero también sabe defenderse; a Kaiba le gana uno de cada cinco duelos quien ya sabe.
+- **Se ve cómo eligen.** Roban, recorren su mano y levantan sus cartas en orden, siempre de espaldas. Una jugada que aparece de la nada parece trampa.
+- **La revancha la pide quien perdió.** En línea, quien ganó solo puede aceptarla.
 - **Cada rival tiene cartas que nadie más tiene.**
 - **Se vencen en orden,** del más fácil al más difícil.
 

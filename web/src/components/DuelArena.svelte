@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { fly } from 'svelte/transition';
   import { computeStats, getCard, isMonster } from '@shared/catalog';
   import { canJoin } from '@shared/combination';
   import { TURN_DURATION_MS } from '@shared/pacing';
   import type { ClientMessage } from '@shared/protocol';
   import type { DeckSummary, PlayerView, SanitizedMagicTrapSlot, SanitizedMonsterSlot, Zone } from '@shared/types';
-  import { DYING_MS, type Director, slotKey } from '../lib/director.svelte';
+  import { DYING_MS, type Director, RIVAL_CARD_MS, slotKey } from '../lib/director.svelte';
   import { canActivateSet, findFusable, missingTributes, monsterStats } from '../lib/duel-helpers';
   import { cardName, describeTerrain } from '../lib/game-data';
   import { t } from '../lib/i18n';
@@ -982,10 +984,22 @@
     </div>
 
     {#if turned}
-      <div class="hand shadow" aria-label={t.duel.rivalHand}>
-        {#each opp.handMonsters as isMonsterCard, i}
-          <span class="hand-card" class:beast={isMonsterCard} style="--i: {i}">
+      <div class="hand shadow" class:deciding={!view.playedThisTurn} aria-label={t.duel.rivalHand}>
+        {#each director.rivalHand as key, i (key)}
+          {@const isMonsterCard = opp.handMonsters[i]}
+          {@const order = director.rivalPick?.taken.indexOf(i) ?? -1}
+          <span
+            class="hand-card"
+            class:beast={isMonsterCard}
+            class:looked={director.rivalPick?.looking === i}
+            class:taken={order >= 0}
+            style="--i: {i}"
+            in:fly={{ y: '-120%', duration: RIVAL_CARD_MS }}
+            out:fly={{ y: '-120%', duration: RIVAL_CARD_MS }}
+            animate:flip={{ duration: RIVAL_CARD_MS }}
+          >
             <CardView cardId={null} />
+            {#if order >= 0 && director.rivalPick!.total > 1}<span class="order">{order + 1}</span>{/if}
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={isMonsterCard ? BEAST_SHAPE : SPELL_SHAPE} />
             </svg>
@@ -1712,8 +1726,24 @@
     filter: brightness(0.45) saturate(0.6);
   }
   /* The rival's hand: backs in the dark, with just a hint of what hides behind each one */
+  .shadow {
+    animation: appear 0.4s ease-out;
+  }
   .shadow .hand-card {
     cursor: default;
+    animation: none;
+  }
+  /* The card it looks at stands out a little; the ones it takes rise, as mine do */
+  .shadow .looked {
+    transform: translateY(-6px);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.75);
+  }
+  .shadow .taken {
+    transform: translateY(-20px);
+    box-shadow: 0 0 0 3px #ffd35c, 0 0 24px rgba(255, 190, 40, 0.7);
+  }
+  .shadow :is(.looked, .taken) :global(.card) {
+    filter: brightness(0.75);
   }
   .shadow :global(.card) {
     filter: brightness(0.42);
@@ -1788,6 +1818,7 @@
     color: #1b1204;
     font-weight: 900;
     line-height: 26px;
+    text-align: center;
   }
   @media (max-width: 1100px) {
     .arena {
@@ -1929,6 +1960,11 @@
     }
     .arena:not(.hand-first) .hand {
       transform: translateY(100vh);
+    }
+    /* The rival's hand comes up only while it chooses */
+    .arena .hand.shadow.deciding {
+      align-self: end;
+      transform: none;
     }
   }
   @media (max-width: 640px) and (orientation: portrait) {

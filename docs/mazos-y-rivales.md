@@ -11,25 +11,25 @@ Se enfrentan del más fácil al más difícil. No se avanza hasta vencer al que 
 
 | # | Rival | Mazo | Cartas de jefe | No fusiona | Une dos cartas | Une hasta tres |
 |---|---|---|---|---|---|---|
-| 1 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500) | 58 % | 89 % | 90 % |
-| 2 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000) | 27 % | 72 % | 75 % |
-| 3 | Rex Raptor | Dinosaurios (`dinosaurs`) | Tri-horned Dragon (2850) | 21 % | 53 % | 56 % |
-| 4 | Mako Tsunami | Océano (`aqua`) | Crab Turtle (2550), Fortress Whale (2350) | 12 % | 45 % | 51 % |
-| 5 | Ishizu Ishtar | Plantas (`plants`) | Cosmo Queen (2900) | 13 % | 38 % | 44 % |
-| 6 | Tristan Taylor | Bestias (`beasts`) | Sengenjin (2750) | 7 % | 38 % | 40 % |
-| 7 | Yami Bakura | Demonios (`fiends`) | Zera The Mant (2800), Summoned Skull (2500) | 8 % | 35 % | 40 % |
-| 8 | Bandit Keith | Máquinas (`machines`) | Metalzoa (3000) | 8 % | 29 % | 32 % |
-| 9 | Arkana | Magos (`spellcasters`) | Magician of Black Chaos (2800), Dark Magician (2500) | 5 % | 23 % | 28 % |
-| 10 | Bonz | Zombis (`zombies`) | B. Skull Dragon (3200) | 6 % | 22 % | 25 % |
-| 11 | Yugi Muto | Yami (`yami`) | Black Luster Soldier (3000), Dark Magician (2500) | 4 % | 23 % | 26 % |
-| 12 | Weevil Underwood | Insectos (`insects`) | Perfectly Ultimate Great Moth (3500) | 6 % | 20 % | 23 % |
-| 13 | Shadi | Rocas (`rocks`) | Gate Guardian (3750) | 4 % | 16 % | 21 % |
-| 14 | Joey Wheeler | Guerreros (`warriors`) | Meteor B. Dragon (3500), Red-eyes B. Dragon (2400) | 3 % | 14 % | 19 % |
-| 15 | Seto Kaiba | Dragones (`dragons`) | Blue-eyes Ultimate Dragon (4500) | 5 % | 13 % | 17 % |
+| 1 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500) | 32 % | 70 % | 74 % |
+| 2 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000) | 22 % | 66 % | 69 % |
+| 3 | Rex Raptor | Dinosaurios (`dinosaurs`) | Tri-horned Dragon (2850) | 17 % | 48 % | 51 % |
+| 4 | Mako Tsunami | Océano (`aqua`) | Crab Turtle (2550), Fortress Whale (2350) | 12 % | 48 % | 52 % |
+| 5 | Ishizu Ishtar | Plantas (`plants`) | Cosmo Queen (2900) | 13 % | 42 % | 44 % |
+| 6 | Tristan Taylor | Bestias (`beasts`) | Sengenjin (2750) | 8 % | 41 % | 43 % |
+| 7 | Yami Bakura | Demonios (`fiends`) | Zera The Mant (2800), Summoned Skull (2500) | 12 % | 39 % | 43 % |
+| 8 | Bandit Keith | Máquinas (`machines`) | Metalzoa (3000) | 9 % | 33 % | 36 % |
+| 9 | Arkana | Magos (`spellcasters`) | Magician of Black Chaos (2800), Dark Magician (2500) | 7 % | 27 % | 34 % |
+| 10 | Bonz | Zombis (`zombies`) | B. Skull Dragon (3200) | 6 % | 24 % | 29 % |
+| 11 | Yugi Muto | Yami (`yami`) | Black Luster Soldier (3000), Dark Magician (2500) | 7 % | 27 % | 31 % |
+| 12 | Weevil Underwood | Insectos (`insects`) | Perfectly Ultimate Great Moth (3500) | 9 % | 24 % | 28 % |
+| 13 | Shadi | Rocas (`rocks`) | Gate Guardian (3750) | 6 % | 19 % | 24 % |
+| 14 | Joey Wheeler | Guerreros (`warriors`) | Meteor B. Dragon (3500), Red-eyes B. Dragon (2400) | 4 % | 18 % | 23 % |
+| 15 | Seto Kaiba | Dragones (`dragons`) | Blue-eyes Ultimate Dragon (4500) | 7 % | 19 % | 21 % |
 
 Las tres últimas columnas dicen **cuántas veces gana quien juega**, según cuánto sepa fusionar. Se midió en diciembre de 2026 con 2800 duelos simulados por casilla, usando los quince mazos.
 
-La idea es que al principio se gane aunque no se sepa fusionar, y que aprender a hacerlo sea lo que abre el resto del camino. A Kaiba, alguien que ya sabe le gana más o menos uno de cada seis duelos.
+La idea es que al principio se pueda ganar sin saber fusionar, uno de cada tres duelos, y que aprender a hacerlo sea lo que abre el resto del camino. A Kaiba, alguien que ya sabe le gana más o menos uno de cada cinco.
 
 ## Cartas de jefe
 
@@ -42,9 +42,9 @@ Vive en `worker/src/engine/ai.ts`. Compara todas las jugadas posibles, incluidas
 No hay niveles de dificultad que elegir: la dificultad sube con cada rival, de dos maneras.
 
 - **Sus cartas.** Los últimos tienen jefes más fuertes.
-- **Qué tan seguido notan una fusión.** El primero nunca fusiona, y cada uno lo hace más seguido que el anterior. Del rival 11 en adelante no se les escapa ninguna. Es `longestChain`, en ese mismo archivo.
+- **Qué tan seguido notan una fusión.** Téa la nota una de cada cuatro veces, y cada rival lo hace más seguido que el anterior. Del rival 10 en adelante no se les escapa ninguna. Es `longestChain`, en ese mismo archivo.
 
-Antes todos jugaban igual de bien desde el primer duelo, y las personas ganaron 1 de sus primeros 12 contra la máquina.
+Llegar aquí tomó dos intentos. Primero todos jugaban igual de bien desde el primer duelo, y las personas ganaron 1 de sus primeros 12 contra la máquina. Luego Téa no fusionaba nunca, y quien ya sabía le ganaba 9 de cada 10: aburrido.
 
 ## Qué tan parejos son los mazos
 
