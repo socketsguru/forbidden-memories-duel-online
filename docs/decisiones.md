@@ -23,7 +23,8 @@ description: Por qué el juego es como es, para no deshacerlo sin querer.
 
 ## Los rivales
 
-- **Sin selector de dificultad.** La máquina siempre juega lo mejor que sabe.
+- **Sin selector de dificultad.** Sube sola: cada rival trae mejores cartas y nota las fusiones más seguido que el anterior.
+- **Ni regalado ni imposible.** Al primero se le puede ganar sin saber fusionar; a Kaiba le gana uno de cada seis duelos quien ya sabe.
 - **Cada rival tiene cartas que nadie más tiene.**
 - **Se vencen en orden,** del más fácil al más difícil.
 

@@ -50,7 +50,7 @@ function other(seat: Seat): Seat {
   return seat === 0 ? 1 : 0;
 }
 
-function secureRandomInt(maxExclusive: number): number {
+export function secureRandomInt(maxExclusive: number): number {
   const arr = new Uint32Array(1);
   crypto.getRandomValues(arr);
   return arr[0] % maxExclusive;

@@ -14,7 +14,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Seto Kaiba',
     color: '#38bdf8',
     coverCardId: 555,
-    bosses: [380, 1], // Blue-eyes Ultimate Dragon and a second Blue-eyes
+    bosses: [380], // Blue-eyes Ultimate Dragon
     cards: [
       ...repeat(1, 1), // Blue-eyes White Dragon
       ...repeat(82, 1), // Red-eyes B. Dragon
@@ -29,7 +29,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(31, 3), // Koumori Dragon
       ...repeat(200, 2), // Petit Dragon
       ...repeat(425, 1), // Thunder Dragon (+ any dragon -> Twin-headed Thunder Dragon)
-      ...repeat(16, 1), // Time Wizard (+ any dragon -> Thousand Dragon)
+      ...repeat(16, 2), // Time Wizard (+ any dragon -> Thousand Dragon)
       ...repeat(315, 2), // Dragon Treasure
       ...repeat(332, 2), // Mountain
       ...repeat(337, 1), // Raigeki
@@ -38,7 +38,6 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(347, 1), // Tremendous Fire
       ...repeat(686, 2), // Widespread Ruin
       ...repeat(685, 2), // Acid Trap Hole
-      ...repeat(296, 1), // One-eyed Shield Dragon
       ...repeat(561, 3), // Lesser Dragon
     ],
   },
@@ -118,7 +117,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(721, 1), // Dark Magic Ritual
       ...repeat(377, 2), // Ryu-kishin Powered
       ...repeat(103, 1), // Job-Change Mirror (+ any fiend -> Summoned Skull)
-      ...repeat(303, 2), // Dark Energy
+      ...repeat(303, 1), // Dark Energy
       ...repeat(657, 1), // Megamorph
       ...repeat(335, 3), // Yami
       ...repeat(337, 1), // Raigeki
@@ -132,6 +131,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(526, 1), // Neck Hunter
       ...repeat(281, 2), // Mystic Clown
       ...repeat(102, 1), // Mask of Darkness
+      ...repeat(82, 1), // Red-eyes B. Dragon (+ Summoned Skull -> B. Skull Dragon)
     ],
   },
   {
@@ -172,13 +172,11 @@ export const STARTER_DECKS: DeckDefinition[] = [
     coverCardId: 364, // Black Luster Soldier
     bosses: [713, 82], // Meteor B. Dragon, Red-eyes B. Dragon
     cards: [
-      ...repeat(378, 2), // Swordstalker
       ...repeat(15, 2), // Flame Swordsman
-      ...repeat(38, 1), // Gaia the Fierce Knight
-      ...repeat(78, 3), // Axe Raider
+      ...repeat(38, 2), // Gaia the Fierce Knight (+ Curse of Dragon -> Gaia the Dragon Champion)
+      ...repeat(78, 2), // Axe Raider
       ...repeat(127, 2), // Ansatsu
-      ...repeat(41, 2), // Celtic Guardian
-      ...repeat(299, 1), // Sonic Maid (+ Beautiful Headhuntress -> Warrior of Tradition)
+      ...repeat(41, 3), // Celtic Guardian
       ...repeat(4, 3), // Baby Dragon (+ any warrior -> Sword Arm of Dragon)
       ...repeat(425, 3), // Thunder Dragon (+ any dragon -> Twin-headed Thunder Dragon)
       ...repeat(16, 2), // Time Wizard (+ any dragon -> Thousand Dragon)
@@ -189,12 +187,12 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(333, 3), // Sogen
       ...repeat(337, 1), // Raigeki
       ...repeat(348, 1), // Swords of Revealing Light
-      ...repeat(686, 3), // Widespread Ruin
+      ...repeat(686, 2), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
       ...repeat(670, 1), // Black Luster Ritual
-      ...repeat(27, 1), // Beaver Warrior
+      ...repeat(27, 2), // Beaver Warrior
       ...repeat(58, 1), // Kuriboh
-      ...repeat(234, 1), // Beautiful Headhuntress
+      ...repeat(39, 3), // Curse of Dragon
     ],
   },
   {
@@ -202,7 +200,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Téa Gardner',
     color: '#f9a8d4',
     coverCardId: 608,
-    bosses: [358, 35], // Seiyaryu, Dark Magician
+    bosses: [358], // Seiyaryu
     cards: [
       ...repeat(90, 3), // Gyakutenno Megami
       ...repeat(582, 2), // Dark Witch
@@ -388,7 +386,7 @@ export const STARTER_DECKS: DeckDefinition[] = [
     rivalName: 'Mai Valentine',
     color: '#a78bfa',
     coverCardId: 636, // Blue-winged Crown
-    bosses: [386, 657], // Harpie's Pet Dragon, Megamorph
+    bosses: [386], // Harpie's Pet Dragon
     cards: [
       ...repeat(62, 3), // Harpie Lady
       ...repeat(4, 2), // Baby Dragon (+ Harpie Lady -> Harpie's Pet Dragon)
@@ -428,13 +426,9 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(21, 1), // Exodia the Forbidden
       ...repeat(551, 3), // Dark Elf
       ...repeat(532, 3), // Gemini Elf
-      ...repeat(495, 1), // Musician King
-      ...repeat(106, 1), // Spirit of the Winds
       ...repeat(707, 1), // Skull Knight
       ...repeat(44, 2), // Rogue Doll
       ...repeat(42, 1), // Illusionist Faceless Mage
-      ...repeat(213, 1), // Aqua Madoor
-      ...repeat(619, 1), // Rock Spirit
       ...repeat(387, 2), // Mystic Lamp (+ any spellcaster -> Lord of the Lamp)
       ...repeat(103, 2), // Job-Change Mirror (+ Lord of the Lamp -> Summoned Skull)
       ...repeat(323, 2), // Book of Secret Arts
@@ -448,6 +442,8 @@ export const STARTER_DECKS: DeckDefinition[] = [
       ...repeat(686, 3), // Widespread Ruin
       ...repeat(684, 1), // Invisible Wire
       ...repeat(661, 1), // Crush Card
+      ...repeat(4, 2), // Baby Dragon
+      ...repeat(16, 2), // Time Wizard (+ Baby Dragon -> Thousand Dragon)
     ],
   },
   {
@@ -492,8 +488,21 @@ export const DECK_BY_ID = new Map<string, DeckDefinition>(
 
 /** Rivals from the easiest to the hardest, measured in thousands of simulated duels. They are met in this order. */
 export const RIVAL_LADDER = [
-  'aqua', 'fiends', 'fairies', 'beasts', 'plants', 'dinosaurs', 'machines', 'wings',
-  'spellcasters', 'yami', 'insects', 'zombies', 'warriors', 'rocks', 'dragons',
+  'fairies',
+  'wings',
+  'dinosaurs',
+  'aqua',
+  'plants',
+  'beasts',
+  'fiends',
+  'machines',
+  'spellcasters',
+  'zombies',
+  'yami',
+  'insects',
+  'rocks',
+  'warriors',
+  'dragons',
 ];
 
 export function getDeckSummaries(): DeckSummary[] {

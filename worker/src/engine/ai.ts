@@ -12,9 +12,9 @@ import {
   pickGuardianStar,
 } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
-import { DECK_BY_ID } from '../../../shared/decks';
+import { DECK_BY_ID, RIVAL_LADDER } from '../../../shared/decks';
 import type { BattleMode, GameState, MonsterSlot, PlayPayload } from '../../../shared/types';
-import { BOARD_SLOTS, getEffectiveStats } from './rules';
+import { BOARD_SLOTS, getEffectiveStats, secureRandomInt } from './rules';
 
 /** The AI does not peek: it assumes this power for monsters it cannot see. */
 const HIDDEN_POWER_GUESS = 1500;
@@ -24,6 +24,11 @@ const TRAP_SCORE_WITH_DEFENDERS = 1850;
 const LETHAL_SCORE = 9999;
 /** Longest chain it looks for: base card included. */
 const MAX_CHAIN = 3;
+/** From this step of the ladder on, a rival never misses a fusion. */
+const SHARP_RIVAL = 10;
+
+/** The first rivals rarely notice what their cards can become. Each one sees it more often than the one before. */
+const longestChain = (deckId: string) => (secureRandomInt(SHARP_RIVAL) < RIVAL_LADDER.indexOf(deckId) ? MAX_CHAIN : 1);
 
 interface CandidatePlay {
   score: number;
@@ -68,7 +73,7 @@ export function chooseForcedPlay(state: GameState, seat: 0 | 1): PlayPayload {
   return { handIndices: [index], mode: 'atk', faceUp: false, ...place };
 }
 
-export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
+export function chooseAiPlay(state: GameState, seat: 0 | 1, maxChain = longestChain(state.players[seat].deckId)): PlayPayload {
   const me = state.players[seat];
   const opp = state.players[seat === 0 ? 1 : 0];
   const candidates: CandidatePlay[] = [];
@@ -162,12 +167,12 @@ export function chooseAiPlay(state: GameState, seat: 0 | 1): PlayPayload {
   }
 
   // Chains from the hand, on an empty zone or on top of a monster already there
-  for (const chain of handChains(me.hand.length, MAX_CHAIN)) {
+  for (const chain of handChains(me.hand.length, maxChain)) {
     const cards = chain.map((i) => me.hand[i]);
     for (const slot of [myEmptySlot, ...me.monsters.keys()]) {
       const existing = me.monsters[slot] ?? null;
       const sequence = existing ? [existing.cardId, ...cards] : cards;
-      if (slot === -1 || sequence.length < 2 || sequence.length > MAX_CHAIN) continue;
+      if (slot === -1 || sequence.length < 2 || sequence.length > maxChain) continue;
       if (!existing && slot !== myEmptySlot) continue;
       const res = resolveCombination(sequence, existing?.equipBonus, existing?.debuffPenalty);
       // Every card has to add something

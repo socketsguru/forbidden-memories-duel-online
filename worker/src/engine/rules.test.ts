@@ -411,6 +411,34 @@ describe('Rejected and edge-case plays', () => {
     }
   });
 
+  it('keeps the fusions everybody remembers within reach of a deck', () => {
+    const classics: [deck: string, a: number, b: number, result: number][] = [
+      ['dragons', 4, 16, 69], // Baby Dragon + Time Wizard -> Thousand Dragon
+      ['spellcasters', 4, 16, 69],
+      ['warriors', 4, 16, 69],
+      ['warriors', 38, 39, 37], // Gaia the Fierce Knight + Curse of Dragon -> Gaia the Dragon Champion
+      ['yami', 22, 82, 217], // Summoned Skull + Red-eyes B. Dragon -> B. Skull Dragon
+      ['dragons', 82, 712, 713], // Red-eyes B. Dragon + Meteor Dragon -> Meteor B. Dragon
+    ];
+    for (const [deck, a, b, result] of classics) {
+      expect(STARTER_DECKS.find(({ id }) => id === deck)!.cards, deck).toEqual(expect.arrayContaining([a, b]));
+      expect(lookupFusion(a, b)).toBe(result);
+    }
+  });
+
+  it('starts the ladder with a rival that does not fuse and ends it with one that always does', () => {
+    const fuses = (deckId: string) => {
+      const state = makeDuel();
+      state.players[0].deckId = deckId;
+      state.players[0].hand = [4, 16, 330, 330, 330]; // Baby Dragon and Time Wizard
+      return chooseAiPlay(state, 0).handIndices.length > 1;
+    };
+    for (let i = 0; i < 20; i++) {
+      expect(fuses(RIVAL_LADDER[0])).toBe(false);
+      expect(fuses(RIVAL_LADDER.at(-1)!)).toBe(true);
+    }
+  });
+
   it('never deals a ritual whose tributes are not in the deck', () => {
     for (const { id, cards } of STARTER_DECKS) {
       for (const card of cards) for (const tribute of getRitual(card)?.tributes ?? []) expect(cards, id).toContain(tribute);

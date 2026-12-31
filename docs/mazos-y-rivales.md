@@ -9,25 +9,27 @@ Hay quince mazos de 40 cartas. En computadora se ofrecen cinco al azar; en celul
 
 Se enfrentan del más fácil al más difícil. No se avanza hasta vencer al que sigue; después de vencer a los quince, salen al azar. El avance se guarda en el navegador de cada quien.
 
-| # | Rival | Mazo | Cartas de jefe | Gana |
-|---|---|---|---|---|
-| 1 | Mako Tsunami | Océano (`aqua`) | Crab Turtle (2550), Fortress Whale (2350) | 58 % |
-| 2 | Yami Bakura | Demonios (`fiends`) | Zera The Mant (2800), Summoned Skull (2500) | 64 % |
-| 3 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500), Dark Magician (2500) | 65 % |
-| 4 | Tristan Taylor | Bestias (`beasts`) | Sengenjin (2750) | 65 % |
-| 5 | Ishizu Ishtar | Plantas (`plants`) | Cosmo Queen (2900) | 66 % |
-| 6 | Rex Raptor | Dinosaurios (`dinosaurs`) | Tri-horned Dragon (2850) | 68 % |
-| 7 | Bandit Keith | Máquinas (`machines`) | Metalzoa (3000) | 70 % |
-| 8 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000), Megamorph | 70 % |
-| 9 | Arkana | Magos (`spellcasters`) | Magician of Black Chaos (2800), Dark Magician (2500) | 72 % |
-| 10 | Yugi Muto | Yami (`yami`) | Black Luster Soldier (3000), Dark Magician (2500) | 74 % |
-| 11 | Weevil Underwood | Insectos (`insects`) | Perfectly Ultimate Great Moth (3500) | 76 % |
-| 12 | Bonz | Zombis (`zombies`) | B. Skull Dragon (3200) | 78 % |
-| 13 | Joey Wheeler | Guerreros (`warriors`) | Meteor B. Dragon (3500), Red-eyes B. Dragon (2400) | 80 % |
-| 14 | Shadi | Rocas (`rocks`) | Gate Guardian (3750) | 81 % |
-| 15 | Seto Kaiba | Dragones (`dragons`) | Blue-eyes Ultimate Dragon (4500), Blue-eyes White Dragon (3000) | 88 % |
+| # | Rival | Mazo | Cartas de jefe | No fusiona | Une dos cartas | Une hasta tres |
+|---|---|---|---|---|---|---|
+| 1 | Téa Gardner | Hadas (`fairies`) | Seiyaryu (2500) | 58 % | 89 % | 90 % |
+| 2 | Mai Valentine | Aladas (`wings`) | Harpie's Pet Dragon (2000) | 27 % | 72 % | 75 % |
+| 3 | Rex Raptor | Dinosaurios (`dinosaurs`) | Tri-horned Dragon (2850) | 21 % | 53 % | 56 % |
+| 4 | Mako Tsunami | Océano (`aqua`) | Crab Turtle (2550), Fortress Whale (2350) | 12 % | 45 % | 51 % |
+| 5 | Ishizu Ishtar | Plantas (`plants`) | Cosmo Queen (2900) | 13 % | 38 % | 44 % |
+| 6 | Tristan Taylor | Bestias (`beasts`) | Sengenjin (2750) | 7 % | 38 % | 40 % |
+| 7 | Yami Bakura | Demonios (`fiends`) | Zera The Mant (2800), Summoned Skull (2500) | 8 % | 35 % | 40 % |
+| 8 | Bandit Keith | Máquinas (`machines`) | Metalzoa (3000) | 8 % | 29 % | 32 % |
+| 9 | Arkana | Magos (`spellcasters`) | Magician of Black Chaos (2800), Dark Magician (2500) | 5 % | 23 % | 28 % |
+| 10 | Bonz | Zombis (`zombies`) | B. Skull Dragon (3200) | 6 % | 22 % | 25 % |
+| 11 | Yugi Muto | Yami (`yami`) | Black Luster Soldier (3000), Dark Magician (2500) | 4 % | 23 % | 26 % |
+| 12 | Weevil Underwood | Insectos (`insects`) | Perfectly Ultimate Great Moth (3500) | 6 % | 20 % | 23 % |
+| 13 | Shadi | Rocas (`rocks`) | Gate Guardian (3750) | 4 % | 16 % | 21 % |
+| 14 | Joey Wheeler | Guerreros (`warriors`) | Meteor B. Dragon (3500), Red-eyes B. Dragon (2400) | 3 % | 14 % | 19 % |
+| 15 | Seto Kaiba | Dragones (`dragons`) | Blue-eyes Ultimate Dragon (4500) | 5 % | 13 % | 17 % |
 
-**Gana** es el porcentaje de duelos que vence con sus cartas de jefe a los otros catorce mazos, con la misma máquina jugando de los dos lados. Se midió en diciembre de 2026 con 5600 duelos por rival. Entre vecinos la diferencia es mínima y depende de quién juegue; lo que importa es que suba de principio a fin.
+Las tres últimas columnas dicen **cuántas veces gana quien juega**, según cuánto sepa fusionar. Se midió en diciembre de 2026 con 2800 duelos simulados por casilla, usando los quince mazos.
+
+La idea es que al principio se gane aunque no se sepa fusionar, y que aprender a hacerlo sea lo que abre el resto del camino. A Kaiba, alguien que ya sabe le gana más o menos uno de cada seis duelos.
 
 ## Cartas de jefe
 
@@ -37,7 +39,12 @@ Solo las tiene la máquina. Reemplazan a sus monstruos más débiles y llegan en
 
 Vive en `worker/src/engine/ai.ts`. Compara todas las jugadas posibles, incluidas las uniones de hasta tres cartas, y elige la de más puntos. No hace trampa: a un monstruo boca abajo le calcula 1500 porque no puede verlo.
 
-No hay niveles de dificultad. Lo que cambia entre rivales son sus cartas.
+No hay niveles de dificultad que elegir: la dificultad sube con cada rival, de dos maneras.
+
+- **Sus cartas.** Los últimos tienen jefes más fuertes.
+- **Qué tan seguido notan una fusión.** El primero nunca fusiona, y cada uno lo hace más seguido que el anterior. Del rival 11 en adelante no se les escapa ninguna. Es `longestChain`, en ese mismo archivo.
+
+Antes todos jugaban igual de bien desde el primer duelo, y las personas ganaron 1 de sus primeros 12 contra la máquina.
 
 ## Qué tan parejos son los mazos
 
@@ -45,21 +52,21 @@ Aquí se comparan los mazos que elige quien juega, sin cartas de jefe: 5600 duel
 
 | Mazo | Gana | Duelos con un gigante | Fusiones por duelo |
 |---|---|---|---|
-| Bestias | 52 % | 38 % | 1.9 |
-| Dinosaurios | 52 % | 54 % | 2.0 |
-| Rocas | 52 % | 54 % | 2.5 |
-| Hadas | 52 % | 49 % | 3.1 |
-| Insectos | 51 % | 69 % | 1.6 |
-| Máquinas | 51 % | 45 % | 1.0 |
-| Aladas | 50 % | 34 % | 2.6 |
-| Dragones | 50 % | 59 % | 1.7 |
-| Yami | 50 % | 78 % | 1.5 |
-| Océano | 49 % | 70 % | 1.8 |
-| Zombis | 49 % | 47 % | 3.5 |
+| Dragones | 54 % | 60 % | 2.0 |
+| Guerreros | 54 % | 57 % | 2.5 |
+| Bestias | 51 % | 39 % | 1.9 |
+| Rocas | 51 % | 53 % | 2.5 |
+| Dinosaurios | 50 % | 54 % | 2.0 |
+| Yami | 50 % | 79 % | 1.5 |
+| Hadas | 50 % | 49 % | 3.0 |
+| Máquinas | 50 % | 44 % | 1.1 |
+| Insectos | 50 % | 68 % | 1.6 |
 | Demonios | 49 % | 71 % | 1.2 |
-| Guerreros | 48 % | 35 % | 2.3 |
-| Plantas | 48 % | 50 % | 2.3 |
-| Magos | 47 % | 48 % | 1.4 |
+| Zombis | 49 % | 47 % | 3.5 |
+| Océano | 48 % | 69 % | 1.8 |
+| Plantas | 48 % | 51 % | 2.4 |
+| Magos | 48 % | 47 % | 2.0 |
+| Aladas | 48 % | 33 % | 2.6 |
 
 Hasta diciembre de 2026 solo se medía cuánto ganaban, y eso escondía el problema: Hadas, Bestias, Zombis y Aladas **nunca** llegaban a un gigante. Las hadas se quedaban en 2000 mientras los insectos llegaban a 3500.
 
@@ -91,6 +98,15 @@ El juego nunca dice estos resultados. Si prefieres descubrirlos, no abras la lis
 | Demonios | Ryu-kishin Powered + Elegant Egotist → Zera The Mant (2800) |
 | Yami | Tainted Wisdom + Ancient Brain → Skull Knight (2650) |
 | Magos | Un mago + Mystic Lamp → Lord of the Lamp; + Job-Change Mirror → Summoned Skull (2500) |
+
+Las que todo el mundo recuerda, y una prueba cuida que no se pierdan:
+
+| Fusión | Mazos |
+|---|---|
+| Baby Dragon + Time Wizard → Thousand Dragon (2400) | Dragones, Guerreros, Magos, Aladas |
+| Gaia the Fierce Knight + Curse of Dragon → Gaia the Dragon Champion (2600) | Guerreros |
+| Summoned Skull + Red-eyes B. Dragon → B. Skull Dragon (3200) | Yami |
+| Red-eyes B. Dragon + Meteor Dragon → Meteor B. Dragon (3500) | Dragones |
 
 </details>
 
