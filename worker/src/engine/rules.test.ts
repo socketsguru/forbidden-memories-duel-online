@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import mod15 from '../../../data/mod15-overrides.json';
 import { MAGIC_BURN_AMOUNTS, getAllRituals, getCard, getCardCount, getRitual, lookupFusion } from '../../../shared/catalog';
 import { resolveCombination } from '../../../shared/combination';
 import { RIVAL_LADDER, STARTER_DECKS } from '../../../shared/decks';
@@ -96,6 +97,14 @@ describe('Forbidden Memories Engine (Mod 15 beta)', () => {
     expect(lookupFusion(335, 453)).toBe(372); // Kazejin
     expect(lookupFusion(334, 453)).toBe(373); // Suijin
     expect(lookupFusion(337, 453)).toBe(371); // Sanga of the Thunder
+  });
+
+  it('fuses the 25 pairs added by Mod 15, in either order', () => {
+    expect(mod15.fusions.length).toBe(25);
+    for (const { with: [a, b], result, label } of mod15.fusions) {
+      expect(resolveCombination([a, b]).cardId, label).toBe(result);
+      expect(resolveCombination([b, a]).cardId, label).toBe(result);
+    }
   });
 
   it('does NOT include unconfirmed 2x Elegant Egotist house rule', () => {

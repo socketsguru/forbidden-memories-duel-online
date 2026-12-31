@@ -1,6 +1,6 @@
 # Mod 15: fusiones y reglas de Forbidden Memories
 
-Actualizado: 2026-12-29.
+Actualizado: 2026-12-31.
 
 Etiquetas usadas:
 
@@ -10,7 +10,8 @@ Etiquetas usadas:
 
 ## 1. Resumen
 
-- **No encontré una tabla completa del Mod 15 descargable limpiamente.** Lo guardado son las 25 recetas que se comprobaron una por una.
+- **No encontré una tabla completa del Mod 15 descargable limpiamente.** Lo guardado son las 25 recetas que agrega, todas vistas una por una en TEA [V].
+- **El Mod 15 también quita fusiones de vanilla [V].** Se conocen cinco (sección 3.3) y el juego no las quita.
 - **La base vanilla está completa y verificada [V]:** 25.131 fusiones, 4.041 pares de equipo y 24 rituales.
 - **BEUD en Mod 15 = Blue-Eyes White Dragon + Elegant Egotist**, no 2x Elegant Egotist [V en TEA].
 - **Revisión de referencia: la que muestra TEA Online.** Es posterior a la de 2015: ya funcionan recetas que el foro daba por rotas.
@@ -46,24 +47,24 @@ Etiquetas usadas:
 
 ## 3. Fusiones del Mod 15 frente a vanilla
 
-Ninguna de estas 25 parejas fusiona en vanilla [V].
+Ninguna de estas 25 parejas fusiona en vanilla [V]. Las 25 aparecen en TEA con la versión Mod 15 (2026-12-31) [V].
 
 | Receta Mod 15 | Resultado | Fuentes |
 |---|---|---|
 | Blue-eyes White Dragon (1) + Elegant Egotist (318) | Blue-eyes Ultimate Dragon (380) | pastebin, neoseeker, tea-online |
-| Tainted Wisdom (162) + Ancient Brain (175) | Skull Knight (707) | pastebin, neoseeker, mod13-iso |
-| Two-headed King Rex (32) + Crawling Dragon #2 (81) | Bracchio-raidus (509) | pastebin, neoseeker, mod13-iso |
+| Tainted Wisdom (162) + Ancient Brain (175) | Skull Knight (707) | pastebin, neoseeker, mod13-iso, tea-online |
+| Two-headed King Rex (32) + Crawling Dragon #2 (81) | Bracchio-raidus (509) | pastebin, neoseeker, mod13-iso, tea-online |
 | Elegant Egotist (318) + Queen of Autumn Leaves (638) | Cosmo Queen (708) | neoseeker, tea-online |
 | Elegant Egotist (318) + Ryu-kishin Powered (377) | Zera The Mant (360) | tea-online |
 | Elegant Egotist (318) + B. Dragon Jungle King (571) | Tri-horned Dragon (705) | tea-online |
-| Larvae Moth (56) + Cocoon of Evolution (72) | Great Moth (57) | neoseeker, mod13-iso |
-| Great Moth (57) + Cocoon of Evolution (72) | Perfectly Ultimate Great Moth (67) | neoseeker, mod13-iso |
-| Beautiful Headhuntress (234) + Sonic Maid (299) | Warrior of Tradition (618) | neoseeker, mod13-iso |
-| Crass Clown (95) + Dream Clown (120) | Bickuribox (385) | neoseeker, mod13-iso |
-| Yami (335) + Millennium Golem (453) | Kazejin (372) | neoseeker |
-| Umi (334) + Millennium Golem (453) | Suijin (373) | neoseeker |
-| Raigeki (337) + Millennium Golem (453) | Sanga of the Thunder (371) | neoseeker |
-| Judge Man (33) + Millennium Golem (453) | Sengenjin (703) | neoseeker |
+| Larvae Moth (56) + Cocoon of Evolution (72) | Great Moth (57) | neoseeker, mod13-iso, tea-online |
+| Great Moth (57) + Cocoon of Evolution (72) | Perfectly Ultimate Great Moth (67) | neoseeker, mod13-iso, tea-online |
+| Beautiful Headhuntress (234) + Sonic Maid (299) | Warrior of Tradition (618) | neoseeker, mod13-iso, tea-online |
+| Crass Clown (95) + Dream Clown (120) | Bickuribox (385) | neoseeker, mod13-iso, tea-online |
+| Yami (335) + Millennium Golem (453) | Kazejin (372) | neoseeker, tea-online |
+| Umi (334) + Millennium Golem (453) | Suijin (373) | neoseeker, tea-online |
+| Raigeki (337) + Millennium Golem (453) | Sanga of the Thunder (371) | neoseeker, tea-online |
+| Judge Man (33) + Millennium Golem (453) | Sengenjin (703) | neoseeker, tea-online |
 | Bottom Dweller (439) + Tongyo (543) | Deepsea Shark (437) | neoseeker, tea-online, mod13-iso |
 | Winged Dragon #1 (7) + Fairy Dragon (603) | Kaiser Dragon (427) | neoseeker, tea-online, mod13-iso |
 | Giga-tech Wolf (412) + Cannon Soldier (512) | Labyrinth Tank (370) | neoseeker, tea-online, mod13-iso |
@@ -82,6 +83,8 @@ Ninguna de estas 25 parejas fusiona en vanilla [V].
 - **Rituales [V]:** TEA lista los mismos 24. Solo se compararon los nombres, no los tributos.
 - **Equipos [?]:** se reportan correcciones en 2016, sin detalle. El juego usa los de vanilla.
 
+- **Listas completas comparadas el 2026-12-31 [V]:** Two-headed King Rex, Cocoon of Evolution, Red-eyes B. Dragon, Catapult Turtle, Crass Clown, Tainted Wisdom, Beast Fangs, Elegant Egotist, Bottom Dweller, Millennium Golem, Takuhee y Megamorph. Al juego no le falta ninguna; le sobran las cinco de la sección 3.3.
+
 ### 3.2 Descartadas
 
 No existen en la revisión de referencia:
@@ -91,6 +94,18 @@ No existen en la revisión de referencia:
 - Ryu-kishin + Frenzied Panda, M-warrior #1 + #2, Trakadon + Flame Viper, Ocubeam + Mega Thunderball, Lord of the Lamp + Dimensional Invader.
 - Summoned Skull + Koumori Dragon = Cocoon of Evolution: funcionaba en 2015 según el foro.
 - Conservan su resultado vanilla: Mystical Elf + Curtain of the Dark Ones, The Snake Hair + Dragon Zombie, Rhaimundos + Fireyarou, Firegrass + Petit Dragon, Armaill + One-eyed Shield Dragon, Fusionist + Enchanting Mermaid, Petit Angel + Mystical Sheep #2.
+
+### 3.3 Fusiones de vanilla que el Mod 15 quita
+
+Están en TEA con la versión Original y no con la Mod 15 [V]. Puede haber más [?]. El juego las conserva: `remove` está vacío en `mod15-overrides.json`.
+
+| Receta | Resultado en vanilla |
+|---|---|
+| Catapult Turtle (89) + Takuhee (581) | Turtle Bird (520) |
+| Beast Fangs (308) + Beast Fangs (308) | Eatgaboon (682) |
+| Beast Fangs (308) + Elegant Egotist (318) | War-lion Ritual (673) |
+| Beast Fangs (308) + Megamorph (657) | Bear Trap (683) |
+| Cursebreaker (655) + Megamorph (657) | Reverse Trap (689) |
 
 ## 4. Archivos y capa de overrides
 
@@ -103,7 +118,7 @@ No existen en la revisión de referencia:
 
 Son JSON normalizados en lugar de copias de los `.js` originales, que solo declaran variables globales.
 
-`npm run compile-data` carga vanilla y aplica encima `remove` y `fusions`. `status` indica cuántas fuentes hay: `corroborated` (dos o más) o `reported` (una).
+`npm run compile-data` carga vanilla y aplica encima `remove` y `fusions`. `status` indica cuántas fuentes hay: `corroborated` (dos o más) o `verified` (solo TEA).
 
 ## 5. Cómo obtener la tabla completa
 
